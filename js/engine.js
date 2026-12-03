@@ -237,8 +237,13 @@ export class Engine extends EventTarget {
     return p;
   }
 
+  // Нужен ли ещё этот трек: при быстром листании старые запросы не качаем и не распаковываем — иначе память кончается
+  wanted(track) { return track.id === this.wantCur || track.id === this.wantNext; }
+  stale() { return Object.assign(new Error('уже не нужен'), { code: 'stale' }); }
   async decodeNew(track) {
+    if (!this.wanted(track)) throw this.stale();
     let blob = await this.load(track), ab;
+    if (!this.wanted(track)) throw this.stale();
     // WebKit иногда не читает blob из IndexedDB после сна страницы: один раз берём его заново
     try { ab = await blob.arrayBuffer(); }
     catch { blob = await this.load(track); ab = await blob.arrayBuffer(); }
@@ -251,6 +256,7 @@ export class Engine extends EventTarget {
     if (rate !== this.ctx.sampleRate) try { target = new OfflineAudioContext(2, 1, rate); } catch {}
     // По одному: параллельное декодирование роняет вкладку на iOS (webkit.org/b/227636)
     const run = this.decodeQ.then(() => new Promise((res, rej) => {
+      if (!this.wanted(track)) { ab = null; rej(this.stale()); return; }
       const t = setTimeout(() => rej(new Error('декодирование зависло')), DECODE_TIMEOUT);
       target.decodeAudioData(ab).then(res, rej).finally(() => clearTimeout(t));
     }));
@@ -325,7 +331,10 @@ export class Engine extends EventTarget {
     this.softPos = null; clearTimeout(this.softTimer);
     if (!keepPaused) this.unlock();
     const my = ++this.token;
-    const buf = await this.decode(track);
+    this.wantCur = track.id;
+    let buf;
+    try { buf = await this.decode(track); }
+    catch (e) { if (my !== this.token || e.code === 'stale') return; throw e; } // пока грузилось, уже переключили дальше
     if (my !== this.token) return;
     this.cancelNext();
     const ctx = this.ctx, d = this.deck(track, buf), old = this.cur;
@@ -387,8 +396,9 @@ export class Engine extends EventTarget {
     for (let i = 0; i < MAX_SKIP && !buf; i++) {
       next = this.getNext(next);
       if (!next || next.id === cur.track.id) break;
+      this.wantNext = next.id;
       try { buf = await this.decode(next); }
-      catch (e) { console.warn('next track', next.title, e); }
+      catch (e) { if (e.code === 'stale') return; console.warn('next track', next.title, e); }
       if (my !== this.nextToken) return;
     }
     this.nextLoading = -1;
