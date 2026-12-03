@@ -585,11 +585,13 @@ function renderNews() {
 }
 
 // ---------- итоги: что и сколько слушал ----------
+// Прослушивания со всех устройств: свои + присланные другими через синхронизацию
+function allListens() { const a = [...lib.listens]; for (const [k, v] of Object.entries(waveFx)) if (k.startsWith('listens:') && Array.isArray(v)) a.push(...v); const seen = new Set(); return a.filter(l => { const key = l.at + '|' + l.id; if (seen.has(key)) return false; seen.add(key); return true; }); }
 let statsPeriod = 'month';
 function renderStats() {
   const empty = $('#empty'), rows = $('#rows'), DAY = 864e5, now = Date.now();
   const from = { month: now - 30 * DAY, year: now - 365 * DAY, all: 0 }[statsPeriod];
-  const ls = lib.listens.filter(l => l.at >= from);
+  const ls = allListens().filter(l => l.at >= from);
   $('#viewTitle').firstChild.textContent = 'Итоги';
   $('#viewSub').textContent = '';
   empty.hidden = !!ls.length;
@@ -931,7 +933,7 @@ async function shareNowCard() {
   await shareCanvas(c, 'Сейчас слушаю');
 }
 async function shareYearCard() {
-  const from = Date.now() - 365 * 864e5, ls = lib.listens.filter(l => l.at >= from);
+  const from = Date.now() - 365 * 864e5, ls = allListens().filter(l => l.at >= from);
   if (!ls.length) { toast('Пока нечего считать'); return; }
   const idx = creditIndex(), arts = new Map(), trs = new Map(); let sec = 0;
   for (const l of ls) {
@@ -1676,7 +1678,7 @@ async function copyName(s) {
 }
 
 // ---------- синхронизация между устройствами (через «Избранное» в Telegram) ----------
-const waveForSync = () => ({ ...waveFx, ['listens:' + deviceId]: lib.listens.slice(-500) });
+const waveForSync = () => ({ ...waveFx, ['listens:' + deviceId]: lib.listens.slice(-3000).map(({ id, at, played, artist }) => ({ id, at, played, artist })) });
 let libReady = false; // пока библиотека не прочитана с диска, синхронизации нечего отдавать — иначе пустота выглядит как удаление
 function getLocal() {
   if (!libReady) return {};
