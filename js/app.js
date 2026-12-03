@@ -53,10 +53,24 @@ const logText = () => { const a = mixLog(); return a.length ? 'Mix · ' + naviga
 const LIB_FILE = 'mix-library.json';
 let libEditAt = 0, libHash = '', libPushT = 0, libFileBusy = false;
 const libSnap = () => JSON.stringify([[...lib.likes].sort(), lib.playlists.map(p => [p.id, p.name, p.ids]), [...tracks.values()].filter(t => t.fixedBy === 'manual').map(t => [t.id, t.artist, t.title])]);
+// Когда что меняли — по каждому лайку и плейлисту. Так устройства сливают изменения, а не затирают друг друга.
+let libMeta = { likes: {}, pls: {} }, libPrev = null;
+const plKey = p => JSON.stringify([p.name, p.ids]);
+const libState = () => ({ likes: new Set(lib.likes), pls: new Map(lib.playlists.map(p => [p.id, plKey(p)])) });
+function stampLib() {
+  const now = Date.now(), cur = libState();
+  if (libPrev) {
+    for (const id of cur.likes) if (!libPrev.likes.has(id)) libMeta.likes[id] = [1, now];
+    for (const id of libPrev.likes) if (!cur.likes.has(id)) libMeta.likes[id] = [0, now];
+    for (const [id, k] of cur.pls) if (libPrev.pls.get(id) !== k) libMeta.pls[id] = [0, now];
+    for (const id of libPrev.pls.keys()) if (!cur.pls.has(id)) libMeta.pls[id] = [1, now];
+  }
+  libPrev = cur; db.put('kv', 'libMeta', libMeta);
+}
 function libChanged() {
   if (!libReady) return;
   const h = libSnap(); if (h === libHash) return;
-  libHash = h; libEditAt = Date.now(); db.put('kv', 'libEditAt', libEditAt);
+  stampLib(); libHash = h; libEditAt = Date.now(); db.put('kv', 'libEditAt', libEditAt);
   clearTimeout(libPushT); libPushT = setTimeout(pushLibFile, 15000);
 }
 const codeOf = id => { const m = String(id).match(/^tg:(-?\d+):m(\d+)$/); return m && m[1] === String(tgCfg?.chatId) ? +m[2] : String(id); };
@@ -65,7 +79,7 @@ function libDoc() {
   const names = {}, code = id => { const c = codeOf(id), t = tracks.get(id); if (t) names[c] = `${t.artist || '?'} — ${t.title || '?'}`; return c; };
   const likes = [...lib.likes].map(code), playlists = lib.playlists.map(p => ({ id: p.id, name: p.name, tracks: p.ids.map(code) }));
   const renamed = {}; for (const t of tracks.values()) if (t.fixedBy === 'manual') renamed[codeOf(t.id)] = { artist: t.artist, title: t.title };
-  return { app: 'mix-library', v: 1, updated: new Date(libEditAt || Date.now()).toISOString(), about: 'Код трека — номер сообщения с ним в этом канале. renamed — названия, исправленные вручную', likes, playlists, renamed, names };
+  return { app: 'mix-library', v: 2, likesAt: Object.fromEntries(Object.entries(libMeta.likes).map(([id, v]) => [codeOf(id), v])), plsAt: libMeta.pls, updated: new Date(libEditAt || Date.now()).toISOString(), about: 'Код трека — номер сообщения с ним в этом канале. renamed — названия, исправленные вручную', likes, playlists, renamed, names };
 }
 async function libEntity() { const tg = await ensureTg(); return [tg, await tg.peer(tgCfg.chatId)]; }
 async function pushLibFile() {
@@ -85,14 +99,28 @@ async function pullLibFile() {
     const doc = JSON.parse(await tg.downloadSyncDoc(item));
     if (doc?.app !== 'mix-library') return;
     const at = Date.parse(doc.updated) || 0;
-    if (libEditAt > at) { pushLibFile(); return; } // здесь правили позже — отправляем своё
-    const likes = new Set((doc.likes || []).map(idOf)), pls = (doc.playlists || []).map(p => ({ id: p.id || 'pl' + Math.random().toString(36).slice(2, 8), name: p.name, ids: (p.tracks || []).map(idOf) }));
-    const fresh = !libEditAt;
-    if (fresh) { for (const id of lib.likes) likes.add(id); for (const p of lib.playlists) if (!pls.some(q => q.id === p.id)) pls.push(p); } // первый запуск: ничего своего не теряем
-    for (const [c, n] of Object.entries(doc.renamed || {})) { const t = tracks.get(idOf(/^\d+$/.test(c) ? +c : c)); if (t && n?.title && (t.title !== n.title || t.artist !== n.artist || t.fixedBy !== 'manual')) { Object.assign(t, { title: n.title, artist: n.artist || '', fixedBy: 'manual', conf: true, verified: true, ident: { status: 'kept' } }); saveTrack(t); } }
-    lib.likes = likes; lib.playlists = pls; libHash = libSnap(); libEditAt = at; db.put('kv', 'libEditAt', at);
+    for (const [c, n] of Object.entries(doc.renamed || {})) { const t = tracks.get(idOf(/^d+$/.test(c) ? +c : c)); if (t && n?.title && (t.title !== n.title || t.artist !== n.artist || t.fixedBy !== 'manual')) { Object.assign(t, { title: n.title, artist: n.artist || '', fixedBy: 'manual', conf: true, verified: true, ident: { status: 'kept' } }); saveTrack(t); } }
+    // Слияние по каждому треку и плейлисту: побеждает более позднее изменение; без отметки времени — ничего не удаляем
+    const rLikes = new Set((doc.likes || []).map(idOf)), rLA = {}; for (const [c, v] of Object.entries(doc.likesAt || {})) rLA[idOf(/^d+$/.test(c) ? +c : c)] = v;
+    const likes = new Set(), lm = {};
+    for (const id of new Set([...lib.likes, ...rLikes, ...Object.keys(libMeta.likes), ...Object.keys(rLA)])) {
+      const la = libMeta.likes[id]?.[1] || 0, ra = rLA[id]?.[1] || 0, lOn = lib.likes.has(id), rOn = rLikes.has(id);
+      const on = la > ra ? lOn : ra > la ? rOn : (lOn || rOn);
+      if (on) likes.add(id); const m = la >= ra ? libMeta.likes[id] : rLA[id]; if (m) lm[id] = m;
+    }
+    const rPls = new Map((doc.playlists || []).map(p => [p.id, { id: p.id || 'pl' + Math.random().toString(36).slice(2, 8), name: p.name, ids: (p.tracks || []).map(idOf) }])), rPA = doc.plsAt || {};
+    const pls = [], pm = {};
+    for (const id of new Set([...lib.playlists.map(p => p.id), ...rPls.keys(), ...Object.keys(libMeta.pls), ...Object.keys(rPA)])) {
+      const la = libMeta.pls[id]?.[1] || 0, ra = rPA[id]?.[1] || 0, lp = lib.playlists.find(p => p.id === id), rp = rPls.get(id);
+      const m = la >= ra ? libMeta.pls[id] : rPA[id]; if (m) pm[id] = m;
+      if (m?.[0] === 1) continue; // плейлист удалён позже, чем правился
+      const p = la > ra ? lp || rp : ra > la ? rp || lp : lp || rp; if (p) pls.push(p);
+    }
+    libMeta = { likes: lm, pls: pm }; db.put('kv', 'libMeta', libMeta);
+    lib.likes = likes; lib.playlists = pls; libPrev = libState(); libHash = libSnap(); libEditAt = Math.max(libEditAt, at); db.put('kv', 'libEditAt', libEditAt);
     await writeLib(); rebuildOrder?.(); render(); renderNav(); paintLike();
-    if (fresh && (likes.size !== (doc.likes || []).length || pls.length !== (doc.playlists || []).length)) pushLibFile(); // дописали своё — обновим файл
+    const same = (a, b) => a.size === b.size && [...a].every(x => b.has(x));
+    if (!same(likes, rLikes) || pls.length !== rPls.size || pls.some(p => plKey(p) !== plKey(rPls.get(p.id) || {})) || JSON.stringify(pm) !== JSON.stringify(rPA)) pushLibFile();
   } catch (e) { console.warn('lib file', e); }
 }
 const saveSettings = () => { cloud?.schedule(); return db.put('kv', 'settings', settings); };
@@ -3398,7 +3426,7 @@ async function boot() {
     setLang(settings.lang);
     const l = await db.get('kv', 'library');
     if (l) { lib.likes = new Set(l.likes); lib.playlists = l.playlists || []; lib.history = l.history || []; lib.listens = l.listens || []; waveFx = l.wave || {}; }
-    libReady = true; libHash = libSnap(); libEditAt = await db.get('kv', 'libEditAt') || 0;
+    libReady = true; libHash = libSnap(); libEditAt = await db.get('kv', 'libEditAt') || 0; libMeta = await db.get('kv', 'libMeta') || libMeta; libPrev = libState();
     setTimeout(pullLibFile, 3000);
     waveSeen = await db.get('kv', 'waveSeen') || [];
     userQueue = (await db.get('kv', 'userQueue') || []).filter(id => tracks.has(id) || String(id).startsWith('tg:') || String(id).startsWith('f:'));
