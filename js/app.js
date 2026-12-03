@@ -79,7 +79,9 @@ function libDoc() {
   const names = {}, code = id => { const c = codeOf(id), t = tracks.get(id); if (t) names[c] = `${t.artist || '?'} — ${t.title || '?'}`; return c; };
   const likes = [...lib.likes].map(code), playlists = lib.playlists.map(p => ({ id: p.id, name: p.name, tracks: p.ids.map(code) }));
   const renamed = {}; for (const t of tracks.values()) if (t.fixedBy === 'manual') renamed[codeOf(t.id)] = { artist: t.artist, title: t.title };
-  return { app: 'mix-library', v: 2, likesAt: Object.fromEntries(Object.entries(libMeta.likes).map(([id, v]) => [codeOf(id), v])), plsAt: libMeta.pls, updated: new Date(libEditAt || Date.now()).toISOString(), about: 'Код трека — номер сообщения с ним в этом канале. renamed — названия, исправленные вручную', likes, playlists, renamed, names };
+  const dev = {}; for (const [k, v] of Object.entries(waveFx)) if (k.startsWith('listens:') && Array.isArray(v)) dev[k.slice(8)] = v;
+  dev[deviceId] = lib.listens.slice(-3000).map(({ id, at, played, artist }) => ({ id, at, played, artist }));
+  return { app: 'mix-library', v: 2, listens: dev, likesAt: Object.fromEntries(Object.entries(libMeta.likes).map(([id, v]) => [codeOf(id), v])), plsAt: libMeta.pls, updated: new Date(libEditAt || Date.now()).toISOString(), about: 'Код трека — номер сообщения с ним в этом канале. renamed — названия, исправленные вручную', likes, playlists, renamed, names };
 }
 async function libEntity() { const tg = await ensureTg(); return [tg, await tg.peer(tgCfg.chatId)]; }
 async function pushLibFile() {
@@ -116,11 +118,14 @@ async function pullLibFile() {
       if (m?.[0] === 1) continue; // плейлист удалён позже, чем правился
       const p = la > ra ? lp || rp : ra > la ? rp || lp : lp || rp; if (p) pls.push(p);
     }
+    let gotListens = false; for (const [d, v] of Object.entries(doc.listens || {})) if (d !== deviceId && Array.isArray(v) && JSON.stringify(waveFx['listens:' + d]) !== JSON.stringify(v)) { waveFx['listens:' + d] = v; gotListens = true; }
+    const mine = (doc.listens || {})[deviceId] || [], myLast = lib.listens.at(-1)?.at || 0, needPush = myLast > (mine.at(-1)?.at || 0);
     libMeta = { likes: lm, pls: pm }; db.put('kv', 'libMeta', libMeta);
     lib.likes = likes; lib.playlists = pls; libPrev = libState(); libHash = libSnap(); libEditAt = Math.max(libEditAt, at); db.put('kv', 'libEditAt', libEditAt);
     await writeLib(); rebuildOrder?.(); render(); renderNav(); paintLike();
     const same = (a, b) => a.size === b.size && [...a].every(x => b.has(x));
-    if (!same(likes, rLikes) || pls.length !== rPls.size || pls.some(p => plKey(p) !== plKey(rPls.get(p.id) || {})) || JSON.stringify(pm) !== JSON.stringify(rPA)) pushLibFile();
+    if (!same(likes, rLikes) || pls.length !== rPls.size || pls.some(p => plKey(p) !== plKey(rPls.get(p.id) || {})) || JSON.stringify(pm) !== JSON.stringify(rPA) || needPush) pushLibFile();
+    if (gotListens) render();
   } catch (e) { console.warn('lib file', e); }
 }
 const saveSettings = () => { cloud?.schedule(); return db.put('kv', 'settings', settings); };
