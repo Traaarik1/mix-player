@@ -434,3 +434,8 @@ body .pfquote p { font-family: var(--disp); font-size: 16px; font-weight: 500; l
   body.pmode .full { grid-template-columns: minmax(0, 1fr) minmax(300px, 1fr) !important; }
 }
 @media (min-width: 1000px) { body.pmode #closeFull { left: auto !important; right: 20px !important; top: 20px !important; } }
+.backbtn { display: inline-flex; align-items: center; gap: 6px; height: 32px; padding: 0 14px 0 10px; margin: 16px 0 4px; border-radius: 999px; border: 1px solid rgb(255 255 255 / .1); background: rgb(255 255 255 / .06); color: var(--t2); font: 500 13px var(--ui); cursor: pointer; }
+.backbtn:hover { color: var(--t1); background: rgb(255 255 255 / .1); }
+.backbtn svg { width: 16px; height: 16px; fill: currentColor; transform: scaleX(-1); }
+.backbtn[hidden] { display: none; }
+@media (min-width: 1000px) { body.pmode.libshut .pmlib { z-index: 50 !important; } }
