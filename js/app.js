@@ -830,7 +830,7 @@ function renderSettings() {
     <div class="sechead"><div><b>Вид</b></div></div>
     <div class="presets"><button class="chip${settings.layout !== 'classic' ? ' on' : ''}" data-act="layout:player">Плеер — главный экран</button><button class="chip${settings.layout === 'classic' ? ' on' : ''}" data-act="layout:classic">Классический</button></div>
     <div class="sechead"><div><b>Тема фона</b></div></div>
-    <div class="presets"><button class="chip${settings.bgTheme === 'lava' ? ' on' : ''}" data-act="bg:lava">Лава-лампа</button><button class="chip${settings.bgTheme === 'cover' ? ' on' : ''}" data-act="bg:cover">Живая обложка</button><button class="chip${settings.bgTheme === 'mesh' ? ' on' : ''}" data-act="bg:mesh">Плавный градиент</button><button class="chip${!['lava', 'cover', 'mesh'].includes(settings.bgTheme) ? ' on' : ''}" data-act="bg:orbs">Шары</button></div>
+    <div class="presets"><button class="chip${settings.bgTheme === 'lava' ? ' on' : ''}" data-act="bg:lava">Лава-лампа</button><button class="chip${settings.bgTheme === 'cover' ? ' on' : ''}" data-act="bg:cover">Живая обложка</button><button class="chip${settings.bgTheme === 'mesh' ? ' on' : ''}" data-act="bg:mesh">Плавный градиент</button><button class="chip${!['lava', 'cover', 'mesh', ...PRO_BG].includes(settings.bgTheme) ? ' on' : ''}" data-act="bg:orbs">Шары</button>${PRO_BG.map((k, i) => `<button class="chip${settings.bgTheme === k ? ' on' : ''}" data-act="bg:${k}">${['Капли', 'Перелив', 'Зерно', 'Ореол', 'Туман'][i]}</button>`).join('')}</div>
     <div class="sechead"><div><b>Смена обложки</b></div></div>
     <div class="presets">${[['blur', 'Наплыв'], ['flip', 'Переворот'], ['wave', 'Волна'], ['pixels', 'Пиксели']].map(([k, n]) => `<button class="chip${(settings.coverFx || 'blur') === k ? ' on' : ''}" data-act="cfx:${k}">${n}</button>`).join('')}</div>
     <div class="sechead"><div><b>Журнал ошибок</b><small>${(() => { const n = mixLog().length; return n ? 'Записей: ' + n + ', последняя ' + new Date(mixLog().at(-1).at).toLocaleString() : 'Пусто — всё работает'; })()}</small></div></div>
@@ -3754,6 +3754,9 @@ engine.addEventListener('track', () => { const f = $('#full'); f.classList.remov
 // Здесь на видеокарте яркость превращается в цвета обложки: воск — первый цвет, жидкость — второй.
 // Фрагменты идут в случайном порядке и сменяют друг друга плавным наплывом. Видео лёгкое — работает и на телефоне.
 let setBgTheme = () => {};
+// темы из готовых библиотек (Paper Shaders, Vanta.js) — грузятся только когда выбраны
+const PRO_BG = ['blobs', 'meshg', 'grain', 'halo', 'fog'];
+if (!matchMedia('(prefers-reduced-motion: reduce)').matches) import('./themes-pro.js').then(m => m.init({ getTheme: () => settings.bgTheme, isPaused: () => engine.paused })).catch(e => console.warn(e));
 if (false) (() => { // старая лава на видео — заменена живым шейдером ниже
   const cv = document.createElement('canvas'); cv.id = 'glass'; cv.setAttribute('aria-hidden', 'true');
   const gl = cv.getContext('webgl', { antialias: false, alpha: false });
@@ -3968,7 +3971,7 @@ void main(){vec2 uv=gl_FragCoord.xy/r;vec2 p=uv*vec2(r.x/r.y,1.)*1.5;
     const U = {}; for (const u of ['r', 't', 'bass', 'a', 'b', 'c']) U[u] = gl.getUniformLocation(pr, u);
     return progs[k] = { pr, U, loc: gl.getAttribLocation(pr, 'p') };
   };
-  const themeOf = () => ({ lava: 'lava', mesh: 'mesh', cover: null }[settings.bgTheme] ?? (settings.bgTheme === undefined || settings.bgTheme === 'orbs' ? 'orbs' : 'orbs'));
+  const themeOf = () => PRO_BG.includes(settings.bgTheme) ? null : ({ lava: 'lava', mesh: 'mesh', cover: null }[settings.bgTheme] ?? (settings.bgTheme === undefined || settings.bgTheme === 'orbs' ? 'orbs' : 'orbs'));
   // качество: на телефоне и слабых — меньше пикселей; лава и шары резче, градиенту хватает половины
   const scaleOf = k => (k === 'mesh' ? .5 : .65) * (isPhone() ? .7 : 1);
   let sc = 0;
@@ -3981,7 +3984,7 @@ void main(){vec2 uv=gl_FragCoord.xy/r;vec2 p=uv*vec2(r.x/r.y,1.)*1.5;
   const step = now => {
     requestAnimationFrame(step);
     const k = themeOf(), on = !!k && !document.hidden;
-    document.body.classList.toggle('hasmesh', !!k); document.body.classList.toggle('glorbs', k === 'orbs'); document.body.classList.toggle('gllava', k === 'lava');
+    document.body.classList.toggle('hasmesh', !!k || PRO_BG.includes(settings.bgTheme)); document.body.classList.toggle('glorbs', k === 'orbs'); document.body.classList.toggle('gllava', k === 'lava');
     cv.hidden = !k; if (!on) { last = now; return; }
     const P = prog(k); if (!P) return;
     if (k !== cur || !sc) { cur = k; size(k); gl.useProgram(P.pr); gl.enableVertexAttribArray(P.loc); gl.vertexAttribPointer(P.loc, 2, gl.FLOAT, false, 0, 0); gl.uniform2f(P.U.r, cv.width, cv.height); }
@@ -3998,7 +4001,7 @@ void main(){vec2 uv=gl_FragCoord.xy/r;vec2 p=uv*vec2(r.x/r.y,1.)*1.5;
 
 // «Живая обложка» и «Плавный градиент» в большом плеере тоже: слой переезжает за открытый плеер
 new MutationObserver(() => { const open = $('#full').classList.contains('open'), home = open ? $('#fullbg') : $('#fx');
-  for (const el of document.querySelectorAll('.fxcover, .fxmesh')) if (el.parentNode !== home) home.prepend(el); }).observe($('#full'), { attributes: true, attributeFilter: ['class'] });
+  for (const el of document.querySelectorAll('.fxcover, .fxmesh, .fxpro')) if (el.parentNode !== home) home.prepend(el); }).observe($('#full'), { attributes: true, attributeFilter: ['class'] });
 
 // Карточка «Дальше» в большом плеере — нажимаемая: включает следующий трек
 { const fn = $('#fNext'); fn.setAttribute('role', 'button'); fn.tabIndex = 0; fn.title = 'Включить следующий';

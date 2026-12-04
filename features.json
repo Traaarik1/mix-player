@@ -1,6 +1,11 @@
 [
   {
     "added": "2026-12-05",
+    "ru": "5 новых тем фона из готовых библиотек: Капли, Перелив, Зерно, Ореол, Туман. Цвета берутся из обложки. Настройки → Тема фона.",
+    "en": "5 new backgrounds from proven libraries: Blobs, Flow, Grain, Halo, Fog — in cover colours."
+  },
+  {
+    "added": "2026-12-05",
     "ru": "Темы переделаны: лава-лампа теперь живая (без рывков), шары объёмные и качаются под бас, «Живая обложка» без сильного размытия и перекоса.",
     "en": "Themes reworked: smooth live lava lamp, 3D orbs that pulse with the bass, cleaner live cover."
   },

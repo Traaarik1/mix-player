@@ -510,3 +510,10 @@ body.hascover .fullbg::after { background: radial-gradient(100% 80% at 50% 50%, 
 /* живые темы: подложка-затемнение под текстом мягче, чтобы цвета не серели */
 body.hasmesh #fx::after { background: linear-gradient(90deg, rgb(8 7 11 / .32), rgb(8 7 11 / .08)) !important; }
 body.hasmesh .fullbg::after { background: radial-gradient(100% 80% at 50% 50%, transparent 40%, rgb(5 4 8 / .35)) !important; }
+
+/* Темы из библиотек (Капли, Перелив, Зерно, Ореол, Туман) */
+.fxpro { position: absolute; inset: 0; pointer-events: none; }
+.fxpro[hidden] { display: none; }
+.fxpro canvas { width: 100% !important; height: 100% !important; display: block; }
+.fullbg .fxpro { position: absolute; }
+body.haspro .fxpro::after { content: ""; position: absolute; inset: 0; background: linear-gradient(90deg, rgb(8 7 10 / .35), rgb(8 7 10 / .1)); }
