@@ -439,3 +439,26 @@ body .pfquote p { font-family: var(--disp); font-size: 16px; font-weight: 500; l
 .backbtn svg { width: 16px; height: 16px; fill: currentColor; transform: scaleX(-1); }
 .backbtn[hidden] { display: none; }
 @media (min-width: 1000px) { body.pmode.libshut .pmlib { z-index: 50 !important; } }
+body .btn.danger { color: #f0a0a0; border-color: rgb(240 120 120 / .25); } body .btn.danger:hover { background: rgb(240 80 80 / .14); }
+/* кнопка «Библиотека» в большом плеере — всегда на виду */
+.full .pmlib { display: inline-flex !important; position: absolute; top: 20px; right: 20px; z-index: 50; align-items: center; gap: 8px; height: 40px; padding: 0 18px; border-radius: 999px; border: 1px solid rgb(255 255 255 / .14); background: rgb(255 255 255 / .1); color: var(--t1); font: 500 14px var(--ui); cursor: pointer; backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); }
+.full .pmlib:hover { background: rgb(255 255 255 / .16); }
+.full .pmlib svg { width: 18px; height: 18px; fill: currentColor; }
+body.pmode:not(.libshut) .full .pmlib { background: var(--acc-bg); border-color: transparent; }
+@media (min-width: 1000px) { body.pmode #closeFull { display: none !important; } }
+@media (max-width: 760px) { .full .pmlib { top: calc(env(safe-area-inset-top) + 12px); right: 12px; height: 36px; padding: 0 14px; font-size: 13px; } }
+/* итоги: цифры не наезжают друг на друга в узкой панели */
+body .statnums { container-type: inline-size; }
+body .statnums b { font-size: clamp(20px, 7cqi, 36px) !important; overflow-wrap: anywhere; line-height: 1.1; }
+@media (min-width: 1000px) { body.pmode .statnums { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; } body.pmode .statnums > div { padding: 16px !important; } }
+/* панель библиотеки: все разделы видны сразу — переносятся в несколько строк, а не прячутся за прокруткой */
+@media (min-width: 1000px) {
+  body.pmode .rail { overflow: visible !important; padding-bottom: 6px !important; }
+  body.pmode .nav { flex-wrap: wrap; max-height: 212px; overflow-y: auto; scrollbar-width: thin; padding-bottom: 4px; }
+  body.pmode .nav .fbody, body.pmode .nav .fbody.shut, body.pmode .nav .fbody > div { display: contents !important; }
+  body.pmode .nav .fhead { display: contents !important; }
+  body.pmode .nav .fhead .fchev, body.pmode .nav .fhead .fname { display: none !important; }
+  body.pmode .nav .fhead button { display: inline-flex !important; }
+  body.pmode .nav button .n { display: inline !important; margin-left: 6px; font-size: 11px; opacity: .7; }
+  body.pmode .nav button[data-view="liked"], body.pmode .nav button[data-view^="pl"] { background: rgb(255 255 255 / .1); }
+}

@@ -184,7 +184,6 @@ async function toneOf(blob) {
   const g = c.getContext('2d', { willReadFrequently: true }); g.drawImage(bmp, 0, 0, 28, 28);
   const px = g.getImageData(0, 0, 28, 28).data;
   let x = 0, y = 0, w = 0, sat = 0;
-  let col = 0, lum = 0;
   for (let i = 0; i < px.length; i += 4) {
     const r = px[i] / 255, gg = px[i + 1] / 255, b = px[i + 2] / 255;
     const mx = Math.max(r, gg, b), mn = Math.min(r, gg, b), l = (mx + mn) / 2, d = mx - mn;
@@ -205,6 +204,7 @@ async function paletteOf(blob) {
   const c = document.createElement('canvas'); c.width = c.height = 32;
   const g = c.getContext('2d', { willReadFrequently: true }); g.drawImage(bmp, 0, 0, 32, 32);
   const px = g.getImageData(0, 0, 32, 32).data, bins = [...Array(12)].map(() => ({ r: 0, g: 0, b: 0, w: 0 }));
+  let col = 0, lum = 0;
   for (let i = 0; i < px.length; i += 4) {
     const r = px[i] / 255, gg = px[i + 1] / 255, b = px[i + 2] / 255;
     const mx = Math.max(r, gg, b), mn = Math.min(r, gg, b), l = (mx + mn) / 2, d = mx - mn;
@@ -1024,6 +1024,7 @@ function render() {
   if (!view.startsWith('artist:') && !view.startsWith('webartist:')) $('#disc').innerHTML = '';
   $('#extra').innerHTML = '';
   paintWebSearch();
+  { const pl = lib.playlists.find(p => p.id === view); if (pl && pl.ids.length) $('#extra').insertAdjacentHTML('beforeend', '<button class="btn showall danger" data-act="delPlaylist">Удалить плейлист</button>'); }
   { const pl = lib.playlists.find(p => p.id === view); if (pl && pl.ids.length && tgCfg?.chatId) $('#extra').insertAdjacentHTML('afterbegin', '<button class="btn showall" data-act="sharePl">Поделиться плейлистом с музыкой</button>'); }
   { const left = ids.filter(id => { const t = getT(id); return t && t.source === 'tg' && !t.downloaded; }).length;
     if (left && (view === 'liked' || view.startsWith('pl') || view.startsWith('album:') || view.startsWith('collab:') || smartName(view))) $('#extra').insertAdjacentHTML('afterbegin', `<button class="btn showall" data-act="offline">Скачать для офлайна (${left})</button>`); }
@@ -3366,7 +3367,7 @@ document.addEventListener('click', async e => {
   else if (a?.startsWith('bg:')) { settings.bgTheme = a.slice(3); await saveSettings(); setBgTheme(); paintCoverBg(); render(); }
   else if (a?.startsWith('lang:')) { settings.lang = a.slice(5); await saveSettings(); location.reload(); }
   else if (a === 'invite') openInvite();
-  else if (a === 'pmLib') document.body.classList.remove('libshut');
+  else if (a === 'pmLib') { if (pmodeOn()) document.body.classList.toggle('libshut'); else closeFull(); }
   else if (a === 'pfEdit') editProfile();
   else if (a === 'pfAva') pickAvatar();
   else if (a === 'pfAvaDel') { delete prof().avatar; saveProfile(); closeLayer(); render(); }

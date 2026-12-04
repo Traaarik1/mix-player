@@ -1,6 +1,11 @@
 [
   {
     "added": "2026-12-05",
+    "ru": "Кнопка «Удалить плейлист» в любом плейлисте. Шары и акценты снова берут цвет обложки. Кнопка «Библиотека» всегда видна в большом плеере.",
+    "en": "Delete playlist button in every playlist. Orbs and accents follow the cover colours again. Library button always visible in the full player."
+  },
+  {
+    "added": "2026-12-05",
     "ru": "Новый вид «Плеер — главный экран»: на компьютере большой плеер всегда открыт, библиотека — панель справа, её можно спрятать. Старый вид — в Настройках → Вид.",
     "en": "New “Player first” layout: on desktop the full player is always open and the library is a side panel you can hide. Classic layout in Settings → Layout."
   },
