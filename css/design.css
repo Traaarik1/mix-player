@@ -71,3 +71,21 @@ body .btn.primary svg { color: var(--ink-0) !important; fill: currentColor; }
 body .bar { background: rgb(15 14 18 / .8) !important; background-image: none !important; }
 body .mixchip { font-family: var(--ui) !important; }
 .logo-mark stop { stop-color: var(--t1) !important; }
+
+/* Без «разрезов»: одна сплошная сцена, панели не отделены полосами */
+body .rail, body main { background: none !important; border: 0 !important; box-shadow: none !important; }
+body .rail::before, body .rail::after, body main::before { display: none !important; }
+body .bar { border: 0 !important; backdrop-filter: none !important; -webkit-backdrop-filter: none !important;
+  background: linear-gradient(to bottom, rgb(15 14 18 / 0), rgb(15 14 18 / .72) 45%, rgb(15 14 18 / .9)) !important; }
+
+/* Телефон */
+@media (max-width: 760px) {
+  body h1 { font-size: 26px; }
+  body .bar { background: rgb(23 22 27 / .92) !important; border-radius: 14px !important; box-shadow: 0 8px 24px rgb(0 0 0 / .4) !important; border: 1px solid var(--hair) !important; }
+  body .tabs { background: linear-gradient(to bottom, rgb(15 14 18 / 0), rgb(15 14 18 / .92) 35%) !important; border: 0 !important; box-shadow: none !important; backdrop-filter: none !important; }
+  body .tabs button { color: var(--t3); font-weight: 500; font-size: 11px; }
+  body .tabs button.on { color: var(--t1); }
+  body .tabs button.on svg, body .tabs button.on::before { background: rgb(255 255 255 / .1) !important; box-shadow: none !important; }
+  body .row { padding-left: 4px; padding-right: 4px; }
+  body .search, body .sortsel, body .btn { height: 44px; }
+}
