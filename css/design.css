@@ -206,3 +206,21 @@ body.hascover #fx::after { content: ""; position: absolute; inset: 0; pointer-ev
 .fxmesh { display: none; width: 100%; height: 100%; }
 body.hasmesh .fxmesh { display: block; }
 body.hasmesh #fx::after { content: ""; position: absolute; inset: 0; pointer-events: none; background: linear-gradient(90deg, rgb(10 9 12 / .4), rgb(10 9 12 / .15)); }
+
+/* Карточка «Дальше» нажимается */
+body .full .fnext { cursor: pointer; user-select: none; }
+body .full .fnext:active { transform: scale(.98); transition: transform .1s var(--ease); }
+body .full .fnext:empty { display: none; }
+
+/* Темы «Живая обложка» и «Плавный градиент» в большом плеере: вместо шаров и размытой обложки */
+body.hascover .fullbg .orbs, body.hasmesh .fullbg .orbs, body.hascover .fullbg > i, body.hasmesh .fullbg > i,
+body.hascover .backdrop .orbs, body.hasmesh .backdrop .orbs { display: none !important; }
+body.hascover .full .fullbg, body.hasmesh .full .fullbg { background: var(--ink-0) !important; }
+body.hascover .fullbg::after, body.hasmesh .fullbg::after { background: radial-gradient(90% 70% at 50% 50%, transparent, rgb(5 4 8 / .45)) !important; }
+.fullbg .fxcover, .fullbg .fxmesh { position: absolute; inset: 0; }
+
+/* Шары: насыщеннее, мягче края, цвет за обложкой успевает быстрее */
+.orbs span { opacity: .62; transition: background-color .9s var(--ease);
+  -webkit-mask: radial-gradient(circle, #000 0%, rgb(0 0 0 / .6) 35%, rgb(0 0 0 / .15) 58%, transparent 72%) !important;
+  mask: radial-gradient(circle, #000 0%, rgb(0 0 0 / .6) 35%, rgb(0 0 0 / .15) 58%, transparent 72%) !important; filter: saturate(1.35); }
+.fullbg .orbs span { opacity: .75; }

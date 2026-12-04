@@ -3579,7 +3579,9 @@ void main(){
   const rgb = c => { tmp.fillStyle = '#000'; tmp.fillStyle = c; const h = tmp.fillStyle; if (h[0] === '#') return [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16) / 255); const m = h.match(/[\d.]+/g); return m ? m.slice(0, 3).map(v => v / 255) : [1, .3, .3]; };
   const soft = c => { const l = c[0] * .3 + c[1] * .59 + c[2] * .11; return c.map(v => Math.min(.92, v * .8 + l * .2)); };
   let c1 = [.8, .3, .3], c2 = [.5, .2, .3], tc1 = c1, tc2 = c2, colT = 0, last = 0;
-  const up = (i, v) => { if (v.readyState >= 2) { gl.activeTexture(gl.TEXTURE0 + i); gl.bindTexture(gl.TEXTURE_2D, tex[i]); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGB, gl.RGB, gl.UNSIGNED_BYTE, v); } };
+  const fresh = new WeakMap(), watch = v => { if (!v.requestVideoFrameCallback) return; const cb = () => { fresh.set(v, true); v.requestVideoFrameCallback(cb); }; v.requestVideoFrameCallback(cb); };
+  vids.forEach(watch);
+  const up = (i, v) => { if (v.requestVideoFrameCallback && !fresh.get(v) && v.__ti === i) return; fresh.set(v, false); v.__ti = i; if (v.readyState >= 2) { gl.activeTexture(gl.TEXTURE0 + i); gl.bindTexture(gl.TEXTURE_2D, tex[i]); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGB, gl.RGB, gl.UNSIGNED_BYTE, v); } };
   const step = now => {
     requestAnimationFrame(step);
     if (document.body.classList.contains('hasglass') !== lavaOn()) setBgTheme();
@@ -3589,8 +3591,7 @@ void main(){
     const [a, b] = [vids[cur], vids[cur ^ 1]];
     if (!run) { vids.forEach(v => v.paused || v.pause()); if (!show || now - last < 1000) return; }
     else { if (a.paused) a.play().catch(() => {}); if (fadeT >= 0 && b.paused) b.play().catch(() => {}); }
-    if (run && now - last < 33) return; // 30 кадров в секунду хватает — запись 24
-    last = now;
+    last = now; // рисуем каждый кадр экрана: иначе 24 к/с видео и 60 Гц экрана дают рывки
     // ближе к концу ролика заранее грузим следующий и плавно переходим на него
     if (fadeT < 0 && a.duration && a.currentTime > a.duration - FADE - .3) { b.src = nextClip(); b.currentTime = 0; fadeT = 0; }
     let m = 0;
@@ -3697,3 +3698,12 @@ void main(){vec2 uv=gl_FragCoord.xy/r;vec2 p=uv*vec2(r.x/r.y,1.)*1.6;
   };
   requestAnimationFrame(step);
 })();
+
+// «Живая обложка» и «Плавный градиент» в большом плеере тоже: слой переезжает за открытый плеер
+new MutationObserver(() => { const open = $('#full').classList.contains('open'), home = open ? $('#fullbg') : $('#fx');
+  for (const el of document.querySelectorAll('.fxcover, .fxmesh')) if (el.parentNode !== home) home.prepend(el); }).observe($('#full'), { attributes: true, attributeFilter: ['class'] });
+
+// Карточка «Дальше» в большом плеере — нажимаемая: включает следующий трек
+{ const fn = $('#fNext'); fn.setAttribute('role', 'button'); fn.tabIndex = 0; fn.title = 'Включить следующий';
+  fn.addEventListener('click', () => { if (fn.innerHTML.trim()) next(); });
+  fn.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); fn.click(); } }); }
