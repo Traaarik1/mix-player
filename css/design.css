@@ -89,3 +89,33 @@ body .bar { border: 0 !important; backdrop-filter: none !important; -webkit-back
   body .row { padding-left: 4px; padding-right: 4px; }
   body .search, body .sortsel, body .btn { height: 44px; }
 }
+
+/* Большой плеер: как в лучших сервисах — крупная обложка, ровная колонка справа, спокойные кнопки */
+body .full { color: var(--t1); }
+body .full .ftitle { font-family: var(--ui) !important; font-weight: 600 !important; letter-spacing: -.02em; line-height: 1.1; }
+body .full .fartist { color: var(--t2) !important; font-weight: 500; font-size: 18px; }
+body .full .label { text-transform: none !important; letter-spacing: 0 !important; color: var(--t3) !important; font-size: 13px; font-weight: 500; }
+body .full .close { background: rgb(255 255 255 / .08) !important; border: 1px solid var(--hair); }
+body .full .close:hover { background: rgb(255 255 255 / .14) !important; }
+body .full .prog, body .full .prog span { font-family: var(--mono); font-size: 12px !important; color: var(--t3); font-variant-numeric: tabular-nums; }
+body .full .wbars i { background: rgb(255 255 255 / .22) !important; }
+body .full .wbars i.on { background: rgb(255 255 255 / .92) !important; }
+body .full .btns .ib, body .full .btns > button:not(.pp) { background: none !important; box-shadow: none !important; color: var(--t2); }
+body .full .btns .ib:hover, body .full .btns > button:not(.pp):hover { color: var(--t1); }
+body .full .btns .on, body .full .btns [aria-pressed=true] { color: var(--accent) !important; background: none !important; }
+body .full .pp { background: var(--t1) !important; color: var(--ink-0) !important; box-shadow: 0 8px 24px rgb(0 0 0 / .35) !important; }
+body .full .pp::before, body .full .pp::after { display: none !important; }
+body .full .fadd .btn, body .full .fadd button { border-radius: var(--r-sm); }
+body .full .fnext { background: rgb(255 255 255 / .05); border: 1px solid var(--hair); border-radius: var(--r-md); padding: 8px 16px 8px 8px; transition: background-color .15s var(--ease); }
+body .full .fnext:hover { background: rgb(255 255 255 / .09); }
+body .full .fnext img, body .full .fnext .cov { border-radius: 6px; }
+@media (min-width: 761px) {
+  body .full { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 72px; padding: 0 max(48px, calc((100vw - 1120px) / 2)); }
+  body .full .stack { width: min(56vh, 480px); justify-self: end; }
+  body .full .ftitle { font-size: clamp(32px, 3.6vw, 48px) !important; }
+  body .full .fmeta, body .full .prog, body .full .btns, body .full .fextra, body .full .fnext { max-width: 440px; }
+}
+@media (max-width: 760px) {
+  body .full .ftitle { font-size: 26px !important; }
+  body .full .fartist { font-size: 16px; }
+}
