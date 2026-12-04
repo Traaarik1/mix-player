@@ -119,3 +119,11 @@ body .full .fnext img, body .full .fnext .cov { border-radius: 6px; }
   body .full .ftitle { font-size: 26px !important; }
   body .full .fartist { font-size: 16px; }
 }
+
+/* Пауза: анимации обложки замирают, а не сбрасываются (иначе заново проигрывалось появление обложки) */
+@media (prefers-reduced-motion: no-preference) {
+  body .full.open #stack { animation: coverSway 9s ease-in-out infinite; }
+  body .full.open #stack > :first-child { animation: coverGlow 6s ease-in-out infinite; }
+  body:not(.playing) .full.open #stack, body:not(.playing) .full.open #stack > :first-child { animation-play-state: paused; }
+}
+@media (max-width: 900px) { body .full.open #stack > :first-child { animation: none; } }
