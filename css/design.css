@@ -224,3 +224,12 @@ body.hascover .fullbg::after, body.hasmesh .fullbg::after { background: radial-g
   -webkit-mask: radial-gradient(circle, #000 0%, rgb(0 0 0 / .6) 35%, rgb(0 0 0 / .15) 58%, transparent 72%) !important;
   mask: radial-gradient(circle, #000 0%, rgb(0 0 0 / .6) 35%, rgb(0 0 0 / .15) 58%, transparent 72%) !important; filter: saturate(1.35); }
 .fullbg .orbs span { opacity: .75; }
+
+/* «Живая обложка»: правила .fullbg i из app.css не должны её трогать */
+body .fxcover i { inset: auto !important; display: block !important; background-size: cover !important; background-position: center !important;
+  filter: blur(90px) saturate(1.5) brightness(.55) !important; transition: none !important; }
+body .fxcover i:nth-child(1) { opacity: .95 !important; animation: cvSpin 60s linear infinite !important; }
+body .fxcover i:nth-child(2) { opacity: .5 !important; animation: cvSpin 45s linear infinite reverse !important; }
+body .fxcover i:nth-child(3) { opacity: .4 !important; animation: cvSpin 38s linear infinite !important; }
+body:not(.playing) .fxcover i { animation-play-state: paused !important; }
+body .fxcover { position: absolute; inset: 0; z-index: 0; }
