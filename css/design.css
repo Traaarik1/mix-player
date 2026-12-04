@@ -143,3 +143,45 @@ body .toplist li { border-radius: var(--r-sm); transition: background-color .12s
 body .toplist li:hover { background: rgb(255 255 255 / .05); }
 body .ttl .t { font-weight: 500; }
 body .ttl .a { color: var(--t3); }
+
+/* ===== Дизайн v3: полностью новый облик =====
+   Шрифт Onest (сделан для кириллицы), крупные заголовки, большие обложки,
+   плеер — плавающая капсула, всё на одной сцене без разрезов. */
+:root { --ui: "Onest", system-ui, sans-serif; }
+body, body button, body input, body select { font-family: var(--ui); }
+
+/* Заголовки экранов крупнее и увереннее */
+@media (min-width: 761px) {
+  body h1 { font-size: 44px; font-weight: 600; letter-spacing: -.03em; line-height: 1.05; }
+  body .sub { margin-top: 8px; }
+}
+
+/* Меню: логотип словом, пункты чуть крупнее */
+body .logo { font-weight: 600; letter-spacing: -.02em; font-size: 22px; }
+body .nav button { height: 40px; min-height: 40px; font-size: 14px; border-radius: 10px; white-space: nowrap; }
+body .nav button.on { color: var(--t1) !important; background: rgb(255 255 255 / .1); box-shadow: none; }
+body .nav button.on svg { color: var(--accent); opacity: 1; }
+
+/* Полки: обложки больше, подписи спокойнее */
+@media (min-width: 761px) {
+  body .shelf .tile { width: 168px; }
+  body .shelf .tile .cov, body .shelf .tile > img, body .shelf .tile .tileorb { width: 168px; height: 168px; }
+}
+body .tile b { margin-top: 0; }
+
+/* Список треков: строки выше, обложки крупнее, текущий трек — подложка, а не красный текст */
+@media (min-width: 761px) {
+  body .row { min-height: 64px; padding-top: 8px; padding-bottom: 8px; }
+  body .row img, body .row .cov { width: 48px; height: 48px; }
+}
+body .row.on { background: rgb(255 255 255 / .07) !important; }
+body .row.on .t, body .row.on .ttl b { color: var(--t1) !important; }
+body .row.on .num, body .row.on .idx { color: var(--accent); }
+
+/* Нижний плеер — плавающая капсула */
+@media (min-width: 761px) {
+  body .bar { left: 16px !important; right: 16px !important; bottom: 16px !important; height: 80px !important; border-radius: 20px !important;
+    background: rgb(22 21 27 / .86) !important; backdrop-filter: blur(24px) saturate(1.2) !important; -webkit-backdrop-filter: blur(24px) saturate(1.2) !important;
+    border: 1px solid var(--hair) !important; box-shadow: 0 16px 40px rgb(0 0 0 / .45) !important; overflow: hidden; }
+  body .bar .np-cover, body .bar .np-cover .cov, body .bar .np-cover img { border-radius: 10px; }
+}
