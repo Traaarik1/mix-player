@@ -1113,6 +1113,9 @@ function openMore() {
   const row = (attr, icon, name, n) => `<button class="morerow" ${attr}><svg><use href="#i-${icon}"/></svg><span>${esc(name)}</span>${n ? `<em>${n}</em>` : ''}</button>`;
   modal(`<div class="grab"></div>
     ${row('data-view="profile"', 'artist', 'Профиль')}
+    <div class="morehead">Плейлисты<button data-act="newPlaylist" title="Новый плейлист"><svg><use href="#i-plus"/></svg></button></div>
+    ${lib.playlists.map(p => row(`data-view="${esc(p.id)}"`, 'list', p.name, p.ids.length)).join('') || '<p class="morenote">Пока нет. Нажми плюс, чтобы создать первый.</p>'}
+    ${(settings.collabs || []).map(c => row(`data-view="collab:${esc(c.id)}"`, 'artist', c.title)).join('')}${row('data-act="collab"', 'plus', 'Совместный плейлист')}
     <div class="morehead">Слушать</div>
     ${row('data-view="news"', 'wave', 'Новинки', newsUnseen())}
     ${row('data-view="stats"', 'clock', 'Итоги')}
@@ -1126,8 +1129,6 @@ function openMore() {
     ${row('data-view="dups"', 'copy', 'Дубликаты')}
     ${row('data-act="invite"', 'artist', 'Mix для друга')}
     ${row('data-view="settings"', 'eq', 'Настройки')}
-    <div class="morehead">Плейлисты<button data-act="newPlaylist" title="Новый плейлист"><svg><use href="#i-plus"/></svg></button></div>
-    ${lib.playlists.map(p => row(`data-view="${esc(p.id)}"`, 'list', p.name, p.ids.length)).join('') || '<p class="morenote">Пока нет. Нажми плюс, чтобы создать первый.</p>'}
     <div class="tgcard moretg">${$('#tgcard').innerHTML}</div>`);
 }
 // папки в боковом меню: «Подборки» и «Плейлисты» складываются по нажатию на заголовок
@@ -3586,12 +3587,12 @@ $('#openFull').onclick = () => { if (engine.track) $('#full').classList.add('ope
 $('#closeFull').onclick = () => { if (pmodeOn()) { document.body.classList.toggle('libshut'); return; } $('#full').classList.remove('open'); setLyrics(false); };
 // Вид «Плеер — главный экран»: на компьютере большой плеер всегда открыт, библиотека — панель справа
 const pmodeOn = () => document.body.classList.contains('pmode') && matchMedia('(min-width: 1000px)').matches;
-const pmHome = { vol: $('#vol').parentNode, mini: $('#miniBtn').parentNode };
+const pmHome = { vol: $('#vol').parentNode, mini: $('#miniBtn').parentNode, tabs: $('#tabs').parentNode, tabsNext: $('#tabs').nextSibling };
 function setLayout() {
   const on = settings.layout !== 'classic' && matchMedia('(min-width: 1000px)').matches;
   document.body.classList.toggle('pmode', on);
-  if (on) { $('#full').classList.add('open'); $('.fextra').append($('#miniBtn'), $('#vol')); }
-  else { pmHome.mini.insertBefore($('#miniBtn'), $('#eqBtn')); pmHome.vol.append($('#vol')); if (!engine.track) $('#full').classList.remove('open'); }
+  if (on) { $('#full').classList.add('open'); $('.fextra').append($('#miniBtn'), $('#vol')); $('.app').prepend($('#tabs')); }
+  else { pmHome.mini.insertBefore($('#miniBtn'), $('#eqBtn')); pmHome.vol.append($('#vol')); pmHome.tabs.insertBefore($('#tabs'), pmHome.tabsNext); if (!engine.track) $('#full').classList.remove('open'); }
 }
 new MutationObserver(() => { if (pmodeOn() && !$('#full').classList.contains('open')) $('#full').classList.add('open'); }).observe($('#full'), { attributes: true, attributeFilter: ['class'] });
 matchMedia('(min-width: 1000px)').addEventListener('change', setLayout);
