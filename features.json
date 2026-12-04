@@ -1,5 +1,10 @@
 [
   {
+    "added": "2026-12-05",
+    "ru": "<b>Профиль</b>: цитаты из песен (удерживай строчку в тексте — при нажатии играет только она), тир-листы треков и альбомов S–D, друзья: их профиль, любимое и что слушают.",
+    "en": "<b>Profile</b>: song quotes (hold a lyric line; tapping plays just that line), S–D tier lists for tracks and albums, friends: their profile, likes and listening."
+  },
+  {
     "added": "2026-12-04",
     "ru": "Новый дизайн: шрифт Onest, плеер-капсула, большой плеер в духе Apple Music. Тема фона «Живая обложка», обновлённая лава-лампа.",
     "en": "New design: Onest font, floating player, Apple Music style full player. Live cover background theme, refreshed lava lamp."

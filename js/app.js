@@ -42,7 +42,7 @@ let curId = null;
 let cloud = null;           // синхронизация через Telegram, создаётся после входа
 const saveTrack = t => { if (t.source === 'preview') return Promise.resolve(); const { dlp, ...rest } = t; cloud?.schedule(); return db.put('tracks', t.id, rest); };
 let libTimer;
-const writeLib = () => { clearTimeout(libTimer); return db.put('kv', 'library', { likes: [...lib.likes], playlists: lib.playlists, history: lib.history, listens: lib.listens, wave: waveFx }); };
+const writeLib = () => { clearTimeout(libTimer); return db.put('kv', 'library', { likes: [...lib.likes], playlists: lib.playlists, history: lib.history, listens: lib.listens, wave: waveFx, profile: lib.profile }); };
 const saveLib = () => { clearTimeout(libTimer); cloud?.schedule(); libTimer = setTimeout(writeLib, 300); libChanged(); };
 
 const mixLog = () => { try { return JSON.parse(localStorage.getItem('mixLog') || '[]'); } catch { return []; } };
@@ -52,7 +52,7 @@ const logText = () => { const a = mixLog(); return a.length ? 'Mix · ' + naviga
 // При запуске файл главнее: берём его, если он новее последней правки на этом устройстве. Правка здесь → файл обновляется через 15 с.
 const LIB_FILE = 'mix-library.json';
 let libEditAt = 0, libHash = '', libPushT = 0, libFileBusy = false;
-const libSnap = () => JSON.stringify([[...lib.likes].sort(), lib.playlists.map(p => [p.id, p.name, p.ids]), [...tracks.values()].filter(t => t.fixedBy === 'manual').map(t => [t.id, t.artist, t.title])]);
+const libSnap = () => JSON.stringify([[...lib.likes].sort(), lib.playlists.map(p => [p.id, p.name, p.ids]), [...tracks.values()].filter(t => t.fixedBy === 'manual').map(t => [t.id, t.artist, t.title]), lib.profile?.at || 0]);
 // Когда что меняли — по каждому лайку и плейлисту. Так устройства сливают изменения, а не затирают друг друга.
 let libMeta = { likes: {}, pls: {} }, libPrev = null;
 const plKey = p => JSON.stringify([p.name, p.ids]);
@@ -81,7 +81,7 @@ function libDoc() {
   const renamed = {}; for (const t of tracks.values()) if (t.fixedBy === 'manual') renamed[codeOf(t.id)] = { artist: t.artist, title: t.title };
   const dev = {}; for (const [k, v] of Object.entries(waveFx)) if (k.startsWith('listens:') && Array.isArray(v)) dev[k.slice(8)] = v;
   dev[deviceId] = lib.listens.slice(-3000).map(({ id, at, played, artist }) => ({ id, at, played, artist }));
-  return { app: 'mix-library', v: 2, listens: dev, likesAt: Object.fromEntries(Object.entries(libMeta.likes).map(([id, v]) => [codeOf(id), v])), plsAt: libMeta.pls, updated: new Date(libEditAt || Date.now()).toISOString(), about: 'Код трека — номер сообщения с ним в этом канале. renamed — названия, исправленные вручную', likes, playlists, renamed, names };
+  return { app: 'mix-library', v: 2, listens: dev, likesAt: Object.fromEntries(Object.entries(libMeta.likes).map(([id, v]) => [codeOf(id), v])), plsAt: libMeta.pls, updated: new Date(libEditAt || Date.now()).toISOString(), profile: profileDoc(), about: 'Код трека — номер сообщения с ним в этом канале. renamed — названия, исправленные вручную', likes, playlists, renamed, names };
 }
 async function libEntity() { const tg = await ensureTg(); return [tg, await tg.peer(tgCfg.chatId)]; }
 async function pushLibFile() {
@@ -119,7 +119,8 @@ async function pullLibFile() {
       const p = la > ra ? lp || rp : ra > la ? rp || lp : lp || rp; if (p) pls.push(p);
     }
     let gotListens = false; for (const [d, v] of Object.entries(doc.listens || {})) if (d !== deviceId && Array.isArray(v) && JSON.stringify(waveFx['listens:' + d]) !== JSON.stringify(v)) { waveFx['listens:' + d] = v; gotListens = true; }
-    const mine = (doc.listens || {})[deviceId] || [], myLast = lib.listens.at(-1)?.at || 0, needPush = myLast > (mine.at(-1)?.at || 0);
+    const mine = (doc.listens || {})[deviceId] || [], myLast = lib.listens.at(-1)?.at || 0, needPush = myLast > (mine.at(-1)?.at || 0) || (lib.profile?.at || 0) > (doc.profile?.at || 0);
+    if (takeProfile(doc.profile) && (view === 'profile')) setTimeout(render);
     libMeta = { likes: lm, pls: pm }; db.put('kv', 'libMeta', libMeta);
     lib.likes = likes; lib.playlists = pls; libPrev = libState(); libHash = libSnap(); libEditAt = Math.max(libEditAt, at); db.put('kv', 'libEditAt', libEditAt);
     await writeLib(); rebuildOrder?.(); render(); renderNav(); paintLike();
@@ -992,12 +993,13 @@ function render() {
       hc.className = 'hcover n' + ts.length; hc.innerHTML = ts.map(t => coverHTML(t)).join(''); }
     else hc?.remove();
     head.classList.toggle('plview', !!pl); }
-  $('.head-tools').hidden = view === 'fix' || view === 'wave' || view === 'wish' || view === 'settings';
+  $('.head-tools').hidden = view === 'profile' || view.startsWith('friend:') || view === 'fix' || view === 'wave' || view === 'wish' || view === 'settings';
   $('.fixbar')?.remove();
   if (view !== 'all') { $('#shelf').hidden = true; $('#shelf').innerHTML = ''; }
-  $('#sort').hidden = ['artists', 'recent', 'albums', 'news', 'stats', 'dups', 'settings'].includes(view) || !!smartName(view) || view.startsWith('collab:') || view.startsWith('album:');
+  $('#sort').hidden = ['artists', 'recent', 'albums', 'news', 'stats', 'dups', 'settings'].includes(view) || !!smartName(view) || view === 'profile' || view.startsWith('friend:') || view.startsWith('collab:') || view.startsWith('album:');
   $('#sort').value = settings.sort;
   if (['fix', 'wave', 'wish', 'artists', 'albums'].includes(view)) { clearList(); $('#extra').innerHTML = ''; $('#disc').innerHTML = ''; }
+  if (view === 'profile' || view.startsWith('friend:')) { clearList(); $('#extra').innerHTML = ''; $('#disc').innerHTML = ''; $('#shelf').hidden = true; view === 'profile' ? renderProfile() : renderFriend(view.slice(7)); renderNav(); return; }
   if (view === 'fix') { renderFix(); renderNav(); return; }
   if (view === 'wave') { renderWave(); renderNav(); return; }
   if (view === 'wish') { renderWish(); renderNav(); return; }
@@ -1106,6 +1108,7 @@ function renderTabs() {
 function openMore() {
   const row = (attr, icon, name, n) => `<button class="morerow" ${attr}><svg><use href="#i-${icon}"/></svg><span>${esc(name)}</span>${n ? `<em>${n}</em>` : ''}</button>`;
   modal(`<div class="grab"></div>
+    ${row('data-view="profile"', 'artist', 'Профиль')}
     <div class="morehead">Слушать</div>
     ${row('data-view="news"', 'wave', 'Новинки', newsUnseen())}
     ${row('data-view="stats"', 'clock', 'Итоги')}
@@ -1135,7 +1138,7 @@ function renderNav() {
   renderTabs();
   const item = (id, icon, name, n) => `<button class="${view === id || (id === 'artists' && view.startsWith('artist:')) ? 'on' : ''}" data-view="${esc(id)}"><svg><use href="#i-${icon}"/></svg>${esc(name)}${n != null ? `<span class="n">${n}</span>` : ''}</button>`;
   const head = name => `<div class="nav-title navgrp">${name}</div>`;
-  $('#nav').innerHTML = head('Слушать') + item('wave', 'wave', 'Волна')
+  $('#nav').innerHTML = item('profile', 'artist', (lib.profile?.name || 'Профиль')) + (settings.friends || []).map(f => item('friend:' + f.id, 'artist', f.title)).join('') + head('Слушать') + item('wave', 'wave', 'Волна')
     + item('news', 'wave', 'Новинки', newsUnseen() || null)
     + item('stats', 'clock', 'Итоги')
     + head('Библиотека') + item('all', 'all', 'Вся музыка', order.length || null)
@@ -2579,7 +2582,7 @@ function paintLyrics(state) {
   else if (state === 'error') el.innerHTML = msg('Сервис текстов сейчас не отвечает. Попробуй чуть позже.');
   else if (!lyr || lyr.none) el.innerHTML = msg('Текста этой песни пока нет в базе.');
   else if (lyr.instrumental) el.innerHTML = msg('Это инструментальный трек, слов нет.');
-  else if (lyr.synced) el.innerHTML = lyr.synced.map((l, i) => `<p data-t="${l.t}"${l.text ? '' : ' class="gap"'}>${l.text ? esc(l.text) : '•••'}</p>`).join('') + '<div class="src">Текст: LRCLIB</div>';
+  else if (lyr.synced) el.innerHTML = lyr.synced.map((l, i) => `<p data-t="${l.t}"${l.text ? '' : ' class="gap"'}>${l.text ? esc(l.text) : '•••'}</p>`).join('') + '<div class="src">Удерживай строчку, чтобы добавить её в профиль. Текст: LRCLIB</div>';
   else { el.classList.add('plain'); el.innerHTML = lyr.plain.split('\n').map(s => `<p>${esc(s) || '&nbsp;'}</p>`).join('') + '<div class="src">Текст без привязки ко времени. Источник: LRCLIB</div>'; }
   el.scrollTop = 0;
 }
@@ -2602,6 +2605,194 @@ function setLyrics(on) {
 }
 $('#lyrics').addEventListener('click', e => { const p = e.target.closest('p[data-t]'); if (p) { engine.seek(+p.dataset.t); lyrTouched = 0; } });
 for (const ev of ['wheel', 'touchmove']) $('#lyrics').addEventListener(ev, () => lyrTouched = Date.now(), { passive: true });
+
+// ---------- профиль: цитаты, тир-листы, друзья ----------
+// Профиль лежит в mix-library.json в канале. Друг, у которого есть доступ к твоему каналу, читает этот же файл.
+const TIERS = ['S', 'A', 'B', 'C', 'D'];
+const emptyTiers = () => Object.fromEntries(TIERS.map(k => [k, []]));
+function prof() {
+  const p = lib.profile ||= {};
+  p.quotes ||= []; p.tiers ||= {}; p.tiers.tracks ||= emptyTiers(); p.tiers.albums ||= emptyTiers();
+  return p;
+}
+const saveProfile = () => { prof().at = Date.now(); saveLib(); };
+const trackName = t => t ? `${t.artist || '?'} — ${t.title || '?'}` : '';
+const normName = s => norm2(String(s || '')).replace(/\s+/g, ' ');
+// Трек друга ищем у себя по «Исполнитель — Название»
+function localByName(name) { const n = normName(name); if (!n) return null; for (const t of tracks.values()) if (normName(trackName(t)) === n) return t; return null; }
+const albumByKey = k => albumGroups().find(g => g.key === k);
+function profileDoc() {
+  const p = prof(), names = {};
+  const code = id => { const c = codeOf(id); const t = tracks.get(id); if (t) names[c] = trackName(t); return c; };
+  const albums = {}; for (const k of TIERS) for (const a of p.tiers.albums[k]) { const g = albumByKey(a); if (g) albums[a] = `${g.artist} — ${g.name}`; }
+  return { name: p.name || '', bio: p.bio || '', at: p.at || 0,
+    quotes: p.quotes.map(q => ({ ...q, id: code(q.id) })),
+    tiers: { tracks: Object.fromEntries(TIERS.map(k => [k, p.tiers.tracks[k].map(code)])), albums: p.tiers.albums },
+    names, albums };
+}
+function takeProfile(d) {
+  if (!d || !(d.at > (prof().at || 0))) return false;
+  const id = c => idOf(/^\d+$/.test(c) ? +c : c);
+  lib.profile = { name: d.name || '', bio: d.bio || '', at: d.at,
+    quotes: (d.quotes || []).map(q => ({ ...q, id: id(q.id) })),
+    tiers: { tracks: Object.fromEntries(TIERS.map(k => [k, (d.tiers?.tracks?.[k] || []).map(id)])), albums: { ...emptyTiers(), ...(d.tiers?.albums || {}) } } };
+  return true;
+}
+
+// Карточки: свой профиль берёт треки из библиотеки, профиль друга — по названиям из его файла
+function profCtx(friend) {
+  if (!friend) return { mine: true, track: id => tracks.get(id), tname: id => trackName(tracks.get(id)), album: k => { const g = albumByKey(k); return g && { name: g.name, artist: g.artist, t: tracks.get(g.ids[0]) }; } };
+  const d = friend.doc, p = d.profile || {}, names = { ...(d.names || {}), ...(p.names || {}) };
+  return { mine: false, track: c => localByName(names[c]), tname: c => names[c] || '',
+    album: k => { const n = (p.albums || {})[k]; if (!n) return null; const [artist, name] = n.split(' — '); const t = localByName(n) || [...tracks.values()].find(x => normName(x.album) === normName(name) && normName(x.artist).includes(normName(artist))); return { name: name || n, artist: artist || '', t }; } };
+}
+const miniCov = (t, label) => t ? coverHTML(t) : `<span class="cov" style="--ch:${hash(label || '?')}">${esc((label || '?').trim()[0]?.toUpperCase() || '?')}</span>`;
+
+function quotesHTML(list, cx) {
+  if (!list.length) return cx.mine ? '<p class="pfnote">Открой текст песни в большом плеере и удерживай строчку (на компьютере — правая кнопка), чтобы она появилась здесь.</p>' : '<p class="pfnote">Цитат пока нет</p>';
+  return `<div class="pfquotes">${list.map((q, i) => { const t = cx.track(q.id), nm = cx.tname(q.id) || q.name || '';
+    return `<div class="pfquote" data-quote="${i}" role="button" tabindex="0">${miniCov(t, nm)}<div><p>«${esc(q.text)}»</p>${q.note ? `<small class="pfqnote">${esc(q.note)}</small>` : ''}<small>${esc(nm)}</small></div>${cx.mine ? `<button class="pfx" data-qdel="${i}" title="Убрать">×</button>` : ''}</div>`; }).join('')}</div>`;
+}
+function tiersHTML(kind, tiers, cx) {
+  return `<div class="pftiers">${TIERS.map(k => `<div class="pftier"><span class="pfrank r${k}">${k}</span><div class="pfitems">${(tiers[k] || []).map((x, i) => {
+    if (kind === 'tracks') { const t = cx.track(x), nm = cx.tname(x); return `<button class="pfitem" data-tier="tracks:${k}:${i}" title="${esc(nm)}">${miniCov(t, nm)}<span>${esc(t?.title || nm.split(' — ')[1] || nm)}</span></button>`; }
+    const a = cx.album(x); return a ? `<button class="pfitem" data-tier="albums:${k}:${i}" title="${esc(a.artist + ' — ' + a.name)}">${miniCov(a.t, a.name)}<span>${esc(a.name)}</span></button>` : '';
+  }).join('')}${cx.mine ? `<button class="pfadd" data-tieradd="${kind}:${k}" title="Добавить">+</button>` : ''}</div></div>`).join('')}</div>`;
+}
+function profileHTML(p, cx, extra = '') {
+  const name = p.name || (cx.mine ? 'Мой профиль' : 'Друг');
+  return `<li class="pf"><div class="pfhead"><span class="pfava" style="--ch:${hash(name)}">${esc(name[0].toUpperCase())}</span><div><h2>${esc(name)}</h2>${p.bio ? `<p>${esc(p.bio)}</p>` : ''}</div>${cx.mine ? '<button class="btn" data-act="pfEdit">Изменить</button>' : ''}</div>
+    <section><div class="sechead"><div><b>Цитаты</b></div></div>${quotesHTML(p.quotes || [], cx)}</section>
+    <section><div class="sechead"><div><b>Тир-лист треков</b></div></div>${tiersHTML('tracks', p.tiers?.tracks || {}, cx)}</section>
+    <section><div class="sechead"><div><b>Тир-лист альбомов</b></div></div>${tiersHTML('albums', p.tiers?.albums || {}, cx)}</section>${extra}</li>`;
+}
+let pfCx = null, pfData = null;
+function renderProfile() {
+  const p = prof(); pfCx = profCtx(null); pfData = p;
+  $('#viewTitle').firstChild.textContent = 'Профиль'; $('#viewSub').textContent = '';
+  $('#empty').hidden = true; $('#playAll').hidden = true;
+  const fr = settings.friends || [];
+  const friends = `<section><div class="sechead"><div><b>Друзья</b></div></div><div class="pffriends">${fr.map(f => `<button class="pffriend" data-view="friend:${esc(f.id)}"><span class="pfava sm" style="--ch:${hash(f.title)}">${esc((f.title || '?')[0].toUpperCase())}</span><span>${esc(f.title)}</span></button>`).join('')}<button class="pffriend add" data-act="pfFriend"><span class="pfava sm">+</span><span>Добавить друга</span></button></div>
+    <p class="pfnote">Друг виден здесь, если у тебя есть доступ к его каналу с музыкой в Telegram. Твой профиль друзья видят так же — через твой канал.</p></section>`;
+  $('#rows').innerHTML = profileHTML(p, pfCx, friends); hydrateIn($('#rows'));
+}
+const friendDocs = new Map();
+async function loadFriend(f, force) {
+  if (!force && friendDocs.has(f.id)) return friendDocs.get(f.id);
+  const cached = await db.get('kv', 'friend:' + f.id); if (cached && !force) friendDocs.set(f.id, cached);
+  try {
+    const tg = await ensureTg(), ent = await tg.peer(f.id), item = await tg.findChannelDoc(ent, LIB_FILE);
+    if (!item) throw new Error('В канале друга нет файла Mix. Пусть друг откроет Mix хотя бы раз');
+    const doc = JSON.parse(await tg.downloadSyncDoc(item)); if (doc?.app !== 'mix-library') throw new Error('Файл Mix не читается');
+    const r = { doc, at: Date.now() }; friendDocs.set(f.id, r); db.put('kv', 'friend:' + f.id, r); return r;
+  } catch (e) { if (cached) return cached; throw e; }
+}
+async function renderFriend(fid) {
+  const f = (settings.friends || []).find(x => x.id === fid); if (!f) { view = 'profile'; return renderProfile(); }
+  $('#viewTitle').firstChild.textContent = f.title; $('#viewSub').textContent = '';
+  $('#empty').hidden = true; $('#playAll').hidden = true;
+  let fr = friendDocs.get(fid);
+  if (!fr) { $('#rows').innerHTML = '<li class="pf"><p class="pfnote">Загружаю профиль друга…</p></li>'; try { fr = await loadFriend(f); } catch (e) { if (view === 'friend:' + fid) $('#rows').innerHTML = `<li class="pf"><p class="pfnote">${esc(e.message || 'Нет связи с Telegram')}</p><button class="btn" data-act="pfUnfriend">Убрать из друзей</button></li>`; return; } }
+  else if (Date.now() - fr.at > 5 * 60e3) loadFriend(f, true).then(() => { if (view === 'friend:' + fid) renderFriend(fid); }).catch(() => {});
+  if (view !== 'friend:' + fid) return;
+  const d = fr.doc, p = d.profile || {}, cx = profCtx(fr); pfCx = cx; pfData = p;
+  const names = d.names || {}, likes = (d.likes || []).map(c => names[c]).filter(Boolean).slice(-40).reverse();
+  const top = new Map(); for (const v of Object.values(d.listens || {})) for (const l of v || []) if (l.at > Date.now() - 30 * 864e5 && l.artist) top.set(l.artist, (top.get(l.artist) || 0) + (l.played || 0));
+  const ta = [...top].sort((a, b) => b[1] - a[1]).slice(0, 8);
+  const row = nm => { const t = localByName(nm); return `<li${t ? ` data-play="${esc(t.id)}"` : ''}>${miniCov(t, nm)}<span class="ttl"><span class="t">${esc(nm.split(' — ')[1] || nm)}</span><span class="a">${esc(nm.split(' — ')[0])}${t ? '' : ' · нет у тебя'}</span></span></li>`; };
+  const extra = (ta.length ? `<section><div class="sechead"><div><b>Слушает за месяц</b></div></div><ol class="toplist">${ta.map(([a, s], i) => `<li><span class="num">${i + 1}</span><span class="ttl"><span class="t">${esc(a)}</span><span class="a">${Math.round(s / 60)} мин</span></span></li>`).join('')}</ol></section>` : '')
+    + `<section><div class="sechead"><div><b>Любимое</b></div><small>${(d.likes || []).length}</small></div><ol class="toplist pflikes">${likes.map(row).join('') || '<p class="pfnote">Пусто</p>'}</ol></section>`
+    + `<section><div class="sechead"><div><b>Плейлисты</b></div></div><div class="pffriends">${(d.playlists || []).map(pl => `<span class="pffriend"><span>${esc(pl.name)}</span><small>${tracksWord((pl.tracks || []).length)}</small></span>`).join('') || '<p class="pfnote">Нет</p>'}</div></section>`
+    + `<button class="btn" data-act="pfUnfriend">Убрать из друзей</button>`;
+  $('#rows').innerHTML = profileHTML(p, cx, extra); hydrateIn($('#rows'));
+}
+
+// Цитата: на экране только обложка и строчка, играет только эта строчка
+let quoteStop = null;
+async function playQuote(q, t) {
+  const old = $('#quoteView'); old?.remove(); clearInterval(quoteStop);
+  const el = document.createElement('div'); el.id = 'quoteView'; el.className = 'quoteview';
+  el.innerHTML = `<div class="qvbg"></div><div class="qvbox">${t ? coverHTML(t, 'qvcov') : '<span class="qvcov"></span>'}<p>«${esc(q.text)}»</p><small>${esc(t ? trackName(t) : q.name || '')}</small>${t ? '' : '<small class="qvmiss">Этого трека нет в твоей библиотеке</small>'}<div class="qvacts">${t ? '<button class="btn" data-qv="again">Ещё раз</button>' : ''}<button class="btn" data-qv="close">Закрыть</button></div></div>`;
+  document.body.append(el); hydrateIn(el, true);
+  const img = $('img.qvcov', el); if (img) { const set = () => $('.qvbg', el).style.backgroundImage = `url("${img.src}")`; img.complete && img.src ? set() : img.addEventListener('load', set, { once: true }); }
+  const close = () => { clearInterval(quoteStop); el.remove(); };
+  const go = async () => {
+    if (!t) return; clearInterval(quoteStop);
+    const from = Math.max(0, (q.t ?? 0) - .15), to = q.t2 ?? (q.t != null ? q.t + 6 : 12);
+    try { if (engine.track?.id === t.id) { engine.seek(from); if (engine.paused) await engine.resume(); } else await engine.play(t, { offset: from }); } catch { toast('Трек не открылся: проверь интернет'); return; }
+    el.classList.add('on');
+    quoteStop = setInterval(() => { if (engine.track?.id !== t.id || engine.position >= to) { clearInterval(quoteStop); el.classList.remove('on'); if (engine.track?.id === t.id && !engine.paused) engine.pause(); } }, 100);
+  };
+  el.addEventListener('click', e => { const b = e.target.closest('[data-qv]'); if (b?.dataset.qv === 'again') go(); else if (b?.dataset.qv === 'close' || e.target === el || e.target.classList.contains('qvbg')) close(); });
+  go();
+}
+// Удерживать строчку текста (или правая кнопка) → цитата в профиль
+function quoteFromLine(p) {
+  const t = engine.track; if (!t || !p) return;
+  const text = p.textContent.trim(); if (!text || text === '•••') return;
+  let at = p.dataset.t != null ? +p.dataset.t : null, t2 = null;
+  if (at != null) { let n = p.nextElementSibling; while (n && n.dataset.t == null) n = n.nextElementSibling; t2 = n ? +n.dataset.t : at + 6; }
+  const d = modal(`<h2>Цитата в профиль</h2><p class="pfqprev">«${esc(text)}»</p><p class="pfnote">${esc(trackName(t))}</p><form><input class="inp" name="n" maxlength="120" placeholder="Подпись, необязательно"><div class="acts"><button type="button" class="btn" data-x>Отмена</button><button class="btn primary">В профиль</button></div></form>`);
+  $('[data-x]', d).onclick = closeLayer;
+  $('form', d).onsubmit = e => { e.preventDefault(); prof().quotes.unshift({ id: t.id, text, t: at, t2, note: $('input', d).value.trim(), at: Date.now() }); saveProfile(); closeLayer(); toast('Цитата в профиле'); if (view === 'profile') render(); };
+}
+{ const ly = $('#lyrics'); let hold = null, held = false;
+  ly.addEventListener('pointerdown', e => { const p = e.target.closest('p'); if (!p || p.closest('.msg')) return; held = false; clearTimeout(hold); hold = setTimeout(() => { held = true; navigator.vibrate?.(15); quoteFromLine(p); }, 550); });
+  for (const ev of ['pointerup', 'pointercancel', 'pointerleave']) ly.addEventListener(ev, () => clearTimeout(hold));
+  ly.addEventListener('scroll', () => clearTimeout(hold), { passive: true });
+  ly.addEventListener('click', e => { if (held) { held = false; e.stopImmediatePropagation(); } }, true);
+  ly.addEventListener('contextmenu', e => { const p = e.target.closest('p'); if (p && !p.closest('.msg')) { e.preventDefault(); clearTimeout(hold); quoteFromLine(p); } }); }
+
+// Тир-листы: «+» в ряду — выбрать трек или альбом; нажатие на карточку — переставить
+function pickForTier(kind, rank) {
+  const tiers = prof().tiers[kind], used = new Set(TIERS.flatMap(k => tiers[k]));
+  const all = kind === 'tracks' ? [...tracks.values()].filter(t => !used.has(t.id)).sort((a, b) => (lib.likes.has(b.id) - lib.likes.has(a.id)) || trackName(a).localeCompare(trackName(b)))
+    : albumGroups().filter(g => !used.has(g.key));
+  const d = modal(`<h2>${kind === 'tracks' ? 'Трек' : 'Альбом'} в ряд ${rank}</h2><input class="inp" placeholder="Поиск" autocomplete="off"><ul class="chats pfpick"></ul>`);
+  const paint = q => { const n = normName(q); const list = all.filter(x => !n || normName(kind === 'tracks' ? trackName(x) : x.artist + ' ' + x.name).includes(n)).slice(0, 60);
+    $('ul', d).innerHTML = list.map(x => kind === 'tracks' ? `<li><button data-pick="${esc(x.id)}">${coverHTML(x, 'ava')}<span>${esc(x.title)}<small>${esc(x.artist)}${lib.likes.has(x.id) ? ' · ♥' : ''}</small></span></button></li>`
+      : `<li><button data-pick="${esc(x.key)}">${coverHTML(tracks.get(x.ids[0]), 'ava')}<span>${esc(x.name)}<small>${esc(x.artist)}</small></span></button></li>`).join('') || '<li class="pfnote">Ничего не найдено</li>'; hydrateIn(d); };
+  paint(''); const inp = $('input', d); inp.oninput = () => paint(inp.value); inp.focus();
+  d.onclick = e => { const b = e.target.closest('[data-pick]'); if (!b) return; tiers[rank].push(b.dataset.pick); saveProfile(); closeLayer(); render(); };
+}
+function editTierItem(kind, rank, i) {
+  const tiers = prof().tiers[kind], x = tiers[rank][i]; if (x == null) return;
+  const nm = kind === 'tracks' ? trackName(tracks.get(x)) : (g => g ? g.artist + ' — ' + g.name : x)(albumByKey(x));
+  const d = modal(`<h2>${esc(nm)}</h2><p class="pfnote">Место ${i + 1} в ряду ${rank}</p><div class="pfmove">${TIERS.map(k => `<button class="btn${k === rank ? ' primary' : ''}" data-to="${k}">${k}</button>`).join('')}</div>
+    <div class="acts"><button class="btn" data-mv="-1">← Выше</button><button class="btn" data-mv="1">Ниже →</button></div><div class="acts">${kind === 'tracks' && tracks.get(x) ? '<button class="btn" data-mv="play">Слушать</button>' : ''}<button class="btn" data-mv="del">Убрать</button></div>`);
+  d.onclick = e => {
+    const to = e.target.closest('[data-to]')?.dataset.to, mv = e.target.closest('[data-mv]')?.dataset.mv; if (!to && !mv) return;
+    if (mv === 'play') { closeLayer(); waveMode = false; buildQueue(x, [x]); playId(x); return; }
+    const row = tiers[rank]; row.splice(i, 1);
+    if (to) tiers[to].push(x);
+    else if (mv !== 'del') { const j = Math.max(0, Math.min(row.length, i + +mv)); row.splice(j, 0, x); }
+    saveProfile(); closeLayer(); render();
+  };
+}
+function editProfile() {
+  const p = prof();
+  const d = modal(`<h2>Профиль</h2><form><input class="inp" name="n" maxlength="40" placeholder="Имя" value="${esc(p.name || '')}"><input class="inp" name="b" maxlength="140" placeholder="О себе, необязательно" value="${esc(p.bio || '')}"><div class="acts"><button type="button" class="btn" data-x>Отмена</button><button class="btn primary">Сохранить</button></div></form>`);
+  $('[data-x]', d).onclick = closeLayer;
+  $('form', d).onsubmit = e => { e.preventDefault(); p.name = d.querySelector('[name=n]').value.trim(); p.bio = d.querySelector('[name=b]').value.trim(); saveProfile(); closeLayer(); render(); };
+}
+async function addFriend() {
+  if (!tgCfg?.session) { toast('Сначала подключи Telegram'); return; }
+  const d = modal(`<h2>Добавить друга</h2><p>Выбери канал друга с музыкой. Он должен быть у тебя в Telegram: попроси у друга ссылку-приглашение на его канал.</p><ul class="chats" id="frList"><li style="color:var(--mist)">Загружаю список…</li></ul>`);
+  try {
+    const tg = await ensureTg(), list = (await tg.chats()).filter(c => !c.entity?.self && c.id !== tgCfg.chatId);
+    $('#frList', d).innerHTML = list.map(c => `<li><button data-c="${esc(c.id)}"><span class="ava" style="--ch:${hash(c.title)}">${esc((c.title || '?')[0])}</span><span>${esc(c.title)}</span></button></li>`).join('') || '<li>Нет каналов</li>';
+    d.onclick = e => { const b = e.target.closest('[data-c]'); if (!b) return; const c = list.find(x => x.id === b.dataset.c);
+      settings.friends = [...(settings.friends || []).filter(x => x.id !== c.id), { id: c.id, title: c.title }]; saveSettings(); closeLayer(); view = 'friend:' + c.id; render(); };
+  } catch { $('#frList', d).innerHTML = '<li>Не удалось получить список. Проверь интернет</li>'; }
+}
+$('#rows').addEventListener('click', e => {
+  if (view !== 'profile' && !view.startsWith('friend:')) return;
+  const qd = e.target.closest('[data-qdel]'); if (qd) { e.stopPropagation(); prof().quotes.splice(+qd.dataset.qdel, 1); saveProfile(); render(); return; }
+  const q = e.target.closest('[data-quote]'); if (q && pfData) { const it = pfData.quotes[+q.dataset.quote]; playQuote({ ...it, name: pfCx.tname(it.id) }, pfCx.track(it.id)); return; }
+  const add = e.target.closest('[data-tieradd]'); if (add) { const [k, r] = add.dataset.tieradd.split(':'); pickForTier(k, r); return; }
+  const ti = e.target.closest('[data-tier]'); if (ti) { const [k, r, i] = ti.dataset.tier.split(':');
+    if (pfCx?.mine) editTierItem(k, r, +i); else if (k === 'tracks') { const t = pfCx.track(pfData.tiers.tracks[r][+i]); if (t) { waveMode = false; buildQueue(t.id, [t.id]); playId(t.id); } else toast('Этого трека нет в твоей библиотеке'); } }
+});
 
 // ---------- подключить телефон: ключи и канал передаются QR-кодом, вход в Telegram каждый раз свой ----------
 const SITE_URL = 'https://traaarik1.github.io/mix-player/';
@@ -3160,6 +3351,9 @@ document.addEventListener('click', async e => {
   else if (a?.startsWith('bg:')) { settings.bgTheme = a.slice(3); await saveSettings(); setBgTheme(); paintCoverBg(); render(); }
   else if (a?.startsWith('lang:')) { settings.lang = a.slice(5); await saveSettings(); location.reload(); }
   else if (a === 'invite') openInvite();
+  else if (a === 'pfEdit') editProfile();
+  else if (a === 'pfFriend') addFriend();
+  else if (a === 'pfUnfriend') { const id = view.slice(7); settings.friends = (settings.friends || []).filter(f => f.id !== id); saveSettings(); view = 'profile'; render(); }
   else if (a === 'dupsAll') { for (const g of dupGroups()) { const k = bestCopy(g); for (const t of g) if (t !== k) dropTrack(t.id, k.id); } saveLib(); saveQueue(); rebuildOrder(); render(); toast('Лишние копии убраны'); }
   else if (a === 'lyrics') { if (engine.track) setLyrics(!lyricsOn); }
   else if (a === 'acoust') openAcoust();
@@ -3432,7 +3626,7 @@ async function boot() {
     { const pl = new URLSearchParams(location.search).get('pl'); if (pl) setTimeout(() => { importShared(pl); history.replaceState(null, '', location.pathname); }, 1500); }
     setLang(settings.lang);
     const l = await db.get('kv', 'library');
-    if (l) { lib.likes = new Set(l.likes); lib.playlists = l.playlists || []; lib.history = l.history || []; lib.listens = l.listens || []; waveFx = l.wave || {}; }
+    if (l) { lib.likes = new Set(l.likes); lib.playlists = l.playlists || []; lib.history = l.history || []; lib.listens = l.listens || []; waveFx = l.wave || {}; lib.profile = l.profile || null; }
     libReady = true; libHash = libSnap(); libEditAt = await db.get('kv', 'libEditAt') || 0; libMeta = await db.get('kv', 'libMeta') || libMeta; libPrev = libState();
     setTimeout(pullLibFile, 3000);
     waveSeen = await db.get('kv', 'waveSeen') || [];
