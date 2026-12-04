@@ -1,6 +1,11 @@
 [
   {
     "added": "2026-12-05",
+    "ru": "Новый дизайн «Афиша»: крупные заголовки шрифтом Unbounded, акцентный цвет берётся из обложки — кнопка «Играть», выбранный пункт меню, играющий трек.",
+    "en": "New “Poster” design: bold Unbounded headings, accent colour taken from the cover for the play button, the selected menu item and the playing track."
+  },
+  {
+    "added": "2026-12-05",
     "ru": "Аватарка в профиле. Шары: объёмные, смешивают цвета и дышат под бас. Новые кнопки и окна: капсулы, отклик на нажатие, стеклянные диалоги.",
     "en": "Profile avatar. Orbs: volumetric, blending colours, pulsing with the bass. New buttons and dialogs: pills, press feedback, glass dialogs."
   },

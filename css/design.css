@@ -319,8 +319,8 @@ body .chip { height: 34px; padding: 0 14px; }
 body .pfadd { border-radius: 10px !important; }
 body button:focus-visible, body .btn:focus-visible, body .chip:focus-visible, body [role=button]:focus-visible { outline: 2px solid var(--t1); outline-offset: 2px; }
 /* иконки в плеере — круглые, с мягкой подложкой при наведении */
-body .bar button:not(.pp):not(.chipmix), body .full .btns > button:not(.pp) { border-radius: 50% !important; transition: background-color .15s var(--ease), color .15s var(--ease), transform .12s var(--ease); }
-body .bar button:not(.pp):hover { background: rgb(255 255 255 / .08) !important; }
+body .bar .ib, body .full .btns > button.ib { border-radius: 50% !important; transition: background-color .15s var(--ease), color .15s var(--ease), transform .12s var(--ease); }
+body .bar .ib:hover { background: rgb(255 255 255 / .08) !important; }
 body .pp { transition: transform .15s var(--ease), background-color .15s var(--ease) !important; }
 body .pp:hover { transform: scale(1.05); }
 body .pp:active { transform: scale(.94) !important; }
@@ -336,3 +336,57 @@ body .chats button { border-radius: 12px; transition: background-color .15s var(
 @media (hover: hover) { body .tile .cov, body .artist .cov { transition: transform .25s var(--ease); } body .tile:hover .cov, body .artist:hover .cov { transform: translateY(-3px); } }
 @media (prefers-reduced-motion: reduce) { body .btn:active, body .chip:active, body .pp:hover, body .pp:active { transform: none !important; } .orbs { scale: none; } }
 body .dialog form .inp + .inp { margin-top: 10px; }
+
+/* ================= дизайн v5: «афиша» =================
+   Крупные заголовки Unbounded, акцент берётся из обложки (--c1), квадратные обложки с мягким радиусом,
+   выбранное — цветная капсула, плеер — плотная тёмная панель. */
+:root { --disp: 'Unbounded', var(--ui); --acc: color-mix(in oklab, var(--c1) 78%, white); --acc-bg: color-mix(in oklab, var(--c1) 22%, transparent); }
+body h1#viewTitle, body .full .ftitle, body .pfhead h2, body .qvbox p { font-family: var(--disp) !important; letter-spacing: -.02em; }
+body h1#viewTitle { font-size: 48px !important; font-weight: 700 !important; line-height: 1.05; }
+body h1#viewTitle .sub { font-family: var(--ui); letter-spacing: 0; font-size: 14px; font-weight: 500; color: var(--t3); }
+body .sechead b, body .pf .sechead b { font-family: var(--disp); font-size: 20px; font-weight: 600; letter-spacing: -.01em; }
+body .logo, body .brand { font-family: var(--disp); letter-spacing: -.02em; }
+@media (max-width: 760px) { body h1#viewTitle { font-size: 32px !important; } body .sechead b { font-size: 17px; } }
+
+/* боковое меню: выбранный пункт — капсула в цвет обложки */
+body .nav button.on { background: var(--acc-bg) !important; color: var(--t1) !important; }
+body .nav button.on svg { color: var(--acc) !important; }
+body .nav button:hover:not(.on) { background: rgb(255 255 255 / .05); }
+body .nav-title.navgrp { font-size: 11px; letter-spacing: .08em; text-transform: uppercase; color: var(--t3); opacity: .8; }
+
+/* обложки: квадрат со скруглением, никаких кругов кроме артистов */
+body .tile .cov, body .album .cov, body .np-cover, body .np-cover img, body .np-cover .cov { border-radius: 12px !important; }
+body .tile .cov { box-shadow: 0 10px 30px rgb(0 0 0 / .35); }
+body .tile b, body .artist b { font-weight: 600; font-size: 14px; }
+body .tile small, body .artist small { color: var(--t3); }
+
+/* строки треков: капсула при наведении, играющий — акцентом */
+body .row { border-radius: 12px !important; }
+body .row:hover { background: rgb(255 255 255 / .06); }
+body .row.on { background: var(--acc-bg) !important; }
+body .row.on .t, body .row.on .ttl b { color: var(--acc) !important; }
+body .row img, body .row .cov { border-radius: 8px !important; }
+
+/* чипы и главные кнопки — акцентом обложки */
+body .chip.on { background: var(--acc) !important; color: #0b0a0f !important; }
+body .btn.primary { background: var(--acc) !important; color: #0b0a0f !important; }
+body .btn.primary:hover { filter: brightness(1.08); }
+
+/* нижний плеер: плотная панель, большая кнопка играть в цвет обложки */
+body .bar { background: rgb(14 12 20 / .86) !important; backdrop-filter: blur(28px) saturate(1.4); -webkit-backdrop-filter: blur(28px) saturate(1.4); border: 1px solid rgb(255 255 255 / .07) !important; }
+body .bar .pp, body .full .pp { background: var(--acc) !important; color: #0b0a0f !important; }
+body .bar .pp svg, body .full .pp svg { color: #0b0a0f !important; fill: currentColor; }
+body .prog .fill { background: var(--acc) !important; }
+body .prog .knob { background: #fff !important; }
+body .bar .ib.on, body .bar [aria-pressed=true], body .full .btns .on { color: var(--acc) !important; }
+body .mixchip { border-radius: 999px !important; }
+
+/* большой плеер: заголовок крупно, обложка квадратная с тенью */
+body .full .ftitle { font-size: 30px !important; font-weight: 700 !important; line-height: 1.1; }
+body .full .stack img, body .full .stack .cov { border-radius: 18px !important; }
+@media (max-width: 760px) { body .full .ftitle { font-size: 24px !important; } }
+
+/* профиль: имя дисплейным шрифтом, ранги тир-листа — в духе афиши */
+body .pfhead h2 { font-size: 30px; font-weight: 700; }
+body .pfrank { font-family: var(--disp); border-radius: 12px; }
+body .pfquote p { font-family: var(--disp); font-size: 16px; font-weight: 500; letter-spacing: -.01em; }
