@@ -127,3 +127,19 @@ body .full .fnext img, body .full .fnext .cov { border-radius: 6px; }
   body:not(.playing) .full.open #stack, body:not(.playing) .full.open #stack > :first-child { animation-play-state: paused; }
 }
 @media (max-width: 900px) { body .full.open #stack > :first-child { animation: none; } }
+
+/* Фильтры-чипы: везде одинаковые */
+body .chip { height: 32px; padding: 0 12px; border-radius: var(--r-sm) !important; border: 1px solid var(--hair) !important; background: rgb(255 255 255 / .04) !important; color: var(--t2) !important; font-weight: 500 !important; font-size: 13px; box-shadow: none !important; transition: background-color .15s var(--ease), color .15s var(--ease); }
+body .chip:hover { background: rgb(255 255 255 / .08) !important; color: var(--t1) !important; }
+body .chip.on { background: var(--t1) !important; color: var(--ink-0) !important; border-color: transparent !important; }
+
+/* Итоги: цифры — главное, крупно и ровно */
+body .statnums > div { background: rgb(255 255 255 / .04) !important; border: 1px solid var(--hair); border-radius: var(--r-md) !important; padding: 20px !important; box-shadow: none !important; }
+body .statnums b { color: var(--t1) !important; font-weight: 500 !important; font-size: 36px !important; letter-spacing: -.02em; font-variant-numeric: tabular-nums; background: none !important; -webkit-text-fill-color: currentColor !important; }
+body .statnums small { color: var(--t3) !important; font-size: 13px; }
+body .sechead b { font-weight: 600 !important; font-size: 20px; letter-spacing: -.01em; }
+body .toplist .num { font-family: var(--mono); font-size: 13px; color: var(--t3); font-variant-numeric: tabular-nums; }
+body .toplist li { border-radius: var(--r-sm); transition: background-color .12s var(--ease); }
+body .toplist li:hover { background: rgb(255 255 255 / .05); }
+body .ttl .t { font-weight: 500; }
+body .ttl .a { color: var(--t3); }
