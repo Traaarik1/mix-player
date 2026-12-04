@@ -517,3 +517,4 @@ body.hasmesh .fullbg::after { background: radial-gradient(100% 80% at 50% 50%, t
 .fxpro canvas { width: 100% !important; height: 100% !important; display: block; }
 .fullbg .fxpro { position: absolute; }
 body.haspro .fxpro::after { content: ""; position: absolute; inset: 0; background: linear-gradient(90deg, rgb(8 7 10 / .35), rgb(8 7 10 / .1)); }
+.oldthemes { margin-top: 8px; } .oldthemes summary { cursor: pointer; color: var(--muted, #aaa); font-size: 13px; margin-bottom: 8px; }

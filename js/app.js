@@ -27,7 +27,7 @@ const tracks = new Map();   // id -> трек
 const virtual = new Map();  // превью похожих треков в Волне: играют, но не лежат в библиотеке
 const getT = id => tracks.get(id) || virtual.get(id);
 let order = [];             // id, новые сверху
-const settings = { cf: 6, trim: true, skipFade: true, vol: 80, shuffle: false, repeat: true, eq: EQ_PRESETS['Ровно'].slice(), eqPreset: 'Ровно', acoustKey: '', auddToken: '', writeChannel: true, sort: 'added-desc', waveSimilar: true, norm: true };
+const settings = { cf: 6, trim: true, skipFade: true, vol: 80, shuffle: false, repeat: true, eq: EQ_PRESETS['Ровно'].slice(), eqPreset: 'Ровно', acoustKey: '', auddToken: '', writeChannel: true, sort: 'added-desc', waveSimilar: true, norm: true, bgTheme: 'cover' };
 const lib = { likes: new Set(), playlists: [], history: [], listens: [] };
 let waveFx = {};            // синхронизируется: d:* «не моё», l:* лайки подборки, listens:<устройство> история других устройств
 let deviceId = '', waveSeen = [];
@@ -832,7 +832,8 @@ function renderSettings() {
     <div class="sechead"><div><b>Верхняя панель</b></div></div><p class="pfnote">Нажимай, чтобы добавить или убрать раздел. Порядок — как нажимал. «Ещё» всегда последняя.</p>
     <div class="presets">${Object.entries(TAB_OPTS).map(([k, [, n]]) => { const i = tabIds().indexOf(k); return `<button class="chip${i >= 0 ? ' on' : ''}" data-act="tabpin:${k}">${i >= 0 ? (i + 1) + '. ' : ''}${n}</button>`; }).join('')}<button class="chip" data-act="tabpin:reset">Как было</button></div>
     <div class="sechead"><div><b>Тема фона</b></div></div>
-    <div class="presets"><button class="chip${settings.bgTheme === 'lava' ? ' on' : ''}" data-act="bg:lava">Лава-лампа</button><button class="chip${settings.bgTheme === 'cover' ? ' on' : ''}" data-act="bg:cover">Живая обложка</button><button class="chip${settings.bgTheme === 'mesh' ? ' on' : ''}" data-act="bg:mesh">Плавный градиент</button><button class="chip${!['lava', 'cover', 'mesh', ...PRO_BG].includes(settings.bgTheme) ? ' on' : ''}" data-act="bg:orbs">Шары</button>${PRO_BG.map((k, i) => `<button class="chip${settings.bgTheme === k ? ' on' : ''}" data-act="bg:${k}">${['Капли', 'Перелив', 'Зерно', 'Ореол', 'Туман'][i]}</button>`).join('')}</div>
+    <div class="presets">${[['cover', 'Живая обложка'], ['water', 'Вода'], ['glass', 'Стекло']].map(([k, n]) => `<button class="chip${settings.bgTheme === k ? ' on' : ''}" data-act="bg:${k}">${n}</button>`).join('')}</div>
+    <details class="oldthemes"><summary>Старые темы</summary><div class="presets"><button class="chip${settings.bgTheme === 'lava' ? ' on' : ''}" data-act="bg:lava">Лава-лампа</button><button class="chip${settings.bgTheme === 'mesh' ? ' on' : ''}" data-act="bg:mesh">Плавный градиент</button><button class="chip${!['lava', 'cover', 'mesh', ...PRO_BG].includes(settings.bgTheme) ? ' on' : ''}" data-act="bg:orbs">Шары</button>${PRO_BG.slice(0, 5).map((k, i) => `<button class="chip${settings.bgTheme === k ? ' on' : ''}" data-act="bg:${k}">${['Капли', 'Перелив', 'Зерно', 'Ореол', 'Туман'][i]}</button>`).join('')}</div></details>
     <div class="sechead"><div><b>Смена обложки</b></div></div>
     <div class="presets">${[['blur', 'Наплыв'], ['flip', 'Переворот'], ['wave', 'Волна'], ['pixels', 'Пиксели']].map(([k, n]) => `<button class="chip${(settings.coverFx || 'blur') === k ? ' on' : ''}" data-act="cfx:${k}">${n}</button>`).join('')}</div>
     <div class="sechead"><div><b>Журнал ошибок</b><small>${(() => { const n = mixLog().length; return n ? 'Записей: ' + n + ', последняя ' + new Date(mixLog().at(-1).at).toLocaleString() : 'Пусто — всё работает'; })()}</small></div></div>
@@ -3762,7 +3763,7 @@ engine.addEventListener('track', () => { const f = $('#full'); f.classList.remov
 // Фрагменты идут в случайном порядке и сменяют друг друга плавным наплывом. Видео лёгкое — работает и на телефоне.
 let setBgTheme = () => {};
 // темы из готовых библиотек (Paper Shaders, Vanta.js) — грузятся только когда выбраны
-const PRO_BG = ['blobs', 'meshg', 'grain', 'halo', 'fog'];
+const PRO_BG = ['blobs', 'meshg', 'grain', 'halo', 'fog', 'water', 'glass'];
 if (!matchMedia('(prefers-reduced-motion: reduce)').matches) import('./themes-pro.js').then(m => m.init({ getTheme: () => settings.bgTheme, isPaused: () => engine.paused })).catch(e => console.warn(e));
 if (false) (() => { // старая лава на видео — заменена живым шейдером ниже
   const cv = document.createElement('canvas'); cv.id = 'glass'; cv.setAttribute('aria-hidden', 'true');

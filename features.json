@@ -1,6 +1,11 @@
 [
   {
     "added": "2026-12-05",
+    "ru": "Новые темы из самой обложки: «Вода» (обложка под живой рябью) и «Стекло» (обложка за рифлёным стеклом). Живая обложка теперь тема по умолчанию, старые темы спрятаны в «Старые темы».",
+    "en": "New cover-based themes: Water and Glass. Live cover is now the default; older themes moved under “Old themes”."
+  },
+  {
+    "added": "2026-12-05",
     "ru": "Верхняя панель настраивается: Настройки → «Верхняя панель», выбери до 7 разделов в любом порядке. «Настройки» теперь в панели.",
     "en": "Customisable top bar: Settings → Top bar, pick up to 7 sections in any order. Settings is now in the bar."
   },
