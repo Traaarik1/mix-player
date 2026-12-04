@@ -829,6 +829,8 @@ function renderSettings() {
     <div class="presets"><button class="chip${settings.lang !== 'en' ? ' on' : ''}" data-act="lang:ru">Русский</button><button class="chip${settings.lang === 'en' ? ' on' : ''}" data-act="lang:en">English</button></div>
     <div class="sechead"><div><b>Вид</b></div></div>
     <div class="presets"><button class="chip${settings.layout !== 'classic' ? ' on' : ''}" data-act="layout:player">Плеер — главный экран</button><button class="chip${settings.layout === 'classic' ? ' on' : ''}" data-act="layout:classic">Классический</button></div>
+    <div class="sechead"><div><b>Верхняя панель</b></div></div><p class="pfnote">Нажимай, чтобы добавить или убрать раздел. Порядок — как нажимал. «Ещё» всегда последняя.</p>
+    <div class="presets">${Object.entries(TAB_OPTS).map(([k, [, n]]) => { const i = tabIds().indexOf(k); return `<button class="chip${i >= 0 ? ' on' : ''}" data-act="tabpin:${k}">${i >= 0 ? (i + 1) + '. ' : ''}${n}</button>`; }).join('')}<button class="chip" data-act="tabpin:reset">Как было</button></div>
     <div class="sechead"><div><b>Тема фона</b></div></div>
     <div class="presets"><button class="chip${settings.bgTheme === 'lava' ? ' on' : ''}" data-act="bg:lava">Лава-лампа</button><button class="chip${settings.bgTheme === 'cover' ? ' on' : ''}" data-act="bg:cover">Живая обложка</button><button class="chip${settings.bgTheme === 'mesh' ? ' on' : ''}" data-act="bg:mesh">Плавный градиент</button><button class="chip${!['lava', 'cover', 'mesh', ...PRO_BG].includes(settings.bgTheme) ? ' on' : ''}" data-act="bg:orbs">Шары</button>${PRO_BG.map((k, i) => `<button class="chip${settings.bgTheme === k ? ' on' : ''}" data-act="bg:${k}">${['Капли', 'Перелив', 'Зерно', 'Ореол', 'Туман'][i]}</button>`).join('')}</div>
     <div class="sechead"><div><b>Смена обложки</b></div></div>
@@ -1102,11 +1104,15 @@ function markCurrent() {
 }
 
 const isPhone = () => matchMedia('(max-width: 900px)').matches;
+// верхняя панель настраивается: какие разделы показывать — Настройки → «Верхняя панель»
+const TAB_OPTS = { wave: ['wave', 'Волна'], all: ['all', 'Музыка'], artists: ['artist', 'Авторы'], liked: ['heart', 'Любимое'], albums: ['list', 'Альбомы'], recent: ['clock', 'Недавние'], news: ['wand', 'Новинки'], stats: ['eq', 'Итоги'], profile: ['artist', 'Профиль'], wish: ['wish', 'Хочу скачать'], settings: ['gear', 'Настройки'] };
+const tabIds = () => (settings.tabs || ['wave', 'all', 'artists', 'liked', 'settings']).filter(k => TAB_OPTS[k]);
 function renderTabs() {
-  const main = ['wave', 'all', 'artists', 'liked'];
+  const main = tabIds();
   const on = id => view === id || (id === 'artists' && view.startsWith('artist:'));
   const tab = (id, icon, name) => `<button class="${on(id) ? 'on' : ''}" data-view="${id}"><svg><use href="#i-${icon}"/></svg><span>${name}</span></button>`;
-  $('#tabs').innerHTML = tab('wave', 'wave', 'Волна') + tab('all', 'all', 'Музыка') + tab('artists', 'artist', 'Авторы') + tab('liked', 'heart', 'Любимое')
+  $('#tabs').style.gridTemplateColumns = `repeat(${main.length + 1}, 1fr)`;
+  $('#tabs').innerHTML = main.map(k => tab(k, ...TAB_OPTS[k])).join('')
     + `<button class="${main.some(on) ? '' : 'on'}" data-act="more"><svg><use href="#i-more"/></svg><span>Ещё</span>${wishes().length + fixCount() ? '<i class="tabdot"></i>' : ''}</button>`;
 }
 function openMore() {
@@ -3365,6 +3371,7 @@ document.addEventListener('click', async e => {
   else if (a === 'logClear') { try { localStorage.removeItem('mixLog'); } catch {} render(); toast('Журнал очищен'); }
   else if (a?.startsWith('sleep:')) window.setSleep(+a.slice(6));
   else if (a?.startsWith('layout:')) { settings.layout = a.slice(7); await saveSettings(); setLayout(); render(); }
+  else if (a?.startsWith('tabpin:')) { const k = a.slice(7); let t = tabIds(); t = k === 'reset' ? null : t.includes(k) ? t.filter(x => x !== k) : t.length >= 7 ? (toast('Максимум 7 разделов'), t) : [...t, k]; if (t && !t.length) return toast('Нужен хотя бы один раздел'); settings.tabs = t || undefined; await saveSettings(); renderTabs(); render(); }
   else if (a?.startsWith('bg:')) { settings.bgTheme = a.slice(3); await saveSettings(); setBgTheme(); paintCoverBg(); render(); }
   else if (a?.startsWith('lang:')) { settings.lang = a.slice(5); await saveSettings(); location.reload(); }
   else if (a === 'invite') openInvite();

@@ -1,6 +1,11 @@
 [
   {
     "added": "2026-12-05",
+    "ru": "Верхняя панель настраивается: Настройки → «Верхняя панель», выбери до 7 разделов в любом порядке. «Настройки» теперь в панели.",
+    "en": "Customisable top bar: Settings → Top bar, pick up to 7 sections in any order. Settings is now in the bar."
+  },
+  {
+    "added": "2026-12-05",
     "ru": "5 новых тем фона из готовых библиотек: Капли, Перелив, Зерно, Ореол, Туман. Цвета берутся из обложки. Настройки → Тема фона.",
     "en": "5 new backgrounds from proven libraries: Blobs, Flow, Grain, Halo, Fog — in cover colours."
   },
