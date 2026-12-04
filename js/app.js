@@ -827,7 +827,7 @@ function renderSettings() {
     <div class="sechead"><div><b>Язык</b></div></div>
     <div class="presets"><button class="chip${settings.lang !== 'en' ? ' on' : ''}" data-act="lang:ru">Русский</button><button class="chip${settings.lang === 'en' ? ' on' : ''}" data-act="lang:en">English</button></div>
     <div class="sechead"><div><b>Тема фона</b></div></div>
-    <div class="presets"><button class="chip${settings.bgTheme === 'lava' ? ' on' : ''}" data-act="bg:lava">Лава-лампа</button><button class="chip${settings.bgTheme === 'cover' ? ' on' : ''}" data-act="bg:cover">Живая обложка</button><button class="chip${!['lava', 'cover'].includes(settings.bgTheme) ? ' on' : ''}" data-act="bg:orbs">Шары</button></div>
+    <div class="presets"><button class="chip${settings.bgTheme === 'lava' ? ' on' : ''}" data-act="bg:lava">Лава-лампа</button><button class="chip${settings.bgTheme === 'cover' ? ' on' : ''}" data-act="bg:cover">Живая обложка</button><button class="chip${settings.bgTheme === 'mesh' ? ' on' : ''}" data-act="bg:mesh">Плавный градиент</button><button class="chip${!['lava', 'cover', 'mesh'].includes(settings.bgTheme) ? ' on' : ''}" data-act="bg:orbs">Шары</button></div>
     <div class="sechead"><div><b>Смена обложки</b></div></div>
     <div class="presets">${[['blur', 'Наплыв'], ['flip', 'Переворот'], ['wave', 'Волна'], ['pixels', 'Пиксели']].map(([k, n]) => `<button class="chip${(settings.coverFx || 'blur') === k ? ' on' : ''}" data-act="cfx:${k}">${n}</button>`).join('')}</div>
     <div class="sechead"><div><b>Журнал ошибок</b><small>${(() => { const n = mixLog().length; return n ? 'Записей: ' + n + ', последняя ' + new Date(mixLog().at(-1).at).toLocaleString() : 'Пусто — всё работает'; })()}</small></div></div>
@@ -3658,3 +3658,42 @@ function paintCoverBg() {
 }
 new MutationObserver(paintCoverBg).observe($('.np-cover'), { childList: true, subtree: true, attributes: true, attributeFilter: ['src'] });
 paintCoverBg();
+
+// Тема «Плавный градиент»: цвета обложки медленно перетекают друг в друга (шейдер на видеокарте, полразрешения, 30 к/с)
+if (!matchMedia('(prefers-reduced-motion: reduce)').matches) (() => {
+  const cv = document.createElement('canvas'); cv.className = 'fxmesh'; cv.setAttribute('aria-hidden', 'true');
+  const gl = cv.getContext('webgl', { antialias: false, alpha: false }); if (!gl) return;
+  $('#fx').append(cv);
+  const fs = `precision mediump float;uniform vec2 r;uniform float t;uniform vec3 a,b,c;
+float h(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5);}
+float n(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+1.),f.x),f.y);}
+void main(){vec2 uv=gl_FragCoord.xy/r;vec2 p=uv*vec2(r.x/r.y,1.)*1.6;
+  vec2 w=vec2(n(p+t*.05),n(p+vec2(5.2,1.3)-t*.04));
+  float k=n(p+w*2.2+t*.03), m=n(p*1.3-w*1.7+vec2(3.,7.)-t*.02);
+  vec3 col=mix(a,b,smoothstep(.2,.8,k)); col=mix(col,c,smoothstep(.45,.95,m)*.7);
+  col*=.8+.3*uv.y; vec2 q=uv-.5; col*=1.-dot(q,q)*.8;
+  gl_FragColor=vec4(col,1.);}`;
+  const sh = (ty, src) => { const o = gl.createShader(ty); gl.shaderSource(o, src); gl.compileShader(o); return o; };
+  const pr = gl.createProgram(); gl.attachShader(pr, sh(gl.VERTEX_SHADER, 'attribute vec2 p;void main(){gl_Position=vec4(p,0.,1.);}')); gl.attachShader(pr, sh(gl.FRAGMENT_SHADER, fs)); gl.linkProgram(pr);
+  if (!gl.getProgramParameter(pr, gl.LINK_STATUS)) { cv.remove(); return; }
+  gl.useProgram(pr);
+  gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer()); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]), gl.STATIC_DRAW);
+  const loc = gl.getAttribLocation(pr, 'p'); gl.enableVertexAttribArray(loc); gl.vertexAttribPointer(loc, 2, gl.FLOAT, false, 0, 0);
+  const U = k => gl.getUniformLocation(pr, k);
+  const size = () => { cv.width = Math.round(innerWidth / 2); cv.height = Math.round(innerHeight / 2); gl.viewport(0, 0, cv.width, cv.height); gl.uniform2f(U('r'), cv.width, cv.height); };
+  size(); addEventListener('resize', size);
+  const tmp = document.createElement('canvas').getContext('2d');
+  const rgb = c => { tmp.fillStyle = '#000'; tmp.fillStyle = c || '#000'; const x = tmp.fillStyle; if (x[0] === '#') return [1, 3, 5].map(i => parseInt(x.slice(i, i + 2), 16) / 255); const m = x.match(/[d.]+/g); return m ? m.slice(0, 3).map(v => v / 255) : [.4, .2, .3]; };
+  let A = [.5, .2, .3], B = [.2, .2, .5], C = [.3, .3, .3], TA = A, TB = B, TC = C, time = 0, last = 0, colT = 0;
+  const step = now => {
+    requestAnimationFrame(step);
+    const on = settings.bgTheme === 'mesh' && !document.hidden; document.body.classList.toggle('hasmesh', settings.bgTheme === 'mesh');
+    if (!on || now - last < 33) return;
+    const dt = Math.min(.1, (now - last) / 1000); last = now; if (!engine.paused) time += dt;
+    if (now - colT > 500) { colT = now; const cs = getComputedStyle(document.documentElement); TA = rgb(cs.getPropertyValue('--c1').trim()).map(v => v * .85); TB = rgb(cs.getPropertyValue('--c2').trim()).map(v => v * .75); TC = TA.map((v, i) => Math.min(1, TB[i] * .4 + v * .2 + .25)); }
+    A = A.map((v, i) => v + (TA[i] - v) * .05); B = B.map((v, i) => v + (TB[i] - v) * .05); C = C.map((v, i) => v + (TC[i] - v) * .05);
+    gl.uniform1f(U('t'), time); gl.uniform3fv(U('a'), A); gl.uniform3fv(U('b'), B); gl.uniform3fv(U('c'), C);
+    gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+  };
+  requestAnimationFrame(step);
+})();

@@ -201,3 +201,8 @@ body.hascover .fxcover { display: block; }
 body:not(.playing) .fxcover i { animation-play-state: paused; }
 body.hascover #fx::after { content: ""; position: absolute; inset: 0; pointer-events: none; background: linear-gradient(90deg, rgb(10 9 12 / .45), rgb(10 9 12 / .25)); }
 @media (prefers-reduced-motion: reduce) { .fxcover i { animation: none; } }
+
+/* Тема «Плавный градиент» */
+.fxmesh { display: none; width: 100%; height: 100%; }
+body.hasmesh .fxmesh { display: block; }
+body.hasmesh #fx::after { content: ""; position: absolute; inset: 0; pointer-events: none; background: linear-gradient(90deg, rgb(10 9 12 / .4), rgb(10 9 12 / .15)); }
