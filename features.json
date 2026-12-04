@@ -1,6 +1,11 @@
 [
   {
     "added": "2026-12-05",
+    "ru": "Аватарка в профиле. Шары: объёмные, смешивают цвета и дышат под бас. Новые кнопки и окна: капсулы, отклик на нажатие, стеклянные диалоги.",
+    "en": "Profile avatar. Orbs: volumetric, blending colours, pulsing with the bass. New buttons and dialogs: pills, press feedback, glass dialogs."
+  },
+  {
+    "added": "2026-12-05",
     "ru": "<b>Профиль</b>: цитаты из песен (удерживай строчку в тексте — при нажатии играет только она), тир-листы треков и альбомов S–D, друзья: их профиль, любимое и что слушают.",
     "en": "<b>Profile</b>: song quotes (hold a lyric line; tapping plays just that line), S–D tier lists for tracks and albums, friends: their profile, likes and listening."
   },

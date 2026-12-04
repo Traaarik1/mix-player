@@ -2625,7 +2625,7 @@ function profileDoc() {
   const p = prof(), names = {};
   const code = id => { const c = codeOf(id); const t = tracks.get(id); if (t) names[c] = trackName(t); return c; };
   const albums = {}; for (const k of TIERS) for (const a of p.tiers.albums[k]) { const g = albumByKey(a); if (g) albums[a] = `${g.artist} — ${g.name}`; }
-  return { name: p.name || '', bio: p.bio || '', at: p.at || 0,
+  return { name: p.name || '', bio: p.bio || '', avatar: p.avatar || '', at: p.at || 0,
     quotes: p.quotes.map(q => ({ ...q, id: code(q.id) })),
     tiers: { tracks: Object.fromEntries(TIERS.map(k => [k, p.tiers.tracks[k].map(code)])), albums: p.tiers.albums },
     names, albums };
@@ -2633,7 +2633,7 @@ function profileDoc() {
 function takeProfile(d) {
   if (!d || !(d.at > (prof().at || 0))) return false;
   const id = c => idOf(/^\d+$/.test(c) ? +c : c);
-  lib.profile = { name: d.name || '', bio: d.bio || '', at: d.at,
+  lib.profile = { name: d.name || '', bio: d.bio || '', avatar: safeAva(d.avatar), at: d.at,
     quotes: (d.quotes || []).map(q => ({ ...q, id: id(q.id) })),
     tiers: { tracks: Object.fromEntries(TIERS.map(k => [k, (d.tiers?.tracks?.[k] || []).map(id)])), albums: { ...emptyTiers(), ...(d.tiers?.albums || {}) } } };
   return true;
@@ -2659,9 +2659,11 @@ function tiersHTML(kind, tiers, cx) {
     const a = cx.album(x); return a ? `<button class="pfitem" data-tier="albums:${k}:${i}" title="${esc(a.artist + ' — ' + a.name)}">${miniCov(a.t, a.name)}<span>${esc(a.name)}</span></button>` : '';
   }).join('')}${cx.mine ? `<button class="pfadd" data-tieradd="${kind}:${k}" title="Добавить">+</button>` : ''}</div></div>`).join('')}</div>`;
 }
+function safeAva(a) { a = String(a || ''); const m = a.match(new RegExp('^data:image.(jpeg|png|webp);base64,[A-Za-z0-9+=\\u002f]+$')); return m && a.length < 200000 ? a : ''; }
+const avaHTML = (p, name, cls) => safeAva(p.avatar) ? `<img class="pfava ${cls}" src="${safeAva(p.avatar)}" alt="">` : `<span class="pfava ${cls}" style="--ch:${hash(name)}">${esc((name || '?')[0].toUpperCase())}</span>`;
 function profileHTML(p, cx, extra = '') {
   const name = p.name || (cx.mine ? 'Мой профиль' : 'Друг');
-  return `<li class="pf"><div class="pfhead"><span class="pfava" style="--ch:${hash(name)}">${esc(name[0].toUpperCase())}</span><div><h2>${esc(name)}</h2>${p.bio ? `<p>${esc(p.bio)}</p>` : ''}</div>${cx.mine ? '<button class="btn" data-act="pfEdit">Изменить</button>' : ''}</div>
+  return `<li class="pf"><div class="pfhead">${cx.mine ? `<button class="pfavabtn" data-act="pfAva" title="Сменить аватарку">${avaHTML(p, name, '')}<span>Фото</span></button>` : avaHTML(p, name, '')}<div><h2>${esc(name)}</h2>${p.bio ? `<p>${esc(p.bio)}</p>` : ''}</div>${cx.mine ? '<button class="btn" data-act="pfEdit">Изменить</button>' : ''}</div>
     <section><div class="sechead"><div><b>Цитаты</b></div></div>${quotesHTML(p.quotes || [], cx)}</section>
     <section><div class="sechead"><div><b>Тир-лист треков</b></div></div>${tiersHTML('tracks', p.tiers?.tracks || {}, cx)}</section>
     <section><div class="sechead"><div><b>Тир-лист альбомов</b></div></div>${tiersHTML('albums', p.tiers?.albums || {}, cx)}</section>${extra}</li>`;
@@ -2672,7 +2674,7 @@ function renderProfile() {
   $('#viewTitle').firstChild.textContent = 'Профиль'; $('#viewSub').textContent = '';
   $('#empty').hidden = true; $('#playAll').hidden = true;
   const fr = settings.friends || [];
-  const friends = `<section><div class="sechead"><div><b>Друзья</b></div></div><div class="pffriends">${fr.map(f => `<button class="pffriend" data-view="friend:${esc(f.id)}"><span class="pfava sm" style="--ch:${hash(f.title)}">${esc((f.title || '?')[0].toUpperCase())}</span><span>${esc(f.title)}</span></button>`).join('')}<button class="pffriend add" data-act="pfFriend"><span class="pfava sm">+</span><span>Добавить друга</span></button></div>
+  const friends = `<section><div class="sechead"><div><b>Друзья</b></div></div><div class="pffriends">${fr.map(f => `<button class="pffriend" data-view="friend:${esc(f.id)}">${avaHTML(friendDocs.get(f.id)?.doc?.profile || {}, f.title, 'sm')}<span>${esc(f.title)}</span></button>`).join('')}<button class="pffriend add" data-act="pfFriend"><span class="pfava sm">+</span><span>Добавить друга</span></button></div>
     <p class="pfnote">Друг виден здесь, если у тебя есть доступ к его каналу с музыкой в Telegram. Твой профиль друзья видят так же — через твой канал.</p></section>`;
   $('#rows').innerHTML = profileHTML(p, pfCx, friends); hydrateIn($('#rows'));
 }
@@ -2769,9 +2771,18 @@ function editTierItem(kind, rank, i) {
     saveProfile(); closeLayer(); render();
   };
 }
+async function pickAvatar() {
+  const inp = document.createElement('input'); inp.type = 'file'; inp.accept = 'image/*';
+  inp.onchange = async () => { const f = inp.files[0]; if (!f) return;
+    try { const bmp = await createImageBitmap(f), n = Math.min(bmp.width, bmp.height), c = document.createElement('canvas'); c.width = c.height = 192;
+      c.getContext('2d').drawImage(bmp, (bmp.width - n) / 2, (bmp.height - n) / 2, n, n, 0, 0, 192, 192); bmp.close?.();
+      prof().avatar = c.toDataURL('image/jpeg', .82); saveProfile(); render(); toast('Аватарка обновлена'); }
+    catch { toast('Не получилось открыть картинку'); } };
+  inp.click();
+}
 function editProfile() {
   const p = prof();
-  const d = modal(`<h2>Профиль</h2><form><input class="inp" name="n" maxlength="40" placeholder="Имя" value="${esc(p.name || '')}"><input class="inp" name="b" maxlength="140" placeholder="О себе, необязательно" value="${esc(p.bio || '')}"><div class="acts"><button type="button" class="btn" data-x>Отмена</button><button class="btn primary">Сохранить</button></div></form>`);
+  const d = modal(`<h2>Профиль</h2><form><input class="inp" name="n" maxlength="40" placeholder="Имя" value="${esc(p.name || '')}"><input class="inp" name="b" maxlength="140" placeholder="О себе, необязательно" value="${esc(p.bio || '')}"><div class="acts"><button type="button" class="btn" data-act="pfAva">Сменить фото</button>${p.avatar ? '<button type="button" class="btn" data-act="pfAvaDel">Убрать фото</button>' : ''}</div><div class="acts"><button type="button" class="btn" data-x>Отмена</button><button class="btn primary">Сохранить</button></div></form>`);
   $('[data-x]', d).onclick = closeLayer;
   $('form', d).onsubmit = e => { e.preventDefault(); p.name = d.querySelector('[name=n]').value.trim(); p.bio = d.querySelector('[name=b]').value.trim(); saveProfile(); closeLayer(); render(); };
 }
@@ -3352,6 +3363,8 @@ document.addEventListener('click', async e => {
   else if (a?.startsWith('lang:')) { settings.lang = a.slice(5); await saveSettings(); location.reload(); }
   else if (a === 'invite') openInvite();
   else if (a === 'pfEdit') editProfile();
+  else if (a === 'pfAva') pickAvatar();
+  else if (a === 'pfAvaDel') { delete prof().avatar; saveProfile(); closeLayer(); render(); }
   else if (a === 'pfFriend') addFriend();
   else if (a === 'pfUnfriend') { const id = view.slice(7); settings.friends = (settings.friends || []).filter(f => f.id !== id); saveSettings(); view = 'profile'; render(); }
   else if (a === 'dupsAll') { for (const g of dupGroups()) { const k = bestCopy(g); for (const t of g) if (t !== k) dropTrack(t.id, k.id); } saveLib(); saveQueue(); rebuildOrder(); render(); toast('Лишние копии убраны'); }
@@ -3710,7 +3723,7 @@ engine.addEventListener('track', () => { const f = $('#full'); f.classList.remov
       an.getByteFrequencyData(buf);
       let b = 0; for (let i = 1; i < 7; i++) b += buf[i]; b = b / 6 / 255;
       lv += (Math.max(0, b - .45) * 1.8 - lv) * .35;
-      fx.style.setProperty('--bass', lv.toFixed(3));
+      fx.style.setProperty('--bass', lv.toFixed(3)); document.documentElement.style.setProperty('--bass', lv.toFixed(3));
     };
     requestAnimationFrame(tick);
   }

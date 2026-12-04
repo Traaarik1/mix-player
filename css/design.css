@@ -290,3 +290,49 @@ span.pffriend { cursor: default; padding-left: 14px; }
   .pfitem, .pfadd, .pfitem .cov { width: 64px; } .pfitem .cov, .pfadd { height: 64px; }
   .pftier { min-height: 76px; }
 }
+
+/* ---------- аватарка ---------- */
+img.pfava { object-fit: cover; background: none; }
+.pfavabtn { position: relative; display: block; width: 88px !important; height: 88px !important; min-width: 88px; overflow: hidden; padding: 0 !important; border: 0; background: none; border-radius: 50%; cursor: pointer; flex: none; }
+.pfavabtn > span:last-child { position: absolute; inset: 0; border-radius: 50%; display: grid; place-items: center; font-size: 12px; font-weight: 600; color: #fff; background: rgb(0 0 0 / .55); opacity: 0; transition: opacity .2s; }
+.pfavabtn:hover > span:last-child, .pfavabtn:focus-visible > span:last-child { opacity: 1; }
+.pfhead .pfava { width: 88px; height: 88px; font-size: 34px; }
+
+/* ---------- шары v2: объёмные, смешивают цвета и дышат под бас ---------- */
+.orbs { scale: calc(1 + var(--bass, 0) * .08); transition: scale .12s linear; }
+.orbs span { mix-blend-mode: screen; opacity: calc(.55 + var(--bass, 0) * .35) !important;
+  background-image: radial-gradient(circle at 34% 30%, rgb(255 255 255 / .38), transparent 34%) !important; }
+.orbs span:nth-child(n+4) { width: 30vmax; height: 30vmax; }
+.orbs span:nth-child(4) { left: 55%; top: 55%; background-color: var(--c1); animation: orbB 21s ease-in-out infinite alternate; }
+.orbs span:nth-child(5) { left: 8%; top: 52%; background-color: var(--c2); animation: orbC 25s ease-in-out infinite alternate-reverse; }
+.orbs span:nth-child(6) { left: 62%; top: 4%; background-color: var(--c3); animation: orbA 30s ease-in-out infinite alternate-reverse; }
+@media (pointer: coarse), (max-width: 900px) { .orbs span:nth-child(n+4) { width: 40vmax; height: 40vmax; } }
+
+/* ---------- кнопки v4: капсулы, отклик на нажатие, единый фокус ---------- */
+body .btn, body .chip, body .pffriend, body .pfadd { border-radius: 999px !important; transition: background-color .15s var(--ease), color .15s var(--ease), transform .12s var(--ease), border-color .15s var(--ease) !important; }
+body .btn { height: 40px; padding: 0 18px; font-size: 14px; letter-spacing: .01em; backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); background: rgb(255 255 255 / .07); border-color: rgb(255 255 255 / .1); }
+body .btn:hover { background: rgb(255 255 255 / .12); border-color: rgb(255 255 255 / .16); }
+body .btn.primary { padding: 0 22px; font-weight: 600; }
+body .btn:active, body .chip:active, body .pffriend:active, body .pfitem:active, body .pfquote:active, body .tile:active, body .artist:active,
+body .bar button:active, body .full .btns button:active, body .nav button:active { transform: scale(.96); }
+body .chip { height: 34px; padding: 0 14px; }
+body .pfadd { border-radius: 10px !important; }
+body button:focus-visible, body .btn:focus-visible, body .chip:focus-visible, body [role=button]:focus-visible { outline: 2px solid var(--t1); outline-offset: 2px; }
+/* иконки в плеере — круглые, с мягкой подложкой при наведении */
+body .bar button:not(.pp):not(.chipmix), body .full .btns > button:not(.pp) { border-radius: 50% !important; transition: background-color .15s var(--ease), color .15s var(--ease), transform .12s var(--ease); }
+body .bar button:not(.pp):hover { background: rgb(255 255 255 / .08) !important; }
+body .pp { transition: transform .15s var(--ease), background-color .15s var(--ease) !important; }
+body .pp:hover { transform: scale(1.05); }
+body .pp:active { transform: scale(.94) !important; }
+/* поля ввода — в тон кнопкам */
+body .inp, body .search input, body .sortsel { border-radius: 12px !important; background: rgb(255 255 255 / .06) !important; border: 1px solid rgb(255 255 255 / .1) !important; transition: border-color .15s var(--ease), background-color .15s var(--ease); }
+body .inp:focus, body .search input:focus { border-color: rgb(255 255 255 / .3) !important; background: rgb(255 255 255 / .09) !important; outline: none; }
+/* диалоги: стеклянная карточка, кнопки во всю ширину на телефоне */
+body .dialog { border-radius: 22px !important; background: rgb(22 20 28 / .82) !important; backdrop-filter: blur(24px) saturate(1.3); -webkit-backdrop-filter: blur(24px) saturate(1.3); border: 1px solid rgb(255 255 255 / .08) !important; }
+body .dialog .acts { gap: 8px; }
+body .chats button { border-radius: 12px; transition: background-color .15s var(--ease); }
+@media (max-width: 760px) { body .dialog .acts .btn { flex: 1; } }
+/* плитки и обложки: лёгкий подъём при наведении */
+@media (hover: hover) { body .tile .cov, body .artist .cov { transition: transform .25s var(--ease); } body .tile:hover .cov, body .artist:hover .cov { transform: translateY(-3px); } }
+@media (prefers-reduced-motion: reduce) { body .btn:active, body .chip:active, body .pp:hover, body .pp:active { transform: none !important; } .orbs { scale: none; } }
+body .dialog form .inp + .inp { margin-top: 10px; }
