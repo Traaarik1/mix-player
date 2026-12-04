@@ -3542,14 +3542,21 @@ if (!matchMedia('(prefers-reduced-motion: reduce)').matches) (() => {
   vids[0].src = nextClip(); vids[0].currentTime = 0;
   const vs = 'attribute vec2 p;varying vec2 uv;uniform vec2 sc;void main(){uv=(vec2(p.x,-p.y)*sc+1.)*.5;gl_Position=vec4(p,0.,1.);}';
   const fs = `precision mediump float;varying vec2 uv;uniform sampler2D ta,tb;uniform float mx;uniform vec3 c1,c2;
+float lum(sampler2D t,vec2 p){vec2 d=vec2(1./640.,1./360.);
+  return texture2D(t,p).r*.4+(texture2D(t,p+vec2(d.x,0.)).r+texture2D(t,p-vec2(d.x,0.)).r+texture2D(t,p+vec2(0.,d.y)).r+texture2D(t,p-vec2(0.,d.y)).r)*.15;}
 void main(){
-  float L=mix(texture2D(ta,uv).r,texture2D(tb,uv).r,mx);
-  // жидкость: от почти чёрной вверху до подсвеченной лампой внизу
-  vec3 liq=mix(c2*.04,c2*.55+.015,smoothstep(.02,.3,L));
-  // воск: тень → цвет обложки → у самого яркого места светлый блик
-  vec3 wax=mix(c1*.62,c1*1.06,smoothstep(.52,.86,L));
-  wax=mix(wax,mix(c1,vec3(1.),.6),smoothstep(.86,1.,L));
-  gl_FragColor=vec4(mix(liq,wax,smoothstep(.34,.5,L)),1.);
+  // сглаживаем запись (640×360), чтобы края воска были гладкими, а не ступеньками
+  float L=mix(lum(ta,uv),lum(tb,uv),mx);
+  // жидкость: глубокая и тёмная, у дна лампы чуть подсвечена
+  float lamp=smoothstep(.2,1.,uv.y);
+  vec3 liq=mix(c2*.03,c2*.3+.01,smoothstep(.02,.3,L))*(.75+.35*lamp);
+  // воск: мягкая тень по краю → цвет обложки → неяркий блик в центре капли
+  vec3 wax=mix(c1*.38,c1*.78,smoothstep(.5,.85,L));
+  wax=mix(wax,mix(c1,vec3(1.),.35)*.9,smoothstep(.88,1.,L)*.6);
+  vec3 col=mix(liq,wax,smoothstep(.36,.5,L));
+  // виньетка: края темнее, текст в центре читается
+  vec2 q=uv-.5; col*=1.-dot(q,q)*.9;
+  gl_FragColor=vec4(col,1.);
 }`;
   const sh = (type, src) => { const o = gl.createShader(type); gl.shaderSource(o, src); gl.compileShader(o); if (!gl.getShaderParameter(o, gl.COMPILE_STATUS)) console.warn('lava shader', gl.getShaderInfoLog(o)); return o; };
   const pr = gl.createProgram(); gl.attachShader(pr, sh(gl.VERTEX_SHADER, vs)); gl.attachShader(pr, sh(gl.FRAGMENT_SHADER, fs)); gl.linkProgram(pr);

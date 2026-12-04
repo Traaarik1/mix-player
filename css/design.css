@@ -185,3 +185,7 @@ body .row.on .num, body .row.on .idx { color: var(--accent); }
     border: 1px solid var(--hair) !important; box-shadow: 0 16px 40px rgb(0 0 0 / .45) !important; overflow: hidden; }
   body .bar .np-cover, body .bar .np-cover .cov, body .bar .np-cover img { border-radius: 10px; }
 }
+
+/* Лава-лампа: под текстом лёгкое затемнение, чтобы всё читалось */
+body.hasglass #fx::after { content: ""; position: absolute; inset: 0; pointer-events: none; background: linear-gradient(90deg, rgb(10 9 12 / .5), rgb(10 9 12 / .3) 60%, rgb(10 9 12 / .2)); }
+body.hasglass #fx { isolation: isolate; }
