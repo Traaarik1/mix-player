@@ -189,3 +189,15 @@ body .row.on .num, body .row.on .idx { color: var(--accent); }
 /* Лава-лампа: под текстом лёгкое затемнение, чтобы всё читалось */
 body.hasglass #fx::after { content: ""; position: absolute; inset: 0; pointer-events: none; background: linear-gradient(90deg, rgb(10 9 12 / .5), rgb(10 9 12 / .3) 60%, rgb(10 9 12 / .2)); }
 body.hasglass #fx { isolation: isolate; }
+
+/* Тема «Живая обложка» */
+.fxcover { display: none; background: var(--ink-0); overflow: hidden; }
+body.hascover .fxcover { display: block; }
+.fxcover i { position: absolute; width: 140vmax; height: 140vmax; left: 50%; top: 50%; margin: -70vmax 0 0 -70vmax; background-size: cover; background-position: center;
+  filter: blur(80px) saturate(1.5) brightness(.6); opacity: .9; animation: cvSpin 60s linear infinite; will-change: transform; }
+.fxcover i:nth-child(2) { width: 90vmax; height: 90vmax; margin: -45vmax 0 0 -45vmax; left: 25%; top: 70%; animation-duration: 45s; animation-direction: reverse; mix-blend-mode: screen; opacity: .55; }
+.fxcover i:nth-child(3) { width: 80vmax; height: 80vmax; margin: -40vmax 0 0 -40vmax; left: 80%; top: 25%; animation-duration: 38s; mix-blend-mode: screen; opacity: .45; }
+@keyframes cvSpin { to { transform: rotate(360deg); } }
+body:not(.playing) .fxcover i { animation-play-state: paused; }
+body.hascover #fx::after { content: ""; position: absolute; inset: 0; pointer-events: none; background: linear-gradient(90deg, rgb(10 9 12 / .45), rgb(10 9 12 / .25)); }
+@media (prefers-reduced-motion: reduce) { .fxcover i { animation: none; } }

@@ -827,7 +827,7 @@ function renderSettings() {
     <div class="sechead"><div><b>Язык</b></div></div>
     <div class="presets"><button class="chip${settings.lang !== 'en' ? ' on' : ''}" data-act="lang:ru">Русский</button><button class="chip${settings.lang === 'en' ? ' on' : ''}" data-act="lang:en">English</button></div>
     <div class="sechead"><div><b>Тема фона</b></div></div>
-    <div class="presets"><button class="chip${settings.bgTheme === 'lava' ? ' on' : ''}" data-act="bg:lava">Лава-лампа</button><button class="chip${settings.bgTheme !== 'lava' ? ' on' : ''}" data-act="bg:orbs">Шары</button></div>
+    <div class="presets"><button class="chip${settings.bgTheme === 'lava' ? ' on' : ''}" data-act="bg:lava">Лава-лампа</button><button class="chip${settings.bgTheme === 'cover' ? ' on' : ''}" data-act="bg:cover">Живая обложка</button><button class="chip${!['lava', 'cover'].includes(settings.bgTheme) ? ' on' : ''}" data-act="bg:orbs">Шары</button></div>
     <div class="sechead"><div><b>Смена обложки</b></div></div>
     <div class="presets">${[['blur', 'Наплыв'], ['flip', 'Переворот'], ['wave', 'Волна'], ['pixels', 'Пиксели']].map(([k, n]) => `<button class="chip${(settings.coverFx || 'blur') === k ? ' on' : ''}" data-act="cfx:${k}">${n}</button>`).join('')}</div>
     <div class="sechead"><div><b>Журнал ошибок</b><small>${(() => { const n = mixLog().length; return n ? 'Записей: ' + n + ', последняя ' + new Date(mixLog().at(-1).at).toLocaleString() : 'Пусто — всё работает'; })()}</small></div></div>
@@ -3157,7 +3157,7 @@ document.addEventListener('click', async e => {
   }
   else if (a === 'logClear') { try { localStorage.removeItem('mixLog'); } catch {} render(); toast('Журнал очищен'); }
   else if (a?.startsWith('sleep:')) window.setSleep(+a.slice(6));
-  else if (a?.startsWith('bg:')) { settings.bgTheme = a.slice(3); await saveSettings(); setBgTheme(); render(); }
+  else if (a?.startsWith('bg:')) { settings.bgTheme = a.slice(3); await saveSettings(); setBgTheme(); paintCoverBg(); render(); }
   else if (a?.startsWith('lang:')) { settings.lang = a.slice(5); await saveSettings(); location.reload(); }
   else if (a === 'invite') openInvite();
   else if (a === 'dupsAll') { for (const g of dupGroups()) { const k = bestCopy(g); for (const t of g) if (t !== k) dropTrack(t.id, k.id); } saveLib(); saveQueue(); rebuildOrder(); render(); toast('Лишние копии убраны'); }
@@ -3644,3 +3644,17 @@ void main(){
 { const ly = $('.full .btns [data-act=lyrics]'), row = $('.full .fadd'); if (ly && row) row.append(ly); }
 
 document.addEventListener('visibilitychange', () => { if (!document.hidden && libReady) pullLibFile(); });
+
+// Тема «Живая обложка»: сама обложка, сильно размытая, медленно вращается тремя слоями (как фон в Apple Music)
+const fxCover = document.createElement('div'); fxCover.className = 'fxcover'; fxCover.setAttribute('aria-hidden', 'true'); fxCover.innerHTML = '<i></i><i></i><i></i>';
+$('#fx').append(fxCover);
+let coverSrc = '';
+function paintCoverBg() {
+  const on = settings.bgTheme === 'cover'; document.body.classList.toggle('hascover', on);
+  if (!on) return;
+  const src = $('.np-cover img')?.src || '';
+  if (src === coverSrc) return; coverSrc = src;
+  fxCover.querySelectorAll('i').forEach(i => { i.style.backgroundImage = src ? `url("${src}")` : ''; });
+}
+new MutationObserver(paintCoverBg).observe($('.np-cover'), { childList: true, subtree: true, attributes: true, attributeFilter: ['src'] });
+paintCoverBg();
