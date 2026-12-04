@@ -986,6 +986,7 @@ function rowHTML(t, n) {
 let lastView;
 function render() {
   creditCache = null;
+  { let b = $("#backBtn"); if (!b) { b = document.createElement("button"); b.id = "backBtn"; b.className = "backbtn"; b.title = "Назад"; b.innerHTML = '<svg><use href="#i-arrow"/></svg>Назад'; b.onclick = () => history.back(); $(".head").prepend(b); } b.hidden = !navStack.length; }
   document.body.classList.toggle('calm', !(view === 'all' || view === 'liked' || lib.playlists.some(p => p.id === view))); // эффекты фона только во «Вся музыка», «Любимое» и плейлистах
   if (lastView !== view) { lastView = view; const m = $('#main'); m.classList.remove('vin'); void m.offsetWidth; m.classList.add('vin'); }
   // шапка плейлиста: мозаика из обложек его треков
