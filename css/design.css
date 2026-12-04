@@ -492,3 +492,21 @@ body.pmode #layer { position: relative; z-index: 100; } body.pmode #layer > * { 
   body.pmode #layer .moretg { margin-top: 12px; }
 }
 body.pmode #layer .dialog { scrollbar-width: thin; scrollbar-color: rgb(255 255 255 / .2) transparent; }
+
+/* ---------- «Живая обложка» v2: меньше размытия, слои огромные (края никогда не видны), плавно дрейфуют ---------- */
+body .fxcover { position: absolute !important; inset: 0 !important; overflow: hidden !important; background: #08070b; }
+body .fxcover i { position: absolute !important; left: 50% !important; top: 50% !important; width: 160vmax !important; height: 160vmax !important; margin: -80vmax 0 0 -80vmax !important; inset: auto !important;
+  background-size: cover !important; background-position: center !important; border-radius: 0 !important;
+  filter: blur(42px) saturate(1.55) brightness(.62) contrast(1.08) !important; transform-origin: 50% 50%; will-change: transform; }
+body .fxcover i:nth-child(1) { opacity: 1 !important; animation: cvA 70s linear infinite !important; }
+body .fxcover i:nth-child(2) { opacity: .55 !important; mix-blend-mode: screen; width: 110vmax !important; height: 110vmax !important; margin: -55vmax 0 0 -55vmax !important; animation: cvB 52s linear infinite !important; }
+body .fxcover i:nth-child(3) { opacity: .45 !important; mix-blend-mode: overlay; width: 90vmax !important; height: 90vmax !important; margin: -45vmax 0 0 -45vmax !important; animation: cvC 41s linear infinite !important; }
+@keyframes cvA { from { transform: rotate(0) scale(1.1); } to { transform: rotate(360deg) scale(1.1); } }
+@keyframes cvB { from { transform: translate(18%, -12%) rotate(0) scale(1.3); } to { transform: translate(18%, -12%) rotate(-360deg) scale(1.3); } }
+@keyframes cvC { from { transform: translate(-20%, 16%) rotate(0) scale(1.4); } to { transform: translate(-20%, 16%) rotate(360deg) scale(1.4); } }
+body:not(.playing) .fxcover i { animation-play-state: paused !important; }
+body.hascover #fx::after { background: radial-gradient(120% 90% at 30% 40%, transparent, rgb(8 7 11 / .5)) !important; }
+body.hascover .fullbg::after { background: radial-gradient(100% 80% at 50% 50%, transparent 30%, rgb(5 4 8 / .5)) !important; }
+/* живые темы: подложка-затемнение под текстом мягче, чтобы цвета не серели */
+body.hasmesh #fx::after { background: linear-gradient(90deg, rgb(8 7 11 / .32), rgb(8 7 11 / .08)) !important; }
+body.hasmesh .fullbg::after { background: radial-gradient(100% 80% at 50% 50%, transparent 40%, rgb(5 4 8 / .35)) !important; }

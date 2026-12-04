@@ -3754,7 +3754,7 @@ engine.addEventListener('track', () => { const f = $('#full'); f.classList.remov
 // Здесь на видеокарте яркость превращается в цвета обложки: воск — первый цвет, жидкость — второй.
 // Фрагменты идут в случайном порядке и сменяют друг друга плавным наплывом. Видео лёгкое — работает и на телефоне.
 let setBgTheme = () => {};
-if (!matchMedia('(prefers-reduced-motion: reduce)').matches) (() => {
+if (false) (() => { // старая лава на видео — заменена живым шейдером ниже
   const cv = document.createElement('canvas'); cv.id = 'glass'; cv.setAttribute('aria-hidden', 'true');
   const gl = cv.getContext('webgl', { antialias: false, alpha: false });
   if (!gl) return;
@@ -3887,40 +3887,110 @@ function paintCoverBg() {
 new MutationObserver(paintCoverBg).observe($('.np-cover'), { childList: true, subtree: true, attributes: true, attributeFilter: ['src'] });
 paintCoverBg();
 
-// Тема «Плавный градиент»: цвета обложки медленно перетекают друг в друга (шейдер на видеокарте, полразрешения, 30 к/с)
+// Темы фона на видеокарте: «Лава-лампа», «Шары» и «Плавный градиент» — живые шейдеры 60 к/с, цвета из обложки, бас качает шары.
+// Лава раньше была видео 24 к/с — отсюда рывки; теперь капли считаются каждый кадр.
 if (!matchMedia('(prefers-reduced-motion: reduce)').matches) (() => {
   const cv = document.createElement('canvas'); cv.className = 'fxmesh'; cv.setAttribute('aria-hidden', 'true');
-  const gl = cv.getContext('webgl', { antialias: false, alpha: false }); if (!gl) return;
+  const gl = cv.getContext('webgl', { antialias: false, alpha: false, powerPreference: 'low-power' }); if (!gl) return;
   $('#fx').append(cv);
-  const fs = `precision mediump float;uniform vec2 r;uniform float t;uniform vec3 a,b,c;
+  const head = 'precision highp float;uniform vec2 r;uniform float t,bass;uniform vec3 a,b,c;';
+  const SH = {
+    // Лава-лампа: капли воска (метаболы) медленно всплывают и тонут, глянцевые, подсвечены снизу как лампой
+    lava: head + `
+float F(vec2 p){float as=r.x/r.y,f=0.;
+ for(int i=0;i<9;i++){float k=float(i);
+  float sp=.045+.03*fract(k*.37);
+  float y=.5+.62*sin(t*sp+k*1.9);
+  float x=as*(.5+.33*sin(t*sp*.7+k*2.7)+.06*sin(t*.3+k));
+  float rad=.075+.06*fract(k*.618);
+  rad*=1.+.25*sin(t*.2+k);
+  vec2 d=p-vec2(x,y);f+=rad*rad/dot(d,d);}
+ f+=.018/max(p.y+.04,.01)+.012/max(1.04-p.y,.01);
+ return f;}
+void main(){vec2 uv=gl_FragCoord.xy/r;vec2 p=vec2(uv.x*r.x/r.y,uv.y);
+ float v=F(p);float e=1.5/r.y;
+ vec2 g=vec2(F(p+vec2(e,0.))-v,F(p+vec2(0.,e))-v)/e;
+ float m=smoothstep(.95,1.12,v);
+ vec3 n=normalize(vec3(-g*.012,1.));
+ vec3 L=normalize(vec3(-.3,-.6,.75));
+ float dif=max(dot(n,L),0.),sp=pow(max(dot(reflect(-L,n),vec3(0,0,1)),0.),28.);
+ float glow=pow(1.-uv.y,1.6);
+ vec3 bg=mix(b*.16,b*.42,glow)+c*.05;
+ vec3 wax=a*(.55+.6*dif)+a*glow*.55+sp*.55;
+ float rim=smoothstep(.85,1.,v)-smoothstep(1.,1.25,v);
+ vec3 col=mix(bg,wax,m)+a*rim*.35;
+ col+=a*.08*smoothstep(.5,.95,v)*(1.-m);
+ vec2 q=uv-.5;col*=1.-dot(q,q)*1.1;
+ gl_FragColor=vec4(col,1.);}`,
+    // Шары: объёмные светящиеся сферы с бликом и ореолом; дальние мягче и темнее, бас их раздувает
+    orbs: head + `
+void main(){vec2 uv=gl_FragCoord.xy/r;float as=r.x/r.y;vec2 p=vec2(uv.x*as,uv.y);
+ vec3 col=mix(c*.06,b*.12,uv.y)+.012;
+ vec3 L=normalize(vec3(-.45,.55,.7));
+ for(int i=0;i<7;i++){float k=float(i),z=k/6.;
+  vec3 cl=i==0||i==3||i==6?a:(i==1||i==4?b:c);
+  float R=(.13+.17*z)*(1.+bass*.22*z);
+  vec2 ce=vec2(as*(.5+.38*sin(t*(.05+.02*k)+k*2.3)),.5+.36*sin(t*(.043+.017*k)+k*1.3));
+  vec2 d=(p-ce)/R;float l=length(d);
+  float soft=mix(.22,.03,z);
+  float halo=exp(-max(l-1.,0.)*3.)*(.22+.25*bass)*(.4+.6*z);
+  col+=cl*halo*(1.-smoothstep(.9,1.,l));
+  col+=cl*halo*.35*smoothstep(1.,1.6,l)*0.;
+  float msk=1.-smoothstep(1.-soft,1.+soft*.3,l);
+  if(msk>0.){float zz=sqrt(max(1.-l*l,0.));vec3 n=vec3(d,zz);
+   float dif=max(dot(n,L),0.),sp=pow(max(dot(reflect(-L,n),vec3(0,0,1)),0.),40.);
+   float fr=pow(1.-zz,2.5);
+   vec3 s=cl*(.22+.85*dif)+cl*fr*.6+vec3(1.)*sp*(.35+.4*z);
+   s*=mix(.55,1.,z);
+   col=mix(col,s,msk);}
+  col+=cl*exp(-max(l-1.,0.)*5.)*.12*step(1.,l);}
+ vec2 q=uv-.5;col*=1.-dot(q,q)*.9;
+ gl_FragColor=vec4(col,1.);}`,
+    // Плавный градиент: цвета обложки перетекают друг в друга
+    mesh: head + `
 float h(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5);}
 float n(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+1.),f.x),f.y);}
-void main(){vec2 uv=gl_FragCoord.xy/r;vec2 p=uv*vec2(r.x/r.y,1.)*1.6;
-  vec2 w=vec2(n(p+t*.05),n(p+vec2(5.2,1.3)-t*.04));
-  float k=n(p+w*2.2+t*.03), m=n(p*1.3-w*1.7+vec2(3.,7.)-t*.02);
-  vec3 col=mix(a,b,smoothstep(.2,.8,k)); col=mix(col,c,smoothstep(.45,.95,m)*.7);
-  col*=.8+.3*uv.y; vec2 q=uv-.5; col*=1.-dot(q,q)*.8;
-  gl_FragColor=vec4(col,1.);}`;
-  const sh = (ty, src) => { const o = gl.createShader(ty); gl.shaderSource(o, src); gl.compileShader(o); return o; };
-  const pr = gl.createProgram(); gl.attachShader(pr, sh(gl.VERTEX_SHADER, 'attribute vec2 p;void main(){gl_Position=vec4(p,0.,1.);}')); gl.attachShader(pr, sh(gl.FRAGMENT_SHADER, fs)); gl.linkProgram(pr);
-  if (!gl.getProgramParameter(pr, gl.LINK_STATUS)) { cv.remove(); return; }
-  gl.useProgram(pr);
+void main(){vec2 uv=gl_FragCoord.xy/r;vec2 p=uv*vec2(r.x/r.y,1.)*1.5;
+ vec2 w=vec2(n(p+t*.06),n(p+vec2(5.2,1.3)-t*.05));
+ float k=n(p+w*2.4+t*.035),m=n(p*1.3-w*1.8+vec2(3.,7.)-t*.025);
+ vec3 col=mix(a,b,smoothstep(.15,.85,k));col=mix(col,c,smoothstep(.4,.95,m)*.75);
+ col*=.75+.35*uv.y+bass*.15;vec2 q=uv-.5;col*=1.-dot(q,q)*.7;
+ gl_FragColor=vec4(col,1.);}`,
+  };
+  const sh = (ty, src) => { const o = gl.createShader(ty); gl.shaderSource(o, src); gl.compileShader(o); if (!gl.getShaderParameter(o, gl.COMPILE_STATUS)) console.warn(gl.getShaderInfoLog(o)); return o; };
+  const vsh = sh(gl.VERTEX_SHADER, 'attribute vec2 p;void main(){gl_Position=vec4(p,0.,1.);}');
   gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer()); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]), gl.STATIC_DRAW);
-  const loc = gl.getAttribLocation(pr, 'p'); gl.enableVertexAttribArray(loc); gl.vertexAttribPointer(loc, 2, gl.FLOAT, false, 0, 0);
-  const U = k => gl.getUniformLocation(pr, k);
-  const size = () => { cv.width = Math.round(innerWidth / 2); cv.height = Math.round(innerHeight / 2); gl.viewport(0, 0, cv.width, cv.height); gl.uniform2f(U('r'), cv.width, cv.height); };
-  size(); addEventListener('resize', size);
+  const progs = {};
+  const prog = k => {
+    if (progs[k] !== undefined) return progs[k];
+    const pr = gl.createProgram(); gl.attachShader(pr, vsh); gl.attachShader(pr, sh(gl.FRAGMENT_SHADER, SH[k])); gl.linkProgram(pr);
+    if (!gl.getProgramParameter(pr, gl.LINK_STATUS)) return progs[k] = null;
+    const U = {}; for (const u of ['r', 't', 'bass', 'a', 'b', 'c']) U[u] = gl.getUniformLocation(pr, u);
+    return progs[k] = { pr, U, loc: gl.getAttribLocation(pr, 'p') };
+  };
+  const themeOf = () => ({ lava: 'lava', mesh: 'mesh', cover: null }[settings.bgTheme] ?? (settings.bgTheme === undefined || settings.bgTheme === 'orbs' ? 'orbs' : 'orbs'));
+  // качество: на телефоне и слабых — меньше пикселей; лава и шары резче, градиенту хватает половины
+  const scaleOf = k => (k === 'mesh' ? .5 : .65) * (isPhone() ? .7 : 1);
+  let sc = 0;
+  const size = k => { const s = scaleOf(k); sc = s; cv.width = Math.round(innerWidth * s); cv.height = Math.round(innerHeight * s); gl.viewport(0, 0, cv.width, cv.height); };
+  addEventListener('resize', () => { sc = 0; });
   const tmp = document.createElement('canvas').getContext('2d');
-  const rgb = c => { tmp.fillStyle = '#000'; tmp.fillStyle = c || '#000'; const x = tmp.fillStyle; if (x[0] === '#') return [1, 3, 5].map(i => parseInt(x.slice(i, i + 2), 16) / 255); const m = x.match(/[d.]+/g); return m ? m.slice(0, 3).map(v => v / 255) : [.4, .2, .3]; };
-  let A = [.5, .2, .3], B = [.2, .2, .5], C = [.3, .3, .3], TA = A, TB = B, TC = C, time = 0, last = 0, colT = 0;
+  const rgb = s => { tmp.fillStyle = '#000'; tmp.fillStyle = s || '#000'; const x = tmp.fillStyle; if (x[0] === '#') return [1, 3, 5].map(i => parseInt(x.slice(i, i + 2), 16) / 255); const m = x.match(/[0-9.]+/g); return m ? m.slice(0, 3).map(v => v / 255) : [.4, .2, .3]; };
+  const lift = v => { const mx = Math.max(...v, .001), k = Math.max(1, .62 / mx); return v.map(x => Math.min(1, x * k)); }; // тёмные цвета обложки делаем ярче, оттенок сохраняем
+  let A = [.6, .3, .5], B = [.3, .3, .6], C = [.5, .4, .3], TA = A, TB = B, TC = C, time = Math.random() * 500, last = 0, colT = 0, bass = 0, cur = '';
   const step = now => {
     requestAnimationFrame(step);
-    const on = settings.bgTheme === 'mesh' && !document.hidden; document.body.classList.toggle('hasmesh', settings.bgTheme === 'mesh');
-    if (!on || now - last < 33) return;
-    const dt = Math.min(.1, (now - last) / 1000); last = now; if (!engine.paused) time += dt;
-    if (now - colT > 500) { colT = now; const cs = getComputedStyle(document.documentElement); TA = rgb(cs.getPropertyValue('--c1').trim()).map(v => v * .85); TB = rgb(cs.getPropertyValue('--c2').trim()).map(v => v * .75); TC = TA.map((v, i) => Math.min(1, TB[i] * .4 + v * .2 + .25)); }
-    A = A.map((v, i) => v + (TA[i] - v) * .05); B = B.map((v, i) => v + (TB[i] - v) * .05); C = C.map((v, i) => v + (TC[i] - v) * .05);
-    gl.uniform1f(U('t'), time); gl.uniform3fv(U('a'), A); gl.uniform3fv(U('b'), B); gl.uniform3fv(U('c'), C);
+    const k = themeOf(), on = !!k && !document.hidden;
+    document.body.classList.toggle('hasmesh', !!k); document.body.classList.toggle('glorbs', k === 'orbs'); document.body.classList.toggle('gllava', k === 'lava');
+    cv.hidden = !k; if (!on) { last = now; return; }
+    const P = prog(k); if (!P) return;
+    if (k !== cur || !sc) { cur = k; size(k); gl.useProgram(P.pr); gl.enableVertexAttribArray(P.loc); gl.vertexAttribPointer(P.loc, 2, gl.FLOAT, false, 0, 0); gl.uniform2f(P.U.r, cv.width, cv.height); }
+    const dt = Math.min(.05, (now - last) / 1000 || 0); last = now;
+    time += dt * (engine.paused ? .25 : 1); // на паузе не замирает совсем, а почти
+    if (now - colT > 400) { colT = now; const cs = getComputedStyle(document.documentElement); TA = lift(rgb(cs.getPropertyValue('--c1').trim())); TB = lift(rgb(cs.getPropertyValue('--c2').trim())); TC = lift(rgb(cs.getPropertyValue('--c3').trim())); }
+    const ease = 1 - Math.pow(.02, dt); A = A.map((v, i) => v + (TA[i] - v) * ease); B = B.map((v, i) => v + (TB[i] - v) * ease); C = C.map((v, i) => v + (TC[i] - v) * ease);
+    const bt = +document.documentElement.style.getPropertyValue('--bass') || 0; bass += (bt - bass) * .3;
+    gl.uniform1f(P.U.t, time); gl.uniform1f(P.U.bass, bass); gl.uniform3fv(P.U.a, A); gl.uniform3fv(P.U.b, B); gl.uniform3fv(P.U.c, C);
     gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
   };
   requestAnimationFrame(step);

@@ -1,6 +1,11 @@
 [
   {
     "added": "2026-12-05",
+    "ru": "Темы переделаны: лава-лампа теперь живая (без рывков), шары объёмные и качаются под бас, «Живая обложка» без сильного размытия и перекоса.",
+    "en": "Themes reworked: smooth live lava lamp, 3D orbs that pulse with the bass, cleaner live cover."
+  },
+  {
+    "added": "2026-12-05",
     "ru": "Кнопка «Удалить плейлист» в любом плейлисте. Шары и акценты снова берут цвет обложки. Кнопка «Библиотека» всегда видна в большом плеере.",
     "en": "Delete playlist button in every playlist. Orbs and accents follow the cover colours again. Library button always visible in the full player."
   },
