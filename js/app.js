@@ -827,6 +827,8 @@ function renderSettings() {
   rows.innerHTML = `<li class="stats settings">
     <div class="sechead"><div><b>Язык</b></div></div>
     <div class="presets"><button class="chip${settings.lang !== 'en' ? ' on' : ''}" data-act="lang:ru">Русский</button><button class="chip${settings.lang === 'en' ? ' on' : ''}" data-act="lang:en">English</button></div>
+    <div class="sechead"><div><b>Вид</b></div></div>
+    <div class="presets"><button class="chip${settings.layout !== 'classic' ? ' on' : ''}" data-act="layout:player">Плеер — главный экран</button><button class="chip${settings.layout === 'classic' ? ' on' : ''}" data-act="layout:classic">Классический</button></div>
     <div class="sechead"><div><b>Тема фона</b></div></div>
     <div class="presets"><button class="chip${settings.bgTheme === 'lava' ? ' on' : ''}" data-act="bg:lava">Лава-лампа</button><button class="chip${settings.bgTheme === 'cover' ? ' on' : ''}" data-act="bg:cover">Живая обложка</button><button class="chip${settings.bgTheme === 'mesh' ? ' on' : ''}" data-act="bg:mesh">Плавный градиент</button><button class="chip${!['lava', 'cover', 'mesh'].includes(settings.bgTheme) ? ' on' : ''}" data-act="bg:orbs">Шары</button></div>
     <div class="sechead"><div><b>Смена обложки</b></div></div>
@@ -3359,9 +3361,11 @@ document.addEventListener('click', async e => {
   }
   else if (a === 'logClear') { try { localStorage.removeItem('mixLog'); } catch {} render(); toast('Журнал очищен'); }
   else if (a?.startsWith('sleep:')) window.setSleep(+a.slice(6));
+  else if (a?.startsWith('layout:')) { settings.layout = a.slice(7); await saveSettings(); setLayout(); render(); }
   else if (a?.startsWith('bg:')) { settings.bgTheme = a.slice(3); await saveSettings(); setBgTheme(); paintCoverBg(); render(); }
   else if (a?.startsWith('lang:')) { settings.lang = a.slice(5); await saveSettings(); location.reload(); }
   else if (a === 'invite') openInvite();
+  else if (a === 'pmLib') document.body.classList.remove('libshut');
   else if (a === 'pfEdit') editProfile();
   else if (a === 'pfAva') pickAvatar();
   else if (a === 'pfAvaDel') { delete prof().avatar; saveProfile(); closeLayer(); render(); }
@@ -3577,7 +3581,20 @@ setupRowSwipe($('#rows'), id => addToQueue(id), id => pickPlaylist(id));
 setupGestures({ full: $('#full'), stack: $('#stack'), mini: $('#bar'), onClose: closeFull, onOpen: openFull, onNext: next, onPrev: prev });
 $('#vol').oninput = e => { settings.vol = +e.target.value; e.target.style.setProperty('--p', settings.vol + '%'); engine.setVolume(settings.vol / 100); saveSettings(); };
 $('#openFull').onclick = () => { if (engine.track) $('#full').classList.add('open'); };
-$('#closeFull').onclick = () => { $('#full').classList.remove('open'); setLyrics(false); };
+$('#closeFull').onclick = () => { if (pmodeOn()) { document.body.classList.toggle('libshut'); return; } $('#full').classList.remove('open'); setLyrics(false); };
+// Вид «Плеер — главный экран»: на компьютере большой плеер всегда открыт, библиотека — панель справа
+const pmodeOn = () => document.body.classList.contains('pmode') && matchMedia('(min-width: 1000px)').matches;
+const pmHome = { vol: $('#vol').parentNode, mini: $('#miniBtn').parentNode };
+function setLayout() {
+  const on = settings.layout !== 'classic' && matchMedia('(min-width: 1000px)').matches;
+  document.body.classList.toggle('pmode', on);
+  if (on) { $('#full').classList.add('open'); $('.fextra').append($('#miniBtn'), $('#vol')); }
+  else { pmHome.mini.insertBefore($('#miniBtn'), $('#eqBtn')); pmHome.vol.append($('#vol')); if (!engine.track) $('#full').classList.remove('open'); }
+}
+new MutationObserver(() => { if (pmodeOn() && !$('#full').classList.contains('open')) $('#full').classList.add('open'); }).observe($('#full'), { attributes: true, attributeFilter: ['class'] });
+matchMedia('(min-width: 1000px)').addEventListener('change', setLayout);
+$('#full').insertAdjacentHTML('beforeend', '<button class="pmlib" data-act="pmLib"><svg><use href="#i-list"/></svg>Библиотека</button>');
+setLayout();
 $('.fullgrab').onclick = closeFull; // на телефоне кнопки «Свернуть» нет: тап по полоске тоже сворачивает
 addEventListener('dragover', e => e.preventDefault());
 addEventListener('drop', e => { e.preventDefault(); if (e.dataTransfer.files.length) addFiles(e.dataTransfer.files); });
@@ -3637,7 +3654,7 @@ async function boot() {
     { const ref = new URLSearchParams(location.search).get('ref'); if (ref && /^[a-z0-9]{4,16}$/.test(ref) && !lsGet('mixRef')) lsSet('mixRef', ref); }
     if (new URLSearchParams(location.search).has('owner')) { settings.owner = true; saveSettings(); }
     { const pl = new URLSearchParams(location.search).get('pl'); if (pl) setTimeout(() => { importShared(pl); history.replaceState(null, '', location.pathname); }, 1500); }
-    setLang(settings.lang);
+    setLang(settings.lang); setLayout?.();
     const l = await db.get('kv', 'library');
     if (l) { lib.likes = new Set(l.likes); lib.playlists = l.playlists || []; lib.history = l.history || []; lib.listens = l.listens || []; waveFx = l.wave || {}; lib.profile = l.profile || null; }
     libReady = true; libHash = libSnap(); libEditAt = await db.get('kv', 'libEditAt') || 0; libMeta = await db.get('kv', 'libMeta') || libMeta; libPrev = libState();

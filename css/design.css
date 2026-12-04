@@ -390,3 +390,47 @@ body .full .stack img, body .full .stack .cov { border-radius: 18px !important; 
 body .pfhead h2 { font-size: 30px; font-weight: 700; }
 body .pfrank { font-family: var(--disp); border-radius: 12px; }
 body .pfquote p { font-family: var(--disp); font-size: 16px; font-weight: 500; letter-spacing: -.01em; }
+
+/* ================= вид «Плеер — главный экран» (компьютер) ================= */
+@media (min-width: 1000px) {
+  body.pmode { --libw: 440px; }
+  body.pmode.libshut { --libw: 0px; }
+  body.pmode .full { right: var(--libw) !important; transform: none !important; visibility: visible !important; z-index: 5 !important; transition: right .45s var(--ease) !important; }
+  body.pmode .bar { display: none !important; }
+  body.pmode .app { position: fixed !important; top: 0; right: 0; bottom: 0; width: 440px; height: 100% !important; z-index: 6; display: flex !important; flex-direction: column;
+    background: rgb(12 10 18 / .72); backdrop-filter: blur(30px) saturate(1.3); -webkit-backdrop-filter: blur(30px) saturate(1.3); border-left: 1px solid rgb(255 255 255 / .07);
+    transform: none; transition: transform .45s var(--ease); }
+  body.pmode.libshut .app { transform: translateX(100%); }
+  /* меню — горизонтальная лента сверху панели */
+  body.pmode .rail { flex: none; flex-direction: row !important; align-items: center; gap: 8px !important; padding: 14px 16px 10px !important; border: 0 !important; overflow-x: auto !important; overflow-y: hidden !important; background: none !important; scrollbar-width: none; }
+  body.pmode .rail .logo, body.pmode .rail-foot, body.pmode .nav-title, body.pmode .navgrp { display: none !important; }
+  body.pmode .nav { display: flex !important; flex-direction: row; gap: 6px; }
+  body.pmode .nav .fbody, body.pmode .nav .fbody > div { display: contents !important; }
+  body.pmode .nav button { flex: none; height: 34px !important; min-height: 34px !important; padding: 0 14px !important; border-radius: 999px !important; margin: 0 !important; background: rgb(255 255 255 / .06); font-size: 13px !important; }
+  body.pmode .nav button .n { display: none; }
+  body.pmode .main { flex: 1; min-height: 0; padding: 0 16px 24px !important; }
+  body.pmode h1#viewTitle { font-size: 30px !important; }
+  body.pmode .head-tools { flex-wrap: wrap; }
+  body.pmode .shelf .tile .cov, body.pmode .wavetile .tileorb { width: 120px !important; height: 120px !important; }
+  /* большой плеер на свободном месте */
+  body.pmode .full { padding: 48px 5vw !important; gap: 4vw !important; }
+  body.pmode #closeFull { transform: rotate(-90deg); }
+  body.pmode.libshut #closeFull { display: none; }
+  body.pmode .pmlib { display: none; }
+  body.pmode.libshut .pmlib { display: inline-flex; position: absolute; top: 20px; right: 20px; z-index: 3; align-items: center; gap: 8px; height: 40px; padding: 0 18px; border-radius: 999px; border: 1px solid rgb(255 255 255 / .12); background: rgb(255 255 255 / .08); color: var(--t1); font: 500 14px var(--ui); cursor: pointer; }
+  body.pmode .pmlib svg { width: 18px; height: 18px; fill: currentColor; }
+  body.pmode .fextra { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+  body.pmode .fextra .vol { width: 120px; }
+  body.pmode #fTitle:empty::before { content: 'Выбери трек в библиотеке справа'; color: var(--t3); }
+  body.pmode #fx { right: var(--libw); }
+}
+.pmlib { display: none; }
+@media (min-width: 1000px) {
+  body.pmode .app { transform: none !important; right: 0 !important; left: auto !important; transition: right .45s var(--ease) !important; }
+  body.pmode.libshut .app { right: -460px !important; }
+  body.pmode #rows .row { grid-template-columns: 26px 44px minmax(0, 1fr) 30px 44px 28px !important; gap: 10px !important; }
+  body.pmode #rows .row .alb, body.pmode #rows .row .add { display: none !important; }
+  body.pmode .full .stack { width: min(100%, 56vh) !important; height: auto !important; aspect-ratio: 1; justify-self: end; }
+  body.pmode .full { grid-template-columns: minmax(0, 1fr) minmax(300px, 1fr) !important; }
+}
+@media (min-width: 1000px) { body.pmode #closeFull { left: auto !important; right: 20px !important; top: 20px !important; } }

@@ -1,6 +1,11 @@
 [
   {
     "added": "2026-12-05",
+    "ru": "Новый вид «Плеер — главный экран»: на компьютере большой плеер всегда открыт, библиотека — панель справа, её можно спрятать. Старый вид — в Настройках → Вид.",
+    "en": "New “Player first” layout: on desktop the full player is always open and the library is a side panel you can hide. Classic layout in Settings → Layout."
+  },
+  {
+    "added": "2026-12-05",
     "ru": "Новый дизайн «Афиша»: крупные заголовки шрифтом Unbounded, акцентный цвет берётся из обложки — кнопка «Играть», выбранный пункт меню, играющий трек.",
     "en": "New “Poster” design: bold Unbounded headings, accent colour taken from the cover for the play button, the selected menu item and the playing track."
   },
