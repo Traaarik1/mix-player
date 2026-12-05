@@ -830,7 +830,7 @@ function renderSettings() {
     <div class="sechead"><div><b>Вид</b></div></div>
     <div class="presets"><button class="chip${settings.layout !== 'classic' ? ' on' : ''}" data-act="layout:player">Плеер — главный экран</button><button class="chip${settings.layout === 'classic' ? ' on' : ''}" data-act="layout:classic">Классический</button></div>
     <div class="sechead"><div><b>Виджет iPhone</b></div></div><p class="pfnote">Трек и итоги недели на экране «Домой», как у Spotify. Нужны Telegram, свой бот и приложение Scriptable — инструкция в «Как подключить».</p>
-    <div class="presets"><button class="chip${settings.widget ? ' on' : ''}" data-act="widget:toggle">${settings.widget ? 'Включён' : 'Включить'}</button><button class="chip" data-act="widget:help">Как подключить</button></div>
+    <div class="presets"><button class="chip${settings.widget ? ' on' : ''}" data-act="widget:toggle">${settings.widget ? 'Включён' : 'Включить'}</button><button class="chip" data-act="widget:copy">Скопировать скрипт</button><button class="chip" data-act="widget:help">Как подключить</button></div>
     <div class="sechead"><div><b>Верхняя панель</b></div></div><p class="pfnote">Нажимай, чтобы добавить или убрать раздел. Порядок — как нажимал. «Ещё» всегда последняя.</p>
     <div class="presets">${Object.entries(TAB_OPTS).map(([k, [, n]]) => { const i = tabIds().indexOf(k); return `<button class="chip${i >= 0 ? ' on' : ''}" data-act="tabpin:${k}">${i >= 0 ? (i + 1) + '. ' : ''}${n}</button>`; }).join('')}<button class="chip" data-act="tabpin:reset">Как было</button></div>
     <div class="sechead"><div><b>Тема фона</b></div></div>
@@ -3405,6 +3405,7 @@ document.addEventListener('click', async e => {
   else if (a?.startsWith('sleep:')) window.setSleep(+a.slice(6));
   else if (a?.startsWith('layout:')) { settings.layout = a.slice(7); await saveSettings(); setLayout(); render(); }
   else if (a === 'widget:toggle') { settings.widget = !settings.widget; await saveSettings(); if (settings.widget) { if (!tgCfg?.session) toast('Сначала подключи Telegram'); else { widgetT = 0; widgetLoud = true; settings.widgetMsgId = null; /* при включении — всегда новое сообщение */ queueWidget(); toast('Виджет включён, отправляю файл в канал…'); } } render(); }
+  else if (a === 'widget:copy') { try { const txt = await (await fetch('widget/mix-widget.js', { cache: 'no-store' })).text(); await navigator.clipboard.writeText(txt); toast('Скрипт скопирован: открой Scriptable → «+» → вставь'); } catch { window.open('widget/mix-widget.js', '_blank'); } }
   else if (a === 'widget:help') window.open('widget/README.md', '_blank');
   else if (a?.startsWith('tabpin:')) { const k = a.slice(7); let t = tabIds(); t = k === 'reset' ? null : t.includes(k) ? t.filter(x => x !== k) : t.length >= 7 ? (toast('Максимум 7 разделов'), t) : [...t, k]; if (t && !t.length) return toast('Нужен хотя бы один раздел'); settings.tabs = t || undefined; await saveSettings(); renderTabs(); render(); }
   else if (a?.startsWith('bg:')) { settings.bgTheme = a.slice(3); await saveSettings(); setBgTheme(); paintCoverBg(); render(); }
