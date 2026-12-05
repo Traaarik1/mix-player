@@ -3404,7 +3404,7 @@ document.addEventListener('click', async e => {
   else if (a === 'logClear') { try { localStorage.removeItem('mixLog'); } catch {} render(); toast('Журнал очищен'); }
   else if (a?.startsWith('sleep:')) window.setSleep(+a.slice(6));
   else if (a?.startsWith('layout:')) { settings.layout = a.slice(7); await saveSettings(); setLayout(); render(); }
-  else if (a === 'widget:toggle') { settings.widget = !settings.widget; await saveSettings(); if (settings.widget) { if (!tgCfg?.session) toast('Сначала подключи Telegram'); else { widgetT = 0; widgetLoud = true; settings.widgetMsgId = null; // при включении — всегда новое сообщение, а не правка старого queueWidget(); toast('Виджет включён, отправляю файл в канал…'); } } render(); }
+  else if (a === 'widget:toggle') { settings.widget = !settings.widget; await saveSettings(); if (settings.widget) { if (!tgCfg?.session) toast('Сначала подключи Telegram'); else { widgetT = 0; widgetLoud = true; settings.widgetMsgId = null; /* при включении — всегда новое сообщение */ queueWidget(); toast('Виджет включён, отправляю файл в канал…'); } } render(); }
   else if (a === 'widget:help') window.open('widget/README.md', '_blank');
   else if (a?.startsWith('tabpin:')) { const k = a.slice(7); let t = tabIds(); t = k === 'reset' ? null : t.includes(k) ? t.filter(x => x !== k) : t.length >= 7 ? (toast('Максимум 7 разделов'), t) : [...t, k]; if (t && !t.length) return toast('Нужен хотя бы один раздел'); settings.tabs = t || undefined; await saveSettings(); renderTabs(); render(); }
   else if (a?.startsWith('bg:')) { settings.bgTheme = a.slice(3); await saveSettings(); setBgTheme(); paintCoverBg(); render(); }
