@@ -1207,10 +1207,11 @@ function buildQueue(startId, ids = viewIds()) {
 // Скип и выбор трека — всегда без перехода; плавно только сам конец трека
 async function playId(id, fade = 0, quiet = false) {
   const t = getT(id); if (!t) return false;
-  stopPreview(); try { await engine.play(t, { fade }); return true; }
+  stopPreview();
+  try { await engine.play(t, { fade }); return true; }
   catch (e) { if (quiet) { console.warn('skip', t.title, e.message); return false; } toast(t.source === 'preview' ? 'Превью не загрузилось, проверь интернет' : t.downloaded ? 'Не получилось открыть этот файл' : 'Трек ещё не скачан, а Telegram сейчас недоступен'); console.error(e); return false; }
 }
-function playFromView(id) { waveMode = false; buildQueue(id); playId(id); }
+function playFromView(id) { waveMode = false; buildQueue(id); if (document.body.classList.contains('pmob')) $('#full').classList.add('open'); playId(id); }
 // Трек, который не открывается (не скачан, из другого канала), пропускаем и берём следующий
 let skipToken = 0;
 async function next() {
@@ -3599,8 +3600,11 @@ const pmHome = { vol: $('#vol').parentNode, mini: $('#miniBtn').parentNode, tabs
 function setLayout() {
   const on = settings.layout !== 'classic' && matchMedia('(min-width: 1000px)').matches;
   document.body.classList.toggle('pmode', on);
+  // телефон: плеер — главный экран, библиотека открывается кнопкой «Библиотека» и закрывается, когда выбрал трек
+  const mob = settings.layout !== 'classic' && !on; const was = document.body.classList.contains('pmob');
+  document.body.classList.toggle('pmob', mob); if (mob && !was) $('#full').classList.add('open');
   if (on) { $('#full').classList.add('open'); $('.fextra').append($('#miniBtn'), $('#vol')); $('.app').prepend($('#tabs')); }
-  else { pmHome.mini.insertBefore($('#miniBtn'), $('#eqBtn')); pmHome.vol.append($('#vol')); pmHome.tabs.insertBefore($('#tabs'), pmHome.tabsNext); if (!engine.track) $('#full').classList.remove('open'); }
+  else { pmHome.mini.insertBefore($('#miniBtn'), $('#eqBtn')); pmHome.vol.append($('#vol')); pmHome.tabs.insertBefore($('#tabs'), pmHome.tabsNext); if (!engine.track && !mob) $('#full').classList.remove('open'); }
 }
 new MutationObserver(() => { if (pmodeOn() && !$('#full').classList.contains('open')) $('#full').classList.add('open'); }).observe($('#full'), { attributes: true, attributeFilter: ['class'] });
 matchMedia('(min-width: 1000px)').addEventListener('change', setLayout);

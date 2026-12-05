@@ -518,3 +518,10 @@ body.hasmesh .fullbg::after { background: radial-gradient(100% 80% at 50% 50%, t
 .fullbg .fxpro { position: absolute; }
 body.haspro .fxpro::after { content: ""; position: absolute; inset: 0; background: linear-gradient(90deg, rgb(8 7 10 / .35), rgb(8 7 10 / .1)); }
 .oldthemes { margin-top: 8px; } .oldthemes summary { cursor: pointer; color: var(--muted, #aaa); font-size: 13px; margin-bottom: 8px; }
+
+/* Телефон: плеер — главный экран (Настройки → Вид) */
+@media (max-width: 999px) {
+  body.pmob .full .pmlib { display: inline-flex; position: absolute; top: calc(env(safe-area-inset-top) + 14px); right: 16px; z-index: 3; align-items: center; gap: 8px; height: 38px; padding: 0 16px; border-radius: 999px; border: 1px solid rgb(255 255 255 / .14); background: rgb(255 255 255 / .1); color: var(--t1); font: 500 14px var(--ui); cursor: pointer; backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); }
+  body.pmob .full .pmlib svg { width: 18px; height: 18px; fill: currentColor; }
+  body.pmob #fTitle:empty::before { content: 'Выбери трек в библиотеке'; color: var(--t3); }
+}
