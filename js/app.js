@@ -27,7 +27,7 @@ const tracks = new Map();   // id -> трек
 const virtual = new Map();  // превью похожих треков в Волне: играют, но не лежат в библиотеке
 const getT = id => tracks.get(id) || virtual.get(id);
 let order = [];             // id, новые сверху
-const settings = { cf: 6, trim: true, skipFade: true, vol: 80, shuffle: false, repeat: true, eq: EQ_PRESETS['Ровно'].slice(), eqPreset: 'Ровно', acoustKey: '', auddToken: '', writeChannel: true, sort: 'added-desc', waveSimilar: true, norm: true, bgTheme: 'cover' };
+const settings = { cf: 6, trim: true, skipFade: true, vol: 80, shuffle: false, repeat: true, eq: EQ_PRESETS['Ровно'].slice(), eqPreset: 'Ровно', acoustKey: '', auddToken: '', writeChannel: true, sort: 'added-desc', waveSimilar: true, norm: true, bgTheme: 'glass' };
 const lib = { likes: new Set(), playlists: [], history: [], listens: [] };
 let waveFx = {};            // синхронизируется: d:* «не моё», l:* лайки подборки, listens:<устройство> история других устройств
 let deviceId = '', waveSeen = [];
@@ -3662,6 +3662,7 @@ async function boot() {
   registerSW({ onUpdate: () => toast('Новая версия включится при следующем запуске') });
   try {
     Object.assign(settings, await db.get('kv', 'settings') || {});
+    if (!settings.glassDefault) { settings.glassDefault = true; if (!settings.bgTheme || settings.bgTheme === 'orbs') settings.bgTheme = 'glass'; saveSettings?.(); } // основная тема теперь «Стекло», шары больше не по умолчанию
     if (!settings.lang) { settings.lang = defaultLang(); saveSettings(); }
     document.body.classList.toggle('lite', !!settings.lite);
     if (settings.speed && settings.speed !== 1) engine.baseRate = settings.speed;

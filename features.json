@@ -1,6 +1,11 @@
 [
   {
     "added": "2026-12-05",
+    "ru": "Основная тема фона теперь «Стекло».",
+    "en": "Glass is now the default background."
+  },
+  {
+    "added": "2026-12-05",
     "ru": "Телефон: отступы под вырез и полоску «домой», обложка в плеере по размеру экрана.",
     "en": "Phone: safe-area spacing, cover sized to the screen."
   },
