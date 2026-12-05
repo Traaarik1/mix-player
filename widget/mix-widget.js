@@ -12,7 +12,7 @@ const KEY = 'mixWidgetBot';
 const fm = FileManager.local();
 const cachePath = fm.joinPath(fm.documentsDirectory(), 'mix-widget-cache.json');
 
-async function token() {
+const token = async () => {
   if (Keychain.contains(KEY)) return Keychain.get(KEY);
   if (config.runsInWidget) return null;
   const a = new Alert();
@@ -23,16 +23,16 @@ async function token() {
   if (await a.present() !== 0) return null;
   const t = a.textFieldValue(0).trim(); if (!t) return null;
   Keychain.set(KEY, t); return t;
-}
+};
 
-async function api(t, method, params = {}) {
+const api = async (t, method, params = {}) => {
   const r = new Request(`https://api.telegram.org/bot${t}/${method}`);
   r.method = 'POST'; r.headers = { 'Content-Type': 'application/json' }; r.body = JSON.stringify(params);
   const j = await r.loadJSON(); if (!j.ok) throw new Error(j.description || method); return j.result;
-}
+};
 
 // берём самую свежую правку файла mix-widget.json из канала и подтверждаем прочитанное
-async function fresh(t) {
+const fresh = async (t) => {
   const ups = await api(t, 'getUpdates', { allowed_updates: ['channel_post', 'edited_channel_post'], timeout: 0 });
   let doc = null, last = 0;
   for (const u of ups) { last = Math.max(last, u.update_id); const p = u.edited_channel_post || u.channel_post; if (p?.document?.file_name === 'mix-widget.json') doc = p.document; }
@@ -42,26 +42,26 @@ async function fresh(t) {
   const data = await new Request(`https://api.telegram.org/file/bot${t}/${f.file_path}`).loadString();
   fm.writeString(cachePath, data);
   return JSON.parse(data);
-}
+};
 
-async function load() {
+const load = async () => {
   const t = await token();
   if (t) { try { const d = await fresh(t); if (d) return d; } catch (e) { console.log(e); } }
   return fm.fileExists(cachePath) ? JSON.parse(fm.readString(cachePath)) : null;
-}
+};
 
-async function coverOf(now) {
+const coverOf = async (now) => {
   try {
     if (now?.cover) return Image.fromData(Data.fromBase64String(now.cover.split(',')[1]));
     if (now?.art) return await new Request(now.art).loadImage();
-  } catch {}
+  } catch (e) {}
   return null;
-}
+};
 
 const ago = iso => { const m = Math.round((Date.now() - new Date(iso)) / 60000); return m < 1 ? 'сейчас' : m < 60 ? `${m} мин назад` : m < 1440 ? `${Math.round(m / 60)} ч назад` : `${Math.round(m / 1440)} дн назад`; };
 const txt = (st, s, size, weight = 'regular', op = 1) => { const x = st.addText(s); x.font = weight === 'bold' ? Font.boldSystemFont(size) : weight === 'semibold' ? Font.semiboldSystemFont(size) : Font.systemFont(size); x.textColor = new Color('#ffffff', op); x.lineLimit = 1; return x; };
 
-async function build(d) {
+const build = async (d) => {
   const w = new ListWidget(); w.url = TAP_URL; w.refreshAfterDate = new Date(Date.now() + 10 * 60e3);
   const fam = config.widgetFamily || 'medium';
   const now = d?.now, img = await coverOf(now);
@@ -92,7 +92,7 @@ async function build(d) {
   }
   w.addSpacer();
   return w;
-}
+};
 
 const w = await build(await load());
 if (config.runsInWidget) Script.setWidget(w); else await w.presentMedium();
