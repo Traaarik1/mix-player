@@ -1,6 +1,11 @@
 [
   {
     "added": "2026-12-05",
+    "ru": "При перелистывании старый трек больше не играет, пока грузится новый. Темы «Вода» и «Стекло» легче для телефона.",
+    "en": "Skipping no longer leaves the previous track playing while the next one loads. Lighter Water and Glass themes."
+  },
+  {
+    "added": "2026-12-05",
     "ru": "Новые темы из самой обложки: «Вода» (обложка под живой рябью) и «Стекло» (обложка за рифлёным стеклом). Живая обложка теперь тема по умолчанию, старые темы спрятаны в «Старые темы».",
     "en": "New cover-based themes: Water and Glass. Live cover is now the default; older themes moved under “Old themes”."
   },

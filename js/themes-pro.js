@@ -49,7 +49,7 @@ export function init({ getTheme, isPaused }) {
         const p = PAPER[t]; const u = p.u(c);
         if (p.img) { const im = await coverImg(); if (cur !== t) return busy = false; if (!im) throw new Error('нет обложки'); u.u_image = im; imgSrc = document.querySelector('.np-cover img')?.src; }
         else if ('u_size' in u || t === 'grain') { noise ??= getShaderNoiseTexture(); if (!noise.complete) await new Promise(r => noise.onload = r); u.u_noiseTexture = noise; }
-        mount = new ShaderMount(box, p.frag, u, undefined, p.speed, Math.random() * 1e5, 1, 1600 * 1000);
+        mount = new ShaderMount(box, p.frag, u, undefined, p.speed, Math.random() * 1e5, 1, 700 * 1000);
       } else {
         await loadScript('vendor/vanta/three.min.js'); await loadScript(`vendor/vanta/vanta.${t}.min.js`);
         if (cur !== t) return busy = false;

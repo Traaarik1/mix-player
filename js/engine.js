@@ -333,8 +333,20 @@ export class Engine extends EventTarget {
     const my = ++this.token;
     this.wantCur = track.id;
     let buf;
+    // новый трек грузится дольше 0,25 с — старый глушим сразу, а не ждём конца загрузки и потом ещё наложение
+    const hush = setTimeout(() => {
+      if (my !== this.token) return;
+      const now = this.ctx.currentTime;
+      for (const t of new Set([this.cur, ...this.tails])) {
+        if (!t || t.ended) continue;
+        t.src.onended = () => { this.live.delete(t); this.tails.delete(t); try { t.gain.disconnect(); t.src.disconnect(); } catch {} }; // иначе «конец трека» включил бы следующий
+        try { const g = t.gain.gain; g.cancelScheduledValues(now); g.setValueAtTime(this.gainNow(t, now), now); g.linearRampToValueAtTime(0, now + 0.12); t.src.stop(now + 0.13); } catch {}
+        t.ended = true;
+      }
+    }, 250);
     try { buf = await this.decode(track); }
-    catch (e) { if (my !== this.token || e.code === 'stale') return; throw e; } // пока грузилось, уже переключили дальше
+    catch (e) { clearTimeout(hush); if (my !== this.token || e.code === 'stale') return; throw e; }
+    clearTimeout(hush); // пока грузилось, уже переключили дальше
     if (my !== this.token) return;
     this.cancelNext();
     const ctx = this.ctx, d = this.deck(track, buf), old = this.cur;
