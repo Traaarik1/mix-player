@@ -1,6 +1,11 @@
 [
   {
     "added": "2026-12-05",
+    "ru": "Виджет для iPhone через Scriptable, как у Spotify: обложка, трек и итоги недели. Настройки → «Виджет iPhone».",
+    "en": "iPhone widget via Scriptable: cover, track and weekly stats. Settings → iPhone widget."
+  },
+  {
+    "added": "2026-12-05",
     "ru": "Основная тема фона теперь «Стекло».",
     "en": "Glass is now the default background."
   },

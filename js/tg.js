@@ -210,14 +210,14 @@ export async function findChannelDoc(entity, name, hintId = null) {
   for await (const m of client.iterMessages(entity, { search: name, limit: 10 })) if (isSyncMsg(m, name)) return syncItem(m);
   return null;
 }
-export async function putChannelDoc(entity, text, name, msgId = null) {
+export async function putChannelDoc(entity, text, name, msgId = null, caption = 'Mix: «Любимое» и плейлисты. Не удаляй — приложение берёт их отсюда.') {
   const { Api } = await lib();
   const file = () => new File([text], name, { type: SYNC_MIME });
   if (msgId) {
     try {
       const handle = await client.uploadFile({ file: file(), workers: 1 });
       await client.invoke(new Api.messages.EditMessage({ peer: await client.getInputEntity(entity), id: msgId,
-        message: 'Mix: «Любимое» и плейлисты. Не удаляй — приложение берёт их отсюда.',
+        message: caption,
         media: new Api.InputMediaUploadedDocument({ file: handle, mimeType: SYNC_MIME, forceFile: true, attributes: [new Api.DocumentAttributeFilename({ fileName: name })] }) }));
       return msgId;
     } catch (e) { if (e.errorMessage === 'MESSAGE_NOT_MODIFIED') return msgId; if (!e.errorMessage || e.seconds) throw e; }

@@ -829,6 +829,8 @@ function renderSettings() {
     <div class="presets"><button class="chip${settings.lang !== 'en' ? ' on' : ''}" data-act="lang:ru">Русский</button><button class="chip${settings.lang === 'en' ? ' on' : ''}" data-act="lang:en">English</button></div>
     <div class="sechead"><div><b>Вид</b></div></div>
     <div class="presets"><button class="chip${settings.layout !== 'classic' ? ' on' : ''}" data-act="layout:player">Плеер — главный экран</button><button class="chip${settings.layout === 'classic' ? ' on' : ''}" data-act="layout:classic">Классический</button></div>
+    <div class="sechead"><div><b>Виджет iPhone</b></div></div><p class="pfnote">Трек и итоги недели на экране «Домой», как у Spotify. Нужны Telegram, свой бот и приложение Scriptable — инструкция в «Как подключить».</p>
+    <div class="presets"><button class="chip${settings.widget ? ' on' : ''}" data-act="widget:toggle">${settings.widget ? 'Включён' : 'Включить'}</button><button class="chip" data-act="widget:help">Как подключить</button></div>
     <div class="sechead"><div><b>Верхняя панель</b></div></div><p class="pfnote">Нажимай, чтобы добавить или убрать раздел. Порядок — как нажимал. «Ещё» всегда последняя.</p>
     <div class="presets">${Object.entries(TAB_OPTS).map(([k, [, n]]) => { const i = tabIds().indexOf(k); return `<button class="chip${i >= 0 ? ' on' : ''}" data-act="tabpin:${k}">${i >= 0 ? (i + 1) + '. ' : ''}${n}</button>`; }).join('')}<button class="chip" data-act="tabpin:reset">Как было</button></div>
     <div class="sechead"><div><b>Тема фона</b></div></div>
@@ -1323,8 +1325,33 @@ function toggle() {
   engine.toggle();
 }
 
+// ---------- виджет iPhone (Scriptable): приложение правит в канале файл mix-widget.json, бот виджета получает правку ----------
+const WIDGET_FILE = 'mix-widget.json';
+let widgetT = 0, widgetTimer = 0;
+function widgetCover() {
+  const im = $('.np-cover img'); if (!im?.complete || !im.naturalWidth) return null;
+  try { const c = document.createElement('canvas'); c.width = c.height = 240; c.getContext('2d').drawImage(im, 0, 0, 240, 240); return c.toDataURL('image/jpeg', .8); } catch { return null; } // чужая картинка без CORS — тогда только ссылка
+}
+function widgetDoc() {
+  const t = engine.track, wk = Date.now() - 7 * 864e5, week = lib.listens.filter(l => l.at > wk);
+  const cnt = {}, art = {}; for (const l of week) { cnt[l.id] = (cnt[l.id] || 0) + 1; if (l.artist) art[l.artist] = (art[l.artist] || 0) + 1; }
+  const top = Object.entries(cnt).sort((a, b) => b[1] - a[1]).slice(0, 3).map(([id, n]) => { const x = tracks.get(id); return { title: x?.title || '?', artist: x?.artist || '', n }; });
+  return { app: 'mix-widget', v: 1, at: new Date().toISOString(), paused: engine.paused,
+    now: t ? { title: t.title || '', artist: t.artist || '', album: t.album || '', art: /^https:/.test(t.art || '') ? t.art : null, cover: widgetCover() } : null,
+    week: { minutes: Math.round(week.reduce((a, l) => a + (l.played || 0), 0) / 60), plays: week.length, top, artist: Object.entries(art).sort((a, b) => b[1] - a[1])[0]?.[0] || '' } };
+}
+function queueWidget() {
+  if (!settings.widget || !tgCfg?.chatId || !tgCfg?.session) return;
+  clearTimeout(widgetTimer);
+  widgetTimer = setTimeout(async () => { // не чаще раза в минуту: Telegram не любит частые правки
+    if (Date.now() - widgetT < 60e3) return queueWidget(); widgetT = Date.now();
+    try { const [tg, ent] = await libEntity(); const id = await tg.putChannelDoc(ent, JSON.stringify(widgetDoc()), WIDGET_FILE, settings.widgetMsgId, 'Mix: виджет iPhone. Не удаляй — виджет берёт трек отсюда.');
+      if (id && id !== settings.widgetMsgId) { settings.widgetMsgId = id; saveSettings(); } } catch (e) { console.warn('виджет', e); }
+  }, 4000);
+}
+
 engine.addEventListener('track', () => {
-  const t = engine.track;
+  const t = engine.track; queueWidget();
   closeListen();
   if (t) listening = { id: t.id, played: 0 };
   if (curId && !goingBack && curId !== t?.id) { backStack.push(curId); if (backStack.length > 100) backStack.shift(); }
@@ -3373,6 +3400,8 @@ document.addEventListener('click', async e => {
   else if (a === 'logClear') { try { localStorage.removeItem('mixLog'); } catch {} render(); toast('Журнал очищен'); }
   else if (a?.startsWith('sleep:')) window.setSleep(+a.slice(6));
   else if (a?.startsWith('layout:')) { settings.layout = a.slice(7); await saveSettings(); setLayout(); render(); }
+  else if (a === 'widget:toggle') { settings.widget = !settings.widget; await saveSettings(); if (settings.widget) { if (!tgCfg?.session) toast('Сначала подключи Telegram'); else { widgetT = 0; queueWidget(); toast('Виджет включён: файл появится в канале через пару секунд'); } } render(); }
+  else if (a === 'widget:help') window.open('widget/README.md', '_blank');
   else if (a?.startsWith('tabpin:')) { const k = a.slice(7); let t = tabIds(); t = k === 'reset' ? null : t.includes(k) ? t.filter(x => x !== k) : t.length >= 7 ? (toast('Максимум 7 разделов'), t) : [...t, k]; if (t && !t.length) return toast('Нужен хотя бы один раздел'); settings.tabs = t || undefined; await saveSettings(); renderTabs(); render(); }
   else if (a?.startsWith('bg:')) { settings.bgTheme = a.slice(3); await saveSettings(); setBgTheme(); paintCoverBg(); render(); }
   else if (a?.startsWith('lang:')) { settings.lang = a.slice(5); await saveSettings(); location.reload(); }
