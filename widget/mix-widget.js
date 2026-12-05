@@ -3,6 +3,11 @@
 // Токен бота хранится только в связке ключей Scriptable (Keychain), в этом файле его нет.
 
 const MIX_URL = 'https://traaarik1.github.io/mix-player/';
+// Нажатие на виджет: iOS не даёт открыть установленное веб-приложение по ссылке напрямую.
+// Обход: команда «Mix» в приложении «Команды» с действием «Открыть приложение → Mix» (если Mix там есть в списке).
+// Если такой команды нет — поставь false, тогда откроется сайт Mix в Safari.
+const OPEN_VIA_SHORTCUT = true;
+const TAP_URL = OPEN_VIA_SHORTCUT ? 'shortcuts://run-shortcut?name=Mix' : MIX_URL;
 const KEY = 'mixWidgetBot';
 const fm = FileManager.local();
 const cachePath = fm.joinPath(fm.documentsDirectory(), 'mix-widget-cache.json');
@@ -57,7 +62,7 @@ const ago = iso => { const m = Math.round((Date.now() - new Date(iso)) / 60000);
 const txt = (st, s, size, weight = 'regular', op = 1) => { const x = st.addText(s); x.font = weight === 'bold' ? Font.boldSystemFont(size) : weight === 'semibold' ? Font.semiboldSystemFont(size) : Font.systemFont(size); x.textColor = new Color('#ffffff', op); x.lineLimit = 1; return x; };
 
 async function build(d) {
-  const w = new ListWidget(); w.url = MIX_URL; w.refreshAfterDate = new Date(Date.now() + 10 * 60e3);
+  const w = new ListWidget(); w.url = TAP_URL; w.refreshAfterDate = new Date(Date.now() + 10 * 60e3);
   const fam = config.widgetFamily || 'medium';
   const now = d?.now, img = await coverOf(now);
   const g = new LinearGradient(); g.colors = [new Color('#1a1320'), new Color('#0b0a0e')]; g.locations = [0, 1]; w.backgroundGradient = g;
