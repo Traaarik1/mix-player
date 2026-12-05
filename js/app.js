@@ -1207,7 +1207,7 @@ function buildQueue(startId, ids = viewIds()) {
 // Скип и выбор трека — всегда без перехода; плавно только сам конец трека
 async function playId(id, fade = 0, quiet = false) {
   const t = getT(id); if (!t) return false;
-  try { await engine.play(t, { fade }); return true; }
+  stopPreview(); try { await engine.play(t, { fade }); return true; }
   catch (e) { if (quiet) { console.warn('skip', t.title, e.message); return false; } toast(t.source === 'preview' ? 'Превью не загрузилось, проверь интернет' : t.downloaded ? 'Не получилось открыть этот файл' : 'Трек ещё не скачан, а Telegram сейчас недоступен'); console.error(e); return false; }
 }
 function playFromView(id) { waveMode = false; buildQueue(id); playId(id); }
@@ -2498,7 +2498,7 @@ function openFind(t) {
     if (pv) {
       const r = res[pv.dataset.pv], playing = previewEl && !previewEl.paused && previewEl.dataset.i === pv.dataset.pv;
       stopPreview(); $$('[data-pv]', d).forEach(b => b.innerHTML = '<svg><use href="#i-play"/></svg>');
-      if (!playing) { previewEl = new Audio(r.preview); previewEl.dataset.i = pv.dataset.pv; previewEl.volume = .7; previewEl.play().catch(() => {}); pv.innerHTML = '<svg><use href="#i-pause"/></svg>'; }
+      if (!playing) { stopPreview(); previewEl = new Audio(r.preview); previewEl.dataset.i = pv.dataset.pv; previewEl.volume = .7; previewEl.play().catch(() => {}); pv.innerHTML = '<svg><use href="#i-pause"/></svg>'; }
     } else if (pk) {
       stopPreview(); closeLayer();
       await acceptFix(t, { ...res[pk.dataset.pick], source: 'manual', score: 1 });
@@ -3519,7 +3519,7 @@ $('#rows').addEventListener('click', async e => {
       $$('[data-sug=play]').forEach(b => { b.classList.remove('on'); b.innerHTML = '<svg><use href="#i-play"/></svg>'; });
       if (!same) {
         if (engine.track && !engine.paused) engine.pause();
-        previewEl = new Audio(s.preview); previewEl.volume = .8; previewEl.play().catch(() => {});
+        stopPreview(); previewEl = new Audio(s.preview); previewEl.volume = .8; previewEl.play().catch(() => {});
         sb.classList.add('on'); sb.innerHTML = '<svg><use href="#i-pause"/></svg>';
         previewEl.onended = () => { sb.classList.remove('on'); sb.innerHTML = '<svg><use href="#i-play"/></svg>'; };
       }

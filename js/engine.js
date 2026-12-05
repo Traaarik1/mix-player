@@ -335,7 +335,7 @@ export class Engine extends EventTarget {
     let buf;
     // новый трек грузится дольше 0,25 с — старый глушим сразу, а не ждём конца загрузки и потом ещё наложение
     const hush = setTimeout(() => {
-      if (my !== this.token) return;
+      if (fade > 0 && my !== this.token) return;
       const now = this.ctx.currentTime;
       for (const t of new Set([this.cur, ...this.tails])) {
         if (!t || t.ended) continue;
@@ -343,7 +343,7 @@ export class Engine extends EventTarget {
         try { const g = t.gain.gain; g.cancelScheduledValues(now); g.setValueAtTime(this.gainNow(t, now), now); g.linearRampToValueAtTime(0, now + 0.12); t.src.stop(now + 0.13); } catch {}
         t.ended = true;
       }
-    }, 250);
+    }, fade > 0 ? 250 : 0); // скип (без перехода) — старый глушим сразу, даже при очень быстром перелистывании
     try { buf = await this.decode(track); }
     catch (e) { clearTimeout(hush); if (my !== this.token || e.code === 'stale') return; throw e; }
     clearTimeout(hush); // пока грузилось, уже переключили дальше
