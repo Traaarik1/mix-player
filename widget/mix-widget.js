@@ -1,4 +1,5 @@
-var MIX_WIDGET_VERSION = 'v4 05.12';
+var MIX_WIDGET_VERSION = 'v5 05.12';
+function or(a, b) { return a ? a : b; }
 var MIX_URL = 'https://traaarik1.github.io/mix-player/';
 var OPEN_VIA_SHORTCUT = true;
 var TAP_URL = OPEN_VIA_SHORTCUT ? 'shortcuts://run-shortcut?name=Mix' : MIX_URL;
@@ -28,9 +29,9 @@ function api(t, method, params) {
   var r = new Request('https://api.telegram.org/bot' + t + '/' + method);
   r.method = 'POST';
   r.headers = { 'Content-Type': 'application/json' };
-  r.body = JSON.stringify(params || {});
+  r.body = JSON.stringify(or(params, {}));
   return r.loadJSON().then(function (j) {
-    if (!j.ok) throw new Error(j.description || method);
+    if (!j.ok) throw new Error(or(j.description, method));
     return j.result;
   });
 }
@@ -40,8 +41,8 @@ function fresh(t) {
     var doc = null, last = 0;
     ups.forEach(function (u) {
       if (u.update_id > last) last = u.update_id;
-      var p = u.edited_channel_post || u.channel_post;
-      if (p && p.document && p.document.file_name === 'mix-widget.json') doc = p.document;
+      var p = or(u.edited_channel_post, u.channel_post);
+      if (p) { if (p.document) { if (p.document.file_name === 'mix-widget.json') doc = p.document; } }
     });
     var ack = last ? api(t, 'getUpdates', { offset: last + 1, timeout: 0 }) : Promise.resolve();
     return ack.then(function () {
@@ -63,14 +64,15 @@ function cached() {
 function load() {
   return getToken().then(function (t) {
     if (!t) return cached();
-    return fresh(t).then(function (d) { return d || cached(); }, function (e) { console.log(e); return cached(); });
+    return fresh(t).then(function (d) { return or(d, cached()); }, function (e) { console.log(e); return cached(); });
   });
 }
 
 function coverOf(now) {
   try {
-    if (now && now.cover) return Promise.resolve(Image.fromData(Data.fromBase64String(now.cover.split(',')[1])));
-    if (now && now.art) return new Request(now.art).loadImage().then(function (x) { return x; }, function () { return null; });
+    if (!now) return Promise.resolve(null);
+    if (now.cover) return Promise.resolve(Image.fromData(Data.fromBase64String(now.cover.split(',')[1])));
+    if (now.art) return new Request(now.art).loadImage().then(function (x) { return x; }, function () { return null; });
   } catch (e) {}
   return Promise.resolve(null);
 }
@@ -97,12 +99,12 @@ function build(d) {
     var w = new ListWidget();
     w.url = TAP_URL;
     w.refreshAfterDate = new Date(Date.now() + 10 * 60000);
-    var fam = config.widgetFamily || 'medium';
+    var fam = or(config.widgetFamily, 'medium');
     var g = new LinearGradient();
     g.colors = [new Color('#1a1320'), new Color('#0b0a0e')];
     g.locations = [0, 1];
     w.backgroundGradient = g;
-    if (!d || !now) {
+    if (!d ? true : !now) {
       w.setPadding(14, 14, 14, 14);
       txt(w, 'Mix ' + MIX_WIDGET_VERSION, 18, 'bold');
       w.addSpacer(4);
@@ -142,7 +144,9 @@ function build(d) {
     txt(col, now.artist, 13, 'regular', 0.75);
     col.addSpacer(8);
     if (d.week) txt(col, d.week.minutes + ' мин за неделю · ' + d.week.plays + ' прослушиваний', 11, 'regular', 0.6);
-    if (fam === 'large' && d.week && d.week.top && d.week.top.length) {
+    var showTop = false;
+    if (fam === 'large') { if (d.week) { if (d.week.top) { if (d.week.top.length) showTop = true; } } }
+    if (showTop) {
       w.addSpacer(14);
       txt(w, 'Топ недели', 13, 'bold');
       w.addSpacer(6);
