@@ -1,6 +1,11 @@
 [
   {
     "added": "2026-12-05",
+    "ru": "Телефон: отступы под вырез и полоску «домой», обложка в плеере по размеру экрана.",
+    "en": "Phone: safe-area spacing, cover sized to the screen."
+  },
+  {
+    "added": "2026-12-05",
     "ru": "На телефоне плеер — главный экран, как на компьютере: библиотека открывается кнопкой «Библиотека», а выбранный трек сразу возвращает в плеер. Вернуть как было: Настройки → Вид → Классический.",
     "en": "On phones the player is now the main screen; Library button opens your music, picking a track returns to the player."
   },

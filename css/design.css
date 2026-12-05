@@ -525,3 +525,12 @@ body.haspro .fxpro::after { content: ""; position: absolute; inset: 0; backgroun
   body.pmob .full .pmlib svg { width: 18px; height: 18px; fill: currentColor; }
   body.pmob #fTitle:empty::before { content: 'Выбери трек в библиотеке'; color: var(--t3); }
 }
+
+/* Телефон: отступы под вырез и полоску «домой», ровнее плеер */
+@media (max-width: 999px) {
+  body .full { padding-bottom: calc(env(safe-area-inset-bottom) + 28px) !important; padding-top: calc(env(safe-area-inset-top) + 56px) !important; }
+  body .main { padding-top: calc(env(safe-area-inset-top) + 16px) !important; }
+  body.pmob .full .stack { width: min(86vw, 52vh) !important; margin: 0 auto; }
+  body.pmob .full .stack:empty, body.pmob #fTitle:empty ~ * .stack { display: none; }
+  body .full .fextra { justify-content: center; }
+}
