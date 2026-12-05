@@ -1,11 +1,6 @@
-// Mix — виджет для iPhone (приложение Scriptable, бесплатно).
-// Показывает текущий трек с обложкой и итоги недели, как виджет Spotify. Нажатие открывает Mix.
-// Токен бота хранится только в связке ключей Scriptable (Keychain), в этом файле его нет.
+const MIX_WIDGET_VERSION = 'v3 05.12';
 
 const MIX_URL = 'https://traaarik1.github.io/mix-player/';
-// Нажатие на виджет: iOS не даёт открыть установленное веб-приложение по ссылке напрямую.
-// Обход: команда «Mix» в приложении «Команды» с действием «Открыть приложение → Mix» (если Mix там есть в списке).
-// Если такой команды нет — поставь false, тогда откроется сайт Mix в Safari.
 const OPEN_VIA_SHORTCUT = true;
 const TAP_URL = OPEN_VIA_SHORTCUT ? 'shortcuts://run-shortcut?name=Mix' : MIX_URL;
 const KEY = 'mixWidgetBot';
@@ -31,7 +26,6 @@ const api = async (t, method, params = {}) => {
   const j = await r.loadJSON(); if (!j.ok) throw new Error(j.description || method); return j.result;
 };
 
-// берём самую свежую правку файла mix-widget.json из канала и подтверждаем прочитанное
 const fresh = async (t) => {
   const ups = await api(t, 'getUpdates', { allowed_updates: ['channel_post', 'edited_channel_post'], timeout: 0 });
   let doc = null, last = 0;
@@ -66,7 +60,7 @@ const build = async (d) => {
   const fam = config.widgetFamily || 'medium';
   const now = d?.now, img = await coverOf(now);
   const g = new LinearGradient(); g.colors = [new Color('#1a1320'), new Color('#0b0a0e')]; g.locations = [0, 1]; w.backgroundGradient = g;
-  if (!d || !now) { w.setPadding(14, 14, 14, 14); txt(w, 'Mix', 18, 'bold'); w.addSpacer(4); txt(w, d ? 'Ничего не играет' : 'Нет данных: включи виджет в Mix → Настройки', 12, 'regular', .7).lineLimit = 3; return w; }
+  if (!d || !now) { w.setPadding(14, 14, 14, 14); txt(w, 'Mix ' + MIX_WIDGET_VERSION, 18, 'bold'); w.addSpacer(4); txt(w, d ? 'Ничего не играет' : 'Нет данных: включи виджет в Mix → Настройки', 12, 'regular', .7).lineLimit = 3; return w; }
   const status = d.paused ? `Пауза · ${ago(d.at)}` : `Сейчас · ${ago(d.at)}`;
 
   if (fam === 'small') {
