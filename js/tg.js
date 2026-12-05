@@ -222,7 +222,7 @@ export async function putChannelDoc(entity, text, name, msgId = null, caption = 
       return msgId;
     } catch (e) { if (e.errorMessage === 'MESSAGE_NOT_MODIFIED') return msgId; if (!e.errorMessage || e.seconds) throw e; }
   }
-  const sent = await client.sendFile(entity, { file: file(), forceDocument: true, workers: 1, caption: 'Mix: «Любимое» и плейлисты. Не удаляй — приложение берёт их отсюда.' });
+  const sent = await client.sendFile(entity, { file: file(), forceDocument: true, workers: 1, caption });
   try { await client.pinMessage(entity, sent.id, { notify: false }); } catch {}
   return sent.id;
 }
