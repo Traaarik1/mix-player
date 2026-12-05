@@ -1340,13 +1340,17 @@ function widgetDoc() {
     now: t ? { title: t.title || '', artist: t.artist || '', album: t.album || '', art: /^https:/.test(t.art || '') ? t.art : null, cover: widgetCover() } : null,
     week: { minutes: Math.round(week.reduce((a, l) => a + (l.played || 0), 0) / 60), plays: week.length, top, artist: Object.entries(art).sort((a, b) => b[1] - a[1])[0]?.[0] || '' } };
 }
+let widgetLoud = false; // после нажатия «Включить» показываем, получилось ли
 function queueWidget() {
-  if (!settings.widget || !tgCfg?.chatId || !tgCfg?.session) return;
+  if (!settings.widget) return;
+  if (!tgCfg?.chatId || !tgCfg?.session) { if (widgetLoud) toast('Виджет: сначала подключи Telegram в Mix'); widgetLoud = false; return; }
   clearTimeout(widgetTimer);
   widgetTimer = setTimeout(async () => { // не чаще раза в минуту: Telegram не любит частые правки
     if (Date.now() - widgetT < 60e3) return queueWidget(); widgetT = Date.now();
     try { const [tg, ent] = await libEntity(); const id = await tg.putChannelDoc(ent, JSON.stringify(widgetDoc()), WIDGET_FILE, settings.widgetMsgId, 'Mix: виджет iPhone. Не удаляй — виджет берёт трек отсюда.');
-      if (id && id !== settings.widgetMsgId) { settings.widgetMsgId = id; saveSettings(); } } catch (e) { console.warn('виджет', e); }
+      if (id && id !== settings.widgetMsgId) { settings.widgetMsgId = id; saveSettings(); }
+      if (widgetLoud) toast('Виджет: файл mix-widget.json отправлен в канал'); } catch (e) { console.warn('виджет', e); if (widgetLoud) toast('Виджет: не отправилось — ' + (e?.errorMessage || e?.message || 'ошибка')); }
+    widgetLoud = false;
   }, 4000);
 }
 
@@ -3394,13 +3398,13 @@ document.addEventListener('click', async e => {
   else if (a === 'logShow') modal(`<h2>Журнал ошибок</h2><pre class="logbox">${esc(logText() || 'Пусто')}</pre>`);
   else if (a === 'logCopy') { try { await navigator.clipboard.writeText(logText()); toast('Скопировано'); } catch { toast('Не получилось скопировать'); } }
   else if (a === 'logSend') {
-    if (!tgCfg?.session) toast('Сначала подключи Telegram');
+    if (false) {}
     else try { const tg = await ensureTg(); await tg.sendJson(await tg.peer('me'), logText(), `mix-log-${new Date().toISOString().slice(0, 10)}.txt`); toast('Отправлено в «Избранное»'); } catch (e) { toast('Не получилось: ' + (e.message || 'нет связи')); }
   }
   else if (a === 'logClear') { try { localStorage.removeItem('mixLog'); } catch {} render(); toast('Журнал очищен'); }
   else if (a?.startsWith('sleep:')) window.setSleep(+a.slice(6));
   else if (a?.startsWith('layout:')) { settings.layout = a.slice(7); await saveSettings(); setLayout(); render(); }
-  else if (a === 'widget:toggle') { settings.widget = !settings.widget; await saveSettings(); if (settings.widget) { if (!tgCfg?.session) toast('Сначала подключи Telegram'); else { widgetT = 0; queueWidget(); toast('Виджет включён: файл появится в канале через пару секунд'); } } render(); }
+  else if (a === 'widget:toggle') { settings.widget = !settings.widget; await saveSettings(); if (settings.widget) { if (!tgCfg?.session) toast('Сначала подключи Telegram'); else { widgetT = 0; widgetLoud = true; queueWidget(); toast('Виджет включён, отправляю файл в канал…'); } } render(); }
   else if (a === 'widget:help') window.open('widget/README.md', '_blank');
   else if (a?.startsWith('tabpin:')) { const k = a.slice(7); let t = tabIds(); t = k === 'reset' ? null : t.includes(k) ? t.filter(x => x !== k) : t.length >= 7 ? (toast('Максимум 7 разделов'), t) : [...t, k]; if (t && !t.length) return toast('Нужен хотя бы один раздел'); settings.tabs = t || undefined; await saveSettings(); renderTabs(); render(); }
   else if (a?.startsWith('bg:')) { settings.bgTheme = a.slice(3); await saveSettings(); setBgTheme(); paintCoverBg(); render(); }
