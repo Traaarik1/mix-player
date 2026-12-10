@@ -495,7 +495,9 @@ async function paintArtistCatalog() {
     return `<button class="artist album${have ? '' : ' ghost'}" data-view="album:${esc(lib ? albumKey(lib) : key)}">${al.art ? `<img class="cov" src="${esc(al.art)}" alt="" loading="lazy">` : '<span class="cov">?</span>'}<b>${esc(al.name)}</b><small>${al.year}${al.single ? ' · сингл' : al.ep ? ' · EP' : ''}</small><em>${tag}</em></button>`;
   };
   const albums = cat.albums.filter(x => !x.single), singles = cat.albums.filter(x => x.single);
-  box.innerHTML = `<div class="arthead">${cat.pic ? `<img src="${esc(cat.pic)}" alt="">` : ''}<div><b>${esc(cat.name)}</b><small>${albums.length} альбомов · ${singles.length} синглов · у тебя ${tracksWord(mine.length)}</small></div></div>
+  const heroPic = cat.pic || cat.albums.find(x => x.art)?.art || mine.find(t => t.art)?.art || '';
+  const years = cat.albums.map(x => +x.year).filter(Boolean), since = years.length ? Math.min(...years) : 0;
+  box.innerHTML = `<div class="arthead arthero${cat.pic ? ' hasface' : ''}">${heroPic ? `<img class="ah-bg" src="${esc(heroPic)}" alt="" aria-hidden="true"><img class="ah-pic" src="${esc(heroPic)}" alt="">` : ''}<div class="ah-txt"><small class="ah-kind">Артист${since ? ' · с ' + since + ' года' : ''}</small><b>${esc(cat.name)}</b><small>${albums.length} альбомов · ${singles.length} синглов · у тебя ${tracksWord(mine.length)}</small>${mine.length ? '<div class="ah-acts"><button class="btn primary" data-act="heroPlay"><svg><use href="#i-play"/></svg>Слушать</button><button class="btn" data-act="heroShuffle"><svg><use href="#i-shuffle"/></svg>Вперемешку</button></div>' : ''}</div></div>
     <div class="sechead"><div><b>Дискография: ${albums.length} ${albums.length === 1 ? 'альбом' : 'альбомов'}${singles.length ? `, ${singles.length} синглов` : ''}</b><small>Нажми на альбом — увидишь, каких песен не хватает</small></div></div>
     <ul class="rows"><li class="artists albums">${albums.map(tile).join('')}</li></ul>
     ${singles.length ? `<div class="sechead"><div><b>Синглы</b></div></div><ul class="rows"><li class="artists albums">${singles.map(tile).join('')}</li></ul>` : ''}
@@ -1091,6 +1093,8 @@ function emptyHTML() {
     <div class="acts"><button class="btn" data-act="delPlaylist">Удалить плейлист</button></div>`;
   return `<h2>Музыка из твоего канала</h2>
     <p>Mix скачает треки из твоего Telegram-канала на это устройство, и слушать их можно будет даже без интернета.</p>
+    <ol class="tgsteps"><li><b>Создай закрытый канал</b><span>Это твоё бесплатное облако для музыки</span></li><li><b>Кидай туда mp3</b><span>С телефона или компьютера, как обычные файлы</span></li><li><b>Подключи его здесь</b><span>Музыка появится на всех твоих устройствах</span></li></ol>
+    <p class="tgsolo">Без канала тоже можно: добавь файлы — они будут только на этом устройстве.</p>
     ${needsIosInstallHint() ? '<p>На iPhone сначала нажми «Поделиться» → «На экран Домой» и открой Mix с этой иконки: у неё своё хранилище, и вход в Telegram нужно делать в ней.</p>' : ''}
     <div class="acts"><button class="btn primary" data-act="tg">Подключить Telegram</button><button class="btn" data-act="files">Добавить файлы</button></div>`;
 }
@@ -1319,9 +1323,11 @@ function prev() {
   goingBack = true;
   playId(id);
 }
+function needTrack() { toast('Сначала выбери трек — в библиотеке или в «Волне»'); }
+const EMPTY_PLAYER = `<div class="emptyplayer"><b>Пока тихо</b><small>Включи что-нибудь — или добавь свою музыку</small><div class="ep-acts"><button class="btn primary" data-view="wave"><svg><use href="#i-wave"/></svg>Моя волна</button><button class="btn" data-act="files"><svg><use href="#i-plus"/></svg>Добавить файлы</button><button class="btn" data-act="tg">Подключить Telegram</button></div><small class="ep-drop">или перетащи mp3 прямо в окно</small></div>`;
 function toggle() {
   if (!engine.track && view === 'wave') { startWave(); return; }
-  if (!engine.track) { const ids = viewIds(); if (ids.length) playFromView(ids[0]); return; }
+  if (!engine.track) { const ids = viewIds(); if (ids.length) playFromView(ids[0]); else needTrack(); return; }
   engine.toggle();
 }
 
@@ -1827,7 +1833,7 @@ async function paintBackdrop(t) {
 async function paintNow() {
   const t = engine.track;
   paintBackdrop(t);
-  $('#npTitle').textContent = t ? t.title : 'Ничего не играет';
+  $('#npTitle').textContent = t ? t.title : 'Ничего не играет'; document.body.classList.toggle('noplay', !t);
   $('#npArtist').textContent = t ? (t.artist || 'Неизвестный артист') + (t.source === 'preview' ? ', превью 30 секунд' : '') : 'Выбери трек';
   $('#npLike').hidden = !t; $('#npAdd').hidden = !t;
   paintLike();
@@ -1874,7 +1880,7 @@ function paintStack() {
   const st = $('#stack'), fx = settings.coverFx || 'blur', old = [...st.children].filter(e => !e.classList.contains('bigheart'));
   const prev = old[old.length - 1];
   // первая обложка, плеер закрыт или «меньше движения» — без перехода
-  if (!prev || !cur || !$('#full').classList.contains('open') || matchMedia('(prefers-reduced-motion: reduce)').matches) { st.innerHTML = cur ? coverHTML(cur) : ''; hydrateIn(st, true); return; }
+  if (!prev || !cur || !$('#full').classList.contains('open') || matchMedia('(prefers-reduced-motion: reduce)').matches) { st.innerHTML = cur ? coverHTML(cur) : EMPTY_PLAYER; hydrateIn(st, true); return; }
   for (const e of old.slice(0, -1)) e.remove();
   st.insertAdjacentHTML('beforeend', coverHTML(cur)); hydrateIn(st, true);
   const nu = st.lastElementChild;
@@ -3365,7 +3371,10 @@ document.addEventListener('click', async e => {
   const pl = e.target.closest('[data-play]')?.dataset.play;
   if (pl) { waveMode = false; buildQueue(pl, order); playId(pl); return; }
   if (e.target.closest('.dialog [data-view]')) closeLayer();
+  if (e.target.closest('.emptyplayer [data-view], .emptyplayer [data-act]') && !document.body.classList.contains('pmob')) $('#full').classList.remove('open');
   const a = e.target.closest('[data-act]')?.dataset.act;
+  if (a === 'heroPlay' || a === 'heroShuffle') { if ((a === 'heroShuffle') !== !!settings.shuffle) { settings.shuffle = a === 'heroShuffle'; saveSettings(); } $('#playAll').click(); return; }
+  if (!engine.track && (a === 'lyrics' || e.target.closest('#npLike, #fLike, #npAdd'))) { needTrack(); return; }
   if (a === 'toggle') toggle();
   else if (a === 'next') next();
   else if (a === 'prev') prev();
@@ -3618,7 +3627,7 @@ $('#mixChip').onclick = () => layer.querySelector('.mixviz') ? closeLayer() : op
 $('#eqBtn').onclick = $('#fEq').onclick = () => layer.querySelector('.eqgraph') ? closeLayer() : openEq();
 $('#queueBtn').onclick = $('#fQueue').onclick = openQueue;
 $('#fMix').onclick = () => layer.querySelector('.mixviz') ? closeLayer() : openMix();
-const openFull = () => { if (engine.track) $('#full').classList.add('open'); };
+const openFull = () => { stackKey = null; paintStack(); $('#full').classList.add('open'); };
 const closeFull = () => { $('#full').classList.remove('open'); setLyrics(false); };
 $('#fArtist').addEventListener('click', () => { if ($('#fArtist').dataset.view) closeFull(); });
 $('#npArtist').addEventListener('click', () => { if ($('#npArtist').dataset.view) setTimeout(closeFull, 0); });
@@ -3626,7 +3635,7 @@ $('.np').addEventListener('click', e => { if (isPhone() && !e.target.closest('bu
 setupRowSwipe($('#rows'), id => addToQueue(id), id => pickPlaylist(id));
 setupGestures({ full: $('#full'), stack: $('#stack'), mini: $('#bar'), onClose: closeFull, onOpen: openFull, onNext: next, onPrev: prev });
 $('#vol').oninput = e => { settings.vol = +e.target.value; e.target.style.setProperty('--p', settings.vol + '%'); engine.setVolume(settings.vol / 100); saveSettings(); };
-$('#openFull').onclick = () => { if (engine.track) $('#full').classList.add('open'); };
+$('#openFull').onclick = openFull;
 $('#closeFull').onclick = () => { if (pmodeOn()) { document.body.classList.toggle('libshut'); return; } $('#full').classList.remove('open'); setLyrics(false); };
 // Вид «Плеер — главный экран»: на компьютере большой плеер всегда открыт, библиотека — панель справа
 const pmodeOn = () => document.body.classList.contains('pmode') && matchMedia('(min-width: 1000px)').matches;
@@ -3645,8 +3654,11 @@ matchMedia('(min-width: 1000px)').addEventListener('change', setLayout);
 $('#full').insertAdjacentHTML('beforeend', '<button class="pmlib" data-act="pmLib"><svg><use href="#i-list"/></svg>Библиотека</button>');
 setLayout();
 $('.fullgrab').onclick = closeFull; // на телефоне кнопки «Свернуть» нет: тап по полоске тоже сворачивает
+let dragN = 0;
+addEventListener('dragenter', e => { if ([...(e.dataTransfer?.types || [])].includes('Files')) { dragN++; document.body.classList.add('dropping'); } });
+addEventListener('dragleave', () => { if (--dragN <= 0) { dragN = 0; document.body.classList.remove('dropping'); } });
 addEventListener('dragover', e => e.preventDefault());
-addEventListener('drop', e => { e.preventDefault(); if (e.dataTransfer.files.length) addFiles(e.dataTransfer.files); });
+addEventListener('drop', e => { e.preventDefault(); dragN = 0; document.body.classList.remove('dropping'); if (e.dataTransfer.files.length) addFiles(e.dataTransfer.files); });
 addEventListener('online', () => { if (tgCfg?.chatId && !sync.running) { startSync(); chanQueue(); } identHunt(); cloud?.push(); });
 addEventListener('pagehide', () => { closeListen(); writeLib(); cloud?.flush(); });
 document.addEventListener('visibilitychange', () => {

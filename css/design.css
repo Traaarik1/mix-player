@@ -534,3 +534,41 @@ body.haspro .fxpro::after { content: ""; position: absolute; inset: 0; backgroun
   body.pmob .full .stack:empty, body.pmob #fTitle:empty ~ * .stack { display: none; }
   body .full .fextra { justify-content: center; }
 }
+
+/* ---------- шапка артиста: большая фотография, как шапка канала ---------- */
+.arthero { position: relative; display: flex; align-items: flex-end; min-height: clamp(240px, 38vh, 380px); margin: -8px -8px 22px; padding: 28px; border-radius: 20px; overflow: hidden; isolation: isolate; background: var(--velvet, #1E1B28); }
+.arthero img { box-shadow: none; border-radius: 0; }
+.arthero .ah-bg { position: absolute; inset: -40px; width: calc(100% + 80px); height: calc(100% + 80px); object-fit: cover; filter: blur(40px) saturate(1.3) brightness(.55); z-index: -2; }
+.arthero .ah-pic { position: absolute; top: 0; right: 0; width: min(62%, 560px); height: 100%; object-fit: cover; object-position: center 25%; z-index: -1;
+  -webkit-mask-image: linear-gradient(to left, #000 45%, transparent); mask-image: linear-gradient(to left, #000 45%, transparent); }
+.arthero.hasface .ah-pic { width: 100%; -webkit-mask-image: linear-gradient(to top, transparent, #000 70%); mask-image: linear-gradient(to top, transparent, #000 70%); }
+.arthero::after { content: ''; position: absolute; inset: 0; z-index: -1; background: linear-gradient(to top, rgb(10 9 14 / .85), rgb(10 9 14 / .15) 60%, transparent); }
+.arthero .ah-txt { position: relative; min-width: 0; }
+.arthero .ah-kind { display: block; font-size: 13px; color: rgb(255 255 255 / .75); margin-bottom: 4px; }
+.arthero b { display: block; font-size: clamp(40px, 7vw, 88px); line-height: .95; font-weight: 600; letter-spacing: -.02em; color: #fff; text-wrap: balance; margin-bottom: 10px; }
+.arthero small { color: rgb(255 255 255 / .72); font-variant-numeric: tabular-nums; }
+.ah-acts { display: flex; gap: 8px; margin-top: 16px; flex-wrap: wrap; }
+.ah-acts .btn { display: inline-flex; align-items: center; gap: 8px; }
+.ah-acts svg { width: 16px; height: 16px; }
+@media (max-width: 900px) { .arthero { margin: -4px -4px 18px; padding: 20px; min-height: 260px; } .arthero .ah-pic { width: 100%; -webkit-mask-image: linear-gradient(to top, transparent 5%, #000 75%); mask-image: linear-gradient(to top, transparent 5%, #000 75%); } }
+
+/* ---------- пустой плеер ---------- */
+.stack > .emptyplayer { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; text-align: center; padding: 24px; background: rgb(255 255 255 / .04); border: 1px dashed rgb(255 255 255 / .16); box-shadow: none; }
+.emptyplayer b { font-size: 26px; font-weight: 600; }
+.emptyplayer small { color: var(--mist); }
+.ep-acts { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin: 14px 0 6px; }
+.ep-acts .btn { display: inline-flex; align-items: center; gap: 8px; }
+.ep-acts svg { width: 16px; height: 16px; }
+body.noplay [data-act="lyrics"], body.noplay #npLike, body.noplay #fLike, body.noplay #npAdd, body.noplay [data-act="next"], body.noplay [data-act="prev"] { opacity: .4; }
+
+/* ---------- перетаскивание файлов ---------- */
+body.dropping::after { content: 'Отпусти — добавлю в Mix'; position: fixed; inset: 12px; z-index: 9999; display: grid; place-items: center; border: 2px dashed var(--accent); border-radius: 20px; background: rgb(10 9 14 / .72); color: #fff; font-size: 24px; font-weight: 500; pointer-events: none; }
+
+/* ---------- профиль на телефоне: «Изменить» не обрезается ---------- */
+.pfhead { flex-wrap: wrap; }
+.pfhead > .btn { flex: none; white-space: nowrap; }
+.tgsteps { list-style: none; counter-reset: s; display: grid; gap: 10px; padding: 0; margin: 16px 0; max-width: 460px; }
+.tgsteps li { counter-increment: s; display: grid; grid-template-columns: 28px 1fr; column-gap: 12px; }
+.tgsteps li::before { content: counter(s); grid-row: span 2; width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center; background: rgb(255 255 255 / .08); font-size: 13px; font-variant-numeric: tabular-nums; }
+.tgsteps span { color: var(--mist); font-size: 13px; }
+.tgsolo { color: var(--mist); font-size: 13px; }

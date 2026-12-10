@@ -1,6 +1,11 @@
 [
   {
     "added": "2026-12-10",
+    "ru": "Шапка артиста как у канала: большая фотография, «Слушать» и «Вперемешку». Пустой плеер с кнопками «Моя волна», «Добавить файлы», «Подключить Telegram»; рамка при перетаскивании mp3; три шага про Telegram-канал",
+    "en": "Artist header with a big photo; empty player with quick actions; drop-zone frame; Telegram channel steps"
+  },
+  {
+    "added": "2026-12-10",
     "ru": "Дискография без однофамильцев: Mix берёт артиста, у которого есть минимум 2 твои песни, и не смешивает альбомы разных людей с одним именем",
     "en": "Discography no longer mixes up artists with the same name"
   },
