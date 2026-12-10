@@ -596,3 +596,20 @@ body.dropping::after { content: 'Отпусти — добавлю в Mix'; posi
 .fnx { width: 18px; height: 18px; flex: none; color: var(--mist); }
 @media (prefers-reduced-motion: reduce) { .lypeek p, .libchips .chip, .fnext { transition: none; } }
 .fnext .cov { flex: none; width: 44px !important; height: 44px; border-radius: 8px; }
+
+/* ---------- цвет из обложки: весь плеер окрашивается в главный цвет текущего трека ---------- */
+body:not(.noplay) .bar { background: color-mix(in srgb, hsl(var(--h) calc(var(--s) * .55) 14%) 82%, transparent) !important; border-top-color: hsl(var(--h) var(--s) 70% / .16) !important; transition: background 1.2s ease; }
+body:not(.noplay) .pp { background: hsl(var(--h) var(--s) 76%); color: hsl(var(--h) 60% 12%); }
+body:not(.noplay) .prog .fill { background: hsl(var(--h) var(--s) 76%); }
+body:not(.noplay) .prog .knob { background: hsl(var(--h) var(--s) 88%); }
+body:not(.noplay) .wbars i.on { background: hsl(var(--h) var(--s) 80%); }
+.row.on { background: hsl(var(--h) var(--s) 70% / .12); }
+.row.on .t { color: hsl(var(--h) var(--s) 84%); }
+.eqi i { background: hsl(var(--h) var(--s) 76%); }
+.libchips .chip.on { background: hsl(var(--h) var(--s) 80%); color: hsl(var(--h) 60% 12%); }
+.tabs button.on, .nav button.on { color: hsl(var(--h) var(--s) 84%); }
+.fnext { background: hsl(var(--h) var(--s) 70% / .1); }
+.fnext:hover { background: hsl(var(--h) var(--s) 70% / .18); }
+.arthero .btn.primary, .ep-acts .btn.primary { background: hsl(var(--h) var(--s) 76%); color: hsl(var(--h) 60% 12%); }
+.lypeek p.now { color: hsl(var(--h) 30% 96%); }
+@media (prefers-reduced-motion: reduce) { body .bar { transition: none; } }
