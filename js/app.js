@@ -277,6 +277,17 @@ function hydrateIn(el, big = false) { for (const img of $$(big ? 'img[data-cid]'
 // ---------- библиотека ----------
 function rebuildOrder() { creditCache = null; order = [...tracks.values()].sort((a, b) => b.addedAt - a.addedAt).map(t => t.id); }
 
+let libFilter = '';
+const LIB_FILTERS = [['', 'Всё'], ['dl', 'Скачано'], ['new', 'Добавлено недавно'], ['old', 'Давно не слушал'], ['liked', 'Любимое']];
+function libFilterIds(ids) {
+  if (!libFilter) return ids;
+  if (libFilter === 'dl') return ids.filter(id => tracks.get(id)?.downloaded);
+  if (libFilter === 'new') { const from = Date.now() - 14 * 864e5; return ids.filter(id => (tracks.get(id)?.addedAt || 0) > from); }
+  if (libFilter === 'liked') return ids.filter(id => lib.likes.has(id));
+  const last = {}; for (const l of lib.listens) last[l.id] = Math.max(last[l.id] || 0, l.at || 0);
+  for (const h of lib.history) last[h.id] = Math.max(last[h.id] || 0, h.at || 0);
+  const from = Date.now() - 30 * 864e5; return ids.filter(id => last[id] && last[id] < from);
+}
 function viewIds() {
   let ids;
   if (view === 'all' || view === 'fix' || view === 'wave' || view === 'wish') ids = order;
@@ -294,6 +305,7 @@ function viewIds() {
     const q = query.toLowerCase();
     ids = ids.filter(id => { const t = tracks.get(id); return (t.title + ' ' + t.artist + ' ' + (t.album || '')).toLowerCase().includes(q); });
   }
+  if (view === 'all') ids = libFilterIds(ids);
   return view === 'recent' ? ids : sortIds(ids);
 }
 const ru = (a, b) => String(a || '').localeCompare(String(b || ''), 'ru', { sensitivity: 'base', numeric: true });
@@ -1019,7 +1031,7 @@ function render() {
   const ids = viewIds();
   $('#viewTitle').firstChild.textContent = viewName();
   const total = ids.reduce((s, id) => s + (tracks.get(id).duration || 0), 0);
-  listSub = ids.length ? tracksWord(ids.length) + (total > 60 ? ', ' + Math.round(total / 60) + ' мин' : '') : '';
+  listSub = ids.length ? tracksWord(ids.length) + (total > 7200 ? ', ' + Math.round(total / 3600) + ' ч' : total > 60 ? ', ' + Math.round(total / 60) + ' мин' : '') : '';
   paintSub();
   $('#playAll').hidden = !ids.length;
   const empty = $('#empty');
@@ -1049,8 +1061,9 @@ function renderShelf() {
   const recent = [...new Set(lib.history.map(h => h.id))].filter(id => tracks.has(id)).slice(0, 10);
   el.hidden = view !== 'all' || !!query || !tracks.size;
   if (el.hidden) { el.innerHTML = ''; return; }
-  el.innerHTML = `<button class="tile wavetile" data-view="wave"><span class="tileorb"><svg><use href="#i-wave"/></svg></span><b>Моя волна</b><small>Твоё и похожее</small></button>`
-    + recent.map(id => { const t = tracks.get(id); return `<button class="tile" data-play="${esc(id)}">${coverHTML(t)}<b>${esc(t.title)}</b><small>${esc(t.artist || 'Неизвестный артист')}</small></button>`; }).join('');
+  const chips = `<div class="libchips">${LIB_FILTERS.map(([k, n]) => `<button class="chip${libFilter === k ? ' on' : ''}" data-libf="${k}">${n}</button>`).join('')}</div>`;
+  el.innerHTML = chips + `<div class="shelfrow"><button class="tile wavetile" data-view="wave"><span class="tileorb"><svg><use href="#i-wave"/></svg></span><b>Моя волна</b><small>Твоё и похожее</small></button>`
+    + recent.map(id => { const t = tracks.get(id); return `<button class="tile" data-play="${esc(id)}">${coverHTML(t)}<b>${esc(t.title)}</b><small>${esc(t.artist || 'Неизвестный артист')}</small></button>`; }).join('') + '</div>';
   hydrateIn(el);
 }
 // Виртуальный список: при тысячах треков в странице лежат только те строки, что видно на экране
@@ -1383,7 +1396,7 @@ engine.addEventListener('track', () => {
   if (lyricsOn) loadLyrics();
 });
 engine.addEventListener('state', paintState);
-engine.addEventListener('track', () => paintWaveBars());
+engine.addEventListener('track', () => { paintWaveBars(); peekLine = -1; if (navigator.onLine && $('#full').classList.contains('open')) setTimeout(() => loadLyrics().catch(() => {}), 1200); });
 engine.addEventListener('state', () => paintWaveBars());
 // Страховка: если следующий трек не запустился сам (не скачался, не раскодировался), пробуем дальше по очереди
 engine.addEventListener('ended', () => { if (curId && neighbour(curId, 1)) setTimeout(() => next(), 300); });
@@ -1910,13 +1923,14 @@ function paintNext() {
   if (n) (async () => { const u = n.cover ? await coverUrl(n.id).catch(() => '') : (n.art || ''); if (u && !palCache.has(u)) palCache.set(u, await fetch(u).then(r => r.blob()).then(paletteOf).catch(() => [])); tinyBlur(u); })();
   const el = $('#fNext');
   if (!n || n.id === curId) { el.innerHTML = ''; return; }
-  el.innerHTML = `${coverHTML(n)}<span>Дальше<b>${esc(n.title)}${n.artist ? ' — ' + esc(n.artist) : ''}</b></span>`;
+  el.innerHTML = `${coverHTML(n)}<span>Дальше<b>${esc(n.title)}${n.artist ? ' — ' + esc(n.artist) : ''}</b></span><svg class="fnx"><use href="#i-next"/></svg>`; el.title = 'Включить следующий';
   hydrateIn(el, true);
 }
 
 // Прогресс обновляем четыре раза в секунду и только то, что изменилось
 let dragging = null, lastPos = '', lastDur = '', lastPct = -1, lastChip = '';
-const posEls = $$('[data-pos]'), durEls = $$('[data-dur]');
+const posEls = $$('[data-pos]'), durEls = $$('[data-dur]'), fullDur = [...durEls].filter(el => el.closest('.full'));
+let lastLeft = '';
 const seekEls = $$('[data-seek]').map(tr => [tr.querySelector('.fill'), tr.querySelector('.knob')]);
 // волна как у голосовых в Telegram: только в большом плеере, один слой,
 // столбики перекрашиваются по одному (не каждый кадр) — бережём слабые телефоны
@@ -1940,7 +1954,8 @@ function paintProgress() {
   const pos = dragging ? dragging.pos : engine.position, dur = engine.duration;
   const a = fmt(pos), b = fmt(dur), pct = dur ? Math.round(pos / dur * 1000) / 10 : 0;
   if (a !== lastPos) { lastPos = a; for (const el of posEls) el.textContent = a; }
-  if (b !== lastDur) { lastDur = b; for (const el of durEls) el.textContent = b; }
+  if (b !== lastDur) { lastDur = b; for (const el of durEls) if (!el.closest('.full')) el.textContent = b; }
+  { const r = dur ? '−' + fmt(Math.max(0, dur - pos)) : fmt(0); if (r !== lastLeft) { lastLeft = r; for (const el of fullDur) el.textContent = r; } }
   if (pct !== lastPct) {
     lastPct = pct;
     for (const [fill, knob] of seekEls) { fill.style.transform = `scaleX(${pct / 100})`; knob.style.left = pct + '%'; }
@@ -2637,6 +2652,7 @@ function paintLyrics(state) {
   el.scrollTop = 0;
 }
 function tickLyrics(pos) {
+  paintPeek(pos);
   if (!lyricsOn || !lyr?.synced) return;
   const lines = lyr.synced;
   let i = -1; for (let k = 0; k < lines.length && lines[k].t <= pos + .25; k++) i = k;
@@ -2646,6 +2662,16 @@ function tickLyrics(pos) {
   ps.forEach((p, k) => { p.classList.toggle('now', k === i); p.classList.toggle('past', k < i); });
   if (i >= 0 && Date.now() - lyrTouched > 3500) el.scrollTo({ top: ps[i].offsetTop - el.clientHeight * .38, behavior: 'smooth' });
 }
+let peekLine = -2;
+function paintPeek(pos) {
+  const el = $('#lyPeek'); if (!el) return;
+  const L = lyr?.synced && lyrFor === engine.track?.id ? lyr.synced.filter(l => l.text) : null;
+  if (!L || !L.length) { if (peekLine !== -2) { peekLine = -2; el.innerHTML = ''; el.hidden = true; } return; }
+  let i = -1; for (let k = 0; k < L.length && L[k].t <= pos + .25; k++) i = k;
+  if (i === peekLine) return; peekLine = i; el.hidden = false;
+  const ln = k => L[k] ? `<p data-t="${L[k].t}">${esc(L[k].text)}</p>` : '<p>&nbsp;</p>';
+  el.innerHTML = `${ln(i - 1)}<p class="now" data-t="${L[Math.max(i, 0)].t}">${i >= 0 ? esc(L[i].text) : '♪'}</p>${ln(i + 1)}`;
+}
 function setLyrics(on) {
   lyricsOn = on;
   $('#full').classList.toggle('ly', on);
@@ -2654,6 +2680,7 @@ function setLyrics(on) {
   if (on) { $('#full').classList.add('open'); loadLyrics(); }
 }
 $('#lyrics').addEventListener('click', e => { const p = e.target.closest('p[data-t]'); if (p) { engine.seek(+p.dataset.t); lyrTouched = 0; } });
+$('#lyPeek').addEventListener('click', () => setLyrics(true));
 for (const ev of ['wheel', 'touchmove']) $('#lyrics').addEventListener(ev, () => lyrTouched = Date.now(), { passive: true });
 
 // ---------- профиль: цитаты, тир-листы, друзья ----------
@@ -3372,6 +3399,8 @@ document.addEventListener('click', async e => {
   if (pl) { waveMode = false; buildQueue(pl, order); playId(pl); return; }
   if (e.target.closest('.dialog [data-view]')) closeLayer();
   if (e.target.closest('.emptyplayer [data-view], .emptyplayer [data-act]') && !document.body.classList.contains('pmob')) $('#full').classList.remove('open');
+  const lf = e.target.closest('[data-libf]'); if (lf) { libFilter = lf.dataset.libf; render(); return; }
+  if (e.target.closest('#fNext') && engine.track) { next(); return; }
   const a = e.target.closest('[data-act]')?.dataset.act;
   if (a === 'heroPlay' || a === 'heroShuffle') { if ((a === 'heroShuffle') !== !!settings.shuffle) { settings.shuffle = a === 'heroShuffle'; saveSettings(); } $('#playAll').click(); return; }
   if (!engine.track && (a === 'lyrics' || e.target.closest('#npLike, #fLike, #npAdd'))) { needTrack(); return; }

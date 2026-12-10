@@ -1,6 +1,11 @@
 [
   {
     "added": "2026-12-10",
+    "ru": "Библиотека: фильтры «Скачано», «Добавлено недавно», «Давно не слушал», «Любимое» и полка «Продолжить». Плеер: три строки текста песни под названием, сколько осталось до конца, карточка «Дальше» — нажми, чтобы переключить",
+    "en": "Library filters and Continue shelf; player lyrics preview, time left and tappable Up next card"
+  },
+  {
+    "added": "2026-12-10",
     "ru": "Шапка артиста как у канала: большая фотография, «Слушать» и «Вперемешку». Пустой плеер с кнопками «Моя волна», «Добавить файлы», «Подключить Telegram»; рамка при перетаскивании mp3; три шага про Telegram-канал",
     "en": "Artist header with a big photo; empty player with quick actions; drop-zone frame; Telegram channel steps"
   },

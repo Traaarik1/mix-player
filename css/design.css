@@ -572,3 +572,27 @@ body.dropping::after { content: 'Отпусти — добавлю в Mix'; posi
 .tgsteps li::before { content: counter(s); grid-row: span 2; width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center; background: rgb(255 255 255 / .08); font-size: 13px; font-variant-numeric: tabular-nums; }
 .tgsteps span { color: var(--mist); font-size: 13px; }
 .tgsolo { color: var(--mist); font-size: 13px; }
+
+/* ---------- библиотека: фильтры и полка «Продолжить» ---------- */
+#shelf.shelf { display: block; overflow: visible; padding: 0; margin: 0 0 8px; }
+.libchips { display: flex; gap: 8px; overflow-x: auto; scrollbar-width: none; padding: 2px 0 14px; }
+.libchips::-webkit-scrollbar { display: none; }
+.libchips .chip { flex: none; padding: 7px 14px; border-radius: 999px; border: 0; background: rgb(255 255 255 / .07); color: inherit; font: inherit; font-size: 13px; cursor: pointer; transition: background .15s; }
+.libchips .chip:hover { background: rgb(255 255 255 / .12); }
+.libchips .chip.on { background: var(--paper, #f1eef6); color: #0b0a0f; }
+.shelfrow { display: flex; gap: 14px; overflow-x: auto; padding: 6px 2px 22px; scrollbar-width: none; scroll-snap-type: x proximity; }
+.shelfrow::-webkit-scrollbar { display: none; }
+
+/* ---------- плеер: строки текста и карточка «Дальше» ---------- */
+.lypeek { margin: 10px 0 4px; min-height: 66px; cursor: pointer; }
+.lypeek p { margin: 0; font-size: 14px; line-height: 22px; color: rgb(255 255 255 / .38); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; transition: color .3s; }
+.lypeek p.now { color: #fff; font-size: 17px; font-weight: 500; }
+.full.ly .lypeek { display: none; }
+.fnext { padding: 8px 12px 8px 8px; border-radius: 14px; background: rgb(255 255 255 / .07); cursor: pointer; transition: background .15s; }
+.fnext:empty { display: none; }
+.fnext:hover { background: rgb(255 255 255 / .12); }
+.fnext > span { flex: 1; min-width: 0; }
+.fnext b { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.fnx { width: 18px; height: 18px; flex: none; color: var(--mist); }
+@media (prefers-reduced-motion: reduce) { .lypeek p, .libchips .chip, .fnext { transition: none; } }
+.fnext .cov { flex: none; width: 44px !important; height: 44px; border-radius: 8px; }
