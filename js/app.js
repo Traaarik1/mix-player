@@ -479,10 +479,10 @@ async function paintArtistCatalog() {
   if (!g || !navigator.onLine) return;
   const v = view; catFor = v;
   const box = $('#disc');
-  const cache = await db.get('kv', 'cat3:' + g.key);
+  const cache = await db.get('kv', 'cat4:' + g.key);
   if (!cache) box.innerHTML = '<div class="sechead"><div><b>Дискография</b><small>Ищу альбомы…</small></div></div>';
   const cat = cache && Date.now() - cache.at < 7 * 864e5 ? cache.cat : await artistCatalog(g.name, knownFor(g.name)).catch(() => null);
-  if (cat && !cache?.cat) db.put('kv', 'cat3:' + g.key, { at: Date.now(), cat });
+  if (cat && !cache?.cat) db.put('kv', 'cat4:' + g.key, { at: Date.now(), cat });
   if (view !== v || catFor !== v) return;
   if (!cat?.albums.length) { box.innerHTML = '<div class="sechead"><div><b>Дискография</b><small>Не нашлась в каталоге или он сейчас недоступен — открой артиста чуть позже</small></div></div>'; return; }
   const idx = creditIndex(), gk = g.web ? normKey(g.name) : g.key, mine = order.map(id => tracks.get(id)).filter(t => idx.get(t.id)?.some(p => p.key === gk));
@@ -566,7 +566,7 @@ async function newsHunt(force = false) {
     const since = new Date(Date.now() - 120 * 864e5).toISOString().slice(0, 10), items = [];
     for (const a of favArtists()) {
       const cat = await artistCatalog(a.name, knownFor(a.name)).catch(() => null);
-      if (cat) db.put('kv', 'cat3:' + normKey(a.name), { at: Date.now(), cat });
+      if (cat) db.put('kv', 'cat4:' + normKey(a.name), { at: Date.now(), cat });
       for (const al of cat?.albums || []) if (al.date && al.date >= since) items.push({ ...al, who: cat.name });
     }
     const seen = new Set();
