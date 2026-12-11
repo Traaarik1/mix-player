@@ -625,3 +625,73 @@ body:not(.noplay) .wbars i.on { background: hsl(var(--h) var(--s) 80%); }
 /* кнопки «Текст» больше нет: текст открывается нажатием на строки под названием */
 [data-act="lyrics"] { display: none !important; }
 .full.ly { cursor: default; }
+
+/* =====================================================================
+   Визуал v2: единая система — стеклянные поверхности, ровный ритм 4px,
+   один акцент из обложки, спокойная типографика. Раскладка та же.
+   ===================================================================== */
+:root { --gl-1: rgb(255 255 255 / .05); --gl-2: rgb(255 255 255 / .08); --gl-3: rgb(255 255 255 / .12); --hair: rgb(255 255 255 / .08);
+  --acc: hsl(var(--h) var(--s) 78%); --acc-ink: hsl(var(--h) 60% 12%); --acc-wash: hsl(var(--h) var(--s) 70% / .12); --rad: 12px; }
+
+/* библиотека шире, но плеер остаётся главным (~62% экрана) */
+@media (min-width: 1000px) {
+  body.pmode { --libw: clamp(440px, 38vw, 640px); }
+  body.pmode .app { width: var(--libw) !important; background: color-mix(in srgb, hsl(var(--h) calc(var(--s) * .35) 9%) 78%, transparent) !important;
+    -webkit-backdrop-filter: blur(28px) saturate(1.3); backdrop-filter: blur(28px) saturate(1.3); border-left: 1px solid var(--hair); }
+  body.pmode.libshut .app { right: calc(-1 * var(--libw) - 20px) !important; }
+  body.pmode .main { padding: 0 20px 28px !important; }
+}
+@media (min-width: 1500px) {
+  body.pmode #rows .row { grid-template-columns: 26px 44px minmax(0, 1.4fr) minmax(0, 1fr) 30px 44px 28px !important; }
+  body.pmode #rows .row .alb { display: block !important; color: var(--mist); font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+}
+
+/* вкладки сверху: пилюли с подсветкой выбранной */
+body.pmode .rail .nav button { background: var(--gl-1) !important; border: 1px solid transparent; color: rgb(255 255 255 / .72); transition: background .15s, color .15s; }
+body.pmode .rail .nav button:hover { background: var(--gl-2) !important; color: #fff; }
+body.pmode .rail .nav button.on { background: var(--acc-wash) !important; border-color: hsl(var(--h) var(--s) 70% / .28); color: var(--acc) !important; }
+.tabs button.on { color: var(--acc) !important; }
+
+/* заголовки */
+h1#viewTitle { letter-spacing: -.02em; font-weight: 600; }
+.sechead b { font-size: 19px !important; font-weight: 600; letter-spacing: -.01em; line-height: 1.25; }
+.sechead small { color: var(--mist); }
+
+/* поля и кнопки — одна высота, одно скругление */
+.search, .sortsel { height: 40px; border-radius: var(--rad) !important; background: var(--gl-1) !important; border: 1px solid var(--hair) !important; transition: border-color .15s, background .15s; }
+.search:focus, .sortsel:focus { outline: none; border-color: hsl(var(--h) var(--s) 70% / .5) !important; background: var(--gl-2) !important; }
+.btn { min-height: 40px; border-radius: 999px; transition: background .15s, transform .1s; }
+.btn:active { transform: scale(.98); }
+.btn:not(.primary) { background: var(--gl-2); border: 1px solid var(--hair); }
+.btn:not(.primary):hover { background: var(--gl-3); }
+.btn.primary { background: var(--acc) !important; color: var(--acc-ink) !important; border: 0; }
+:focus-visible { outline: 2px solid var(--acc); outline-offset: 2px; }
+
+/* строки треков */
+#rows .row { min-height: 60px; border-radius: var(--rad); transition: background .12s; }
+#rows .row:hover { background: var(--gl-1); }
+#rows .row .cov { border-radius: 8px; }
+#rows .row .t { font-size: 15px; font-weight: 500; }
+#rows .row .a { color: var(--mist); font-size: 13px; }
+#rows .row .dur, #rows .row .num { color: rgb(255 255 255 / .45); font-variant-numeric: tabular-nums; }
+
+/* плитки полок и альбомов */
+.tile .cov, .artist.album .cov { border-radius: var(--rad) !important; transition: transform .2s; }
+.tile:hover .cov, .artist.album:hover .cov { transform: translateY(-3px); }
+.artist.album.ghost .cov { opacity: .55; filter: saturate(.6); }
+.artist.album em { font-style: normal; font-size: 12px; color: var(--acc); }
+
+/* карточка артиста: шапка во всю ширину сверху, без дубля имени и поиска */
+body.artview .head > :not(#backBtn) { display: none !important; }
+body.artview .head { margin-bottom: 0; }
+body.artview .arthero { margin-top: 4px; }
+.arthero { box-shadow: inset 0 0 0 1px var(--hair); }
+.arthero b { text-transform: none; }
+body.pmode .arthero { min-height: clamp(300px, 42vh, 440px); }
+
+/* большой плеер */
+.ftitle { letter-spacing: -.02em; }
+.full .pp { box-shadow: 0 10px 40px hsl(var(--h) var(--s) 60% / .35); }
+.mixchip { border-radius: 999px !important; background: var(--gl-2) !important; border: 1px solid var(--hair) !important; }
+
+@media (prefers-reduced-motion: reduce) { .tile .cov, .artist.album .cov, #rows .row, .btn { transition: none; } .tile:hover .cov, .artist.album:hover .cov { transform: none; } }

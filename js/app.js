@@ -507,9 +507,10 @@ async function paintArtistCatalog() {
     return `<button class="artist album${have ? '' : ' ghost'}" data-view="album:${esc(lib ? albumKey(lib) : key)}">${al.art ? `<img class="cov" src="${esc(al.art)}" alt="" loading="lazy">` : '<span class="cov">?</span>'}<b>${esc(al.name)}</b><small>${al.year}${al.single ? ' · сингл' : al.ep ? ' · EP' : ''}</small><em>${tag}</em></button>`;
   };
   const albums = cat.albums.filter(x => !x.single), singles = cat.albums.filter(x => x.single);
+  document.body.classList.add('artview');
   const heroPic = cat.pic || cat.albums.find(x => x.art)?.art || mine.find(t => t.art)?.art || '';
   const years = cat.albums.map(x => +x.year).filter(Boolean), since = years.length ? Math.min(...years) : 0;
-  box.innerHTML = `<div class="arthead arthero${cat.pic ? ' hasface' : ''}">${heroPic ? `<img class="ah-bg" src="${esc(heroPic)}" alt="" aria-hidden="true"><img class="ah-pic" src="${esc(heroPic)}" alt="">` : ''}<div class="ah-txt"><small class="ah-kind">Артист${since ? ' · с ' + since + ' года' : ''}</small><b>${esc(cat.name)}</b><small>${albums.length} альбомов · ${singles.length} синглов · у тебя ${tracksWord(mine.length)}</small>${mine.length ? '<div class="ah-acts"><button class="btn primary" data-act="heroPlay"><svg><use href="#i-play"/></svg>Слушать</button><button class="btn" data-act="heroShuffle"><svg><use href="#i-shuffle"/></svg>Вперемешку</button></div>' : ''}</div></div>
+  box.innerHTML = `<div class="arthead arthero${cat.pic ? ' hasface' : ''}">${heroPic ? `<img class="ah-bg" src="${esc(heroPic)}" alt="" aria-hidden="true"><img class="ah-pic" src="${esc(heroPic)}" alt="">` : ''}<div class="ah-txt"><small class="ah-kind">Артист${since ? ' · с ' + since + ' года' : ''}</small><b>${esc(g.web ? cat.name : g.name)}</b><small>${albums.length} альбомов · ${singles.length} синглов · у тебя ${tracksWord(mine.length)}</small>${mine.length ? '<div class="ah-acts"><button class="btn primary" data-act="heroPlay"><svg><use href="#i-play"/></svg>Слушать</button><button class="btn" data-act="heroShuffle"><svg><use href="#i-shuffle"/></svg>Вперемешку</button></div>' : ''}</div></div>
     <div class="sechead"><div><b>Дискография: ${albums.length} ${albums.length === 1 ? 'альбом' : 'альбомов'}${singles.length ? `, ${singles.length} синглов` : ''}</b><small>Нажми на альбом — увидишь, каких песен не хватает</small></div></div>
     <ul class="rows"><li class="artists albums">${albums.map(tile).join('')}</li></ul>
     ${singles.length ? `<div class="sechead"><div><b>Синглы</b></div></div><ul class="rows"><li class="artists albums">${singles.map(tile).join('')}</li></ul>` : ''}
@@ -1005,6 +1006,7 @@ function rowHTML(t, n) {
 let lastView;
 function render() {
   creditCache = null;
+  if (catFor !== view || !(view.startsWith('artist:') || view.startsWith('webartist:'))) document.body.classList.remove('artview');
   { let b = $("#backBtn"); if (!b) { b = document.createElement("button"); b.id = "backBtn"; b.className = "backbtn"; b.title = "Назад"; b.innerHTML = '<svg><use href="#i-arrow"/></svg>Назад'; b.onclick = () => history.back(); $(".head").prepend(b); } b.hidden = !navStack.length; }
   document.body.classList.toggle('calm', !(view === 'all' || view === 'liked' || lib.playlists.some(p => p.id === view))); // эффекты фона только во «Вся музыка», «Любимое» и плейлистах
   if (lastView !== view) { lastView = view; const m = $('#main'); m.classList.remove('vin'); void m.offsetWidth; m.classList.add('vin'); }
