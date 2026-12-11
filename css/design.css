@@ -759,3 +759,20 @@ span.cov { background: hsl(var(--ch) 18% 14%) !important; color: hsl(var(--ch) 5
 /* текст песни можно выделять: слова, строки, копировать */
 #lyrics, #lyrics p { -webkit-user-select: text !important; user-select: text !important; -webkit-touch-callout: default; touch-action: pan-y; }
 #lyrics ::selection { background: hsl(var(--h) var(--s) 70% / .45); color: #fff; }
+
+/* большой плеер: редакционная иерархия */
+.ftitle { font-size: clamp(34px, 4.4vw, 68px) !important; line-height: .95 !important; letter-spacing: -.035em !important; text-wrap: balance; }
+.fartist { letter-spacing: -.01em; }
+#fLabel, .full .label { text-transform: uppercase; letter-spacing: .14em; font-size: 11px !important; font-weight: 600; color: rgb(255 255 255 / .5) !important; }
+.full .prog span, .bar .prog span { font-family: var(--mono); font-size: 12px; letter-spacing: .02em; color: rgb(255 255 255 / .55); font-variant-numeric: tabular-nums; }
+.full .btns .ib { transition: transform .2s var(--ease-out), color .15s; }
+.full .btns .ib:hover { transform: scale(1.12); }
+.full .btns .pp { transition: transform .25s var(--ease-out), box-shadow .3s; }
+.full .btns .pp:hover { transform: scale(1.06); }
+.full .btns .pp:active { transform: scale(.96); }
+.stack img, .stack .cov { border-radius: 14px !important; }
+@media (prefers-reduced-motion: reduce) { .full .btns .ib, .full .btns .pp { transition: none; } .full .btns .ib:hover, .full .btns .pp:hover { transform: none; } }
+.waveknobs { display: flex; flex-wrap: wrap; gap: 8px; margin: 14px 0 10px; }
+.waveknobs .chip { padding: 7px 14px; border-radius: 999px; border: 1px solid var(--hair); background: var(--gl-1); color: rgb(255 255 255 / .75); font: inherit; font-size: 13px; cursor: pointer; transition: background .15s, color .15s; }
+.waveknobs .chip:hover { background: var(--gl-2); color: #fff; }
+.waveknobs .chip.on { background: var(--acc); color: var(--acc-ink); border-color: transparent; }

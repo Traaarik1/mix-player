@@ -526,6 +526,7 @@ const SMART = {
   'smart:repeat': 'На повторе',
   'smart:night': 'Ночное',
   'smart:unheard': 'Ещё не слушал',
+  'smart:thisday': 'В этот день',
 };
 // Настроение — по темпу и громкости, жанры — самые частые в библиотеке
 const MOODS = { 'mood:calm': 'Спокойное', 'mood:energy': 'Энергичное' };
@@ -546,6 +547,10 @@ function smartIds(kind) {
     return m;
   };
   const top = m => [...m.entries()].sort((a, b) => b[1] - a[1]).map(([id]) => id);
+  if (kind === 'smart:thisday') { // год назад, а если тогда тишина — месяц назад (±3 дня)
+    for (const back of [365, 30]) { const m = new Map(), c = now - back * DAY; for (const l of lib.listens) if (Math.abs(l.at - c) < 3 * DAY && tracks.has(l.id)) m.set(l.id, (m.get(l.id) || 0) + 1); const ids = top(m); if (ids.length >= 3) return ids.slice(0, 30); }
+    return [];
+  }
   if (kind === 'smart:new') return order.filter(id => (tracks.get(id).addedAt || 0) > now - 14 * DAY && !tracks.get(id).previewOnly).sort((a, b) => tracks.get(b).addedAt - tracks.get(a).addedAt);
   if (kind === 'smart:month') return top(count(now - 30 * DAY)).slice(0, 50);
   if (kind === 'smart:often') return top(count()).filter(id => count().get(id) >= 3).slice(0, 50);
@@ -1437,7 +1442,15 @@ function currentTaste() {
 }
 const recentIds = () => lib.history.slice(0, 40).map(h => h.id).reverse();
 // без сети играть можно только уже скачанное
-const waveLibrary = () => { const all = [...tracks.values()]; return navigator.onLine ? all : all.filter(t => t.downloaded); };
+function waveKnobs(list) {
+  const mood = settings.waveMood || '', fresh = settings.waveFresh || '';
+  if (!mood && !fresh) return list;
+  const plays = {}; for (const l of lib.listens) plays[l.id] = (plays[l.id] || 0) + 1;
+  const out = list.filter(t => (mood !== 'calm' || (t.bpm ? t.bpm < 108 : true)) && (mood !== 'energy' || (t.bpm ? t.bpm >= 112 : true))
+    && (fresh !== 'known' || (plays[t.id] || 0) >= 2 || lib.likes.has(t.id)) && (fresh !== 'new' || !(plays[t.id] >= 2)));
+  return out.length >= 10 ? out : list; // слишком строго — не ломаем волну
+}
+const waveLibrary = () => { const all = [...tracks.values()]; return waveKnobs(navigator.onLine ? all : all.filter(t => t.downloaded)); };
 // Радио: начинаем с выбранного трека, дальше Волна подбирает похожие по звучанию, темпу и жанру
 function startRadio(id) {
   const t = getT(id); if (!t) return;
@@ -1665,6 +1678,7 @@ function renderWave() {
   $('#rows').innerHTML = `<li class="wavehero" style="list-style:none">
       <button class="orb vinyl${live ? ' live' : ''}${live && !engine.paused ? ' spin' : ''}" data-act="${live ? 'toggle' : 'waveStart'}" title="${live ? 'Пауза / играть' : 'Запустить мою волну'}"><i></i><i>${(() => { const lt = engine.track || tracks.get(lib.history[0]?.id); return lt ? coverHTML(lt) : ''; })()}</i><svg><use href="#i-${live && !engine.paused ? 'pause' : 'play'}"/></svg></button>
       <div><h2>Моя волна</h2><p>${noTaste ? 'Появится, когда в библиотеке будет музыка.' : 'Бесконечный поток: твои треки вперемешку с похожими. Пропуски и лайки меняют его на ходу.'}</p>
+        <div class="waveknobs">${[['waveMood','calm','Спокойнее'],['waveMood','energy','Бодрее'],['waveFresh','known','Знакомое'],['waveFresh','new','Новое для меня']].map(([k,v,n]) => `<button class="chip${settings[k] === v ? ' on' : ''}" data-knob="${k}:${v}">${n}</button>`).join('')}</div>
         <label class="wavesim"><input type="checkbox" class="sw" id="waveSim"${settings.waveSimilar ? ' checked' : ''}>Добавлять похожие (бесплатно доступно только 30 секунд)</label></div></li>`
     + forYouHTML() + `<li class="sechead"><div><b>Новое для тебя</b><small>${sug.loading ? '<span class="spin"></span>Подбираю, первый раз это около 30 секунд' : 'Похоже на то, что ты слушаешь. Нравится трек — скопируй название, найди и кинь в канал'}</small></div>
       <button class="btn" data-act="waveMore"${sug.loading || noTaste ? ' disabled' : ''}>Другая подборка</button></li>`
@@ -1688,7 +1702,7 @@ function forYouHTML() {
 let shelfCache = { at: 0, html: '' };
 function smartShelves(tile) {
   if (Date.now() - shelfCache.at < 60000 && shelfCache.html) return shelfCache.html;
-  const kinds = ['smart:repeat', 'smart:new', 'smart:month', 'smart:forgot', 'smart:night', 'smart:often', 'smart:unheard', 'mood:energy', 'mood:calm'];
+  const kinds = ['smart:thisday', 'smart:repeat', 'smart:new', 'smart:month', 'smart:forgot', 'smart:night', 'smart:often', 'smart:unheard', 'mood:energy', 'mood:calm'];
   const html = kinds.map(k => { const ids = smartIds(k).filter(id => tracks.has(id)); return ids.length >= 3
     ? `<li class="fyshelf"><small>${esc(smartName(k))}<button class="shelfall" data-view="${k}">Все ${ids.length}</button></small><div class="shelf">${ids.slice(0, 12).map(tile).join('')}</div></li>` : ''; }).join('');
   shelfCache = { at: Date.now(), html }; return html;
@@ -3415,6 +3429,7 @@ document.addEventListener('click', async e => {
   if (pl) { waveMode = false; buildQueue(pl, order); playId(pl); return; }
   if (e.target.closest('.dialog [data-view]')) closeLayer();
   if (e.target.closest('.emptyplayer [data-view], .emptyplayer [data-act]') && !document.body.classList.contains('pmob')) $('#full').classList.remove('open');
+  const kn = e.target.closest('[data-knob]'); if (kn) { const [k, v] = kn.dataset.knob.split(':'); settings[k] = settings[k] === v ? '' : v; saveSettings(); if (waveMode && engine.track) { const keep = queue.slice(0, queue.indexOf(curId) + 1); queue = queueBase = [...keep, ...nextWave(waveLibrary().filter(t => !keep.includes(t.id)), currentTaste(), { count: 30, history: recentIds(), after: engine.track }).map(t => t.id)]; engine.refreshNext(); paintNext(); } renderWave(); toast('Волна подстроилась'); return; }
   const lf = e.target.closest('[data-libf]'); if (lf) { libFilter = lf.dataset.libf; render(); return; }
   if (e.target.closest('#fNext') && engine.track) { next(); return; }
   const a = e.target.closest('[data-act]')?.dataset.act;
