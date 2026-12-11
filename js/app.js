@@ -209,7 +209,7 @@ async function paletteOf(blob) {
     const r = px[i] / 255, gg = px[i + 1] / 255, b = px[i + 2] / 255;
     const mx = Math.max(r, gg, b), mn = Math.min(r, gg, b), l = (mx + mn) / 2, d = mx - mn;
     lum += l;
-    if (d < .12 || l < .12 || l > .9) continue; // серое, чёрное и белое на шары не годится
+    if (d < .12 || l < .08 || l > .9) continue; // серое, чёрное и белое на шары не годится
     const s = d / (1 - Math.abs(2 * l - 1));
     let h = mx === r ? ((gg - b) / d) % 6 : mx === gg ? (b - r) / d + 2 : (r - gg) / d + 4;
     h = (h * 60 + 360) % 360;
@@ -218,7 +218,9 @@ async function paletteOf(blob) {
   }
   const top = bins.filter(x => x.w > .5).sort((a, b) => b.w - a.w).slice(0, 3).map(x => [x.r / x.w, x.g / x.w, x.b / x.w].map(Math.round));
   // почти нет цвета (чёрная, белая, серая обложка) — фон тоже делаем чёрно-серым
-  if (col < 160) { const m = []; m.mono = lum / 1024; return m; }
+  // мало цвета, но он яркий (тёмная обложка с красным пятном) — берём это пятно
+  const bestW = Math.max(0, ...bins.map(x => x.w)), vividSpot = col >= 30 && bestW / Math.max(1, col) > .3;
+  if (col < 160 && !vividSpot) { const m = []; m.mono = lum / 1024; return m; }
   return top;
 }
 const palCache = new Map();
