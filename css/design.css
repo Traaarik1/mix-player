@@ -776,3 +776,8 @@ span.cov { background: hsl(var(--ch) 18% 14%) !important; color: hsl(var(--ch) 5
 .waveknobs .chip { padding: 7px 14px; border-radius: 999px; border: 1px solid var(--hair); background: var(--gl-1); color: rgb(255 255 255 / .75); font: inherit; font-size: 13px; cursor: pointer; transition: background .15s, color .15s; }
 .waveknobs .chip:hover { background: var(--gl-2); color: #fff; }
 .waveknobs .chip.on { background: var(--acc); color: var(--acc-ink); border-color: transparent; }
+body.offline #rows .row:has(.dl) { opacity: .4; }
+body.offline #rows .row:has(.dl) .t::after { content: ' · нет в офлайне'; font-size: 12px; color: var(--mist); font-weight: 400; }
+/* «Добавлять похожие» переключается только самим переключателем, а не текстом рядом */
+.wavesim { pointer-events: none; }
+.wavesim input { pointer-events: auto; }

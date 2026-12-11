@@ -1227,6 +1227,7 @@ function smartShuffle(startId, ids) {
   const used = new Set(smart);
   return [startId, ...smart, ...shuffled(rest.filter(id => !used.has(id)))];
 }
+let skipToken = 0;
 function buildQueue(startId, ids = viewIds()) {
   queueBase = ids.slice();
   queue = settings.shuffle ? smartShuffle(startId, ids) : ids.slice();
@@ -1239,9 +1240,14 @@ async function playId(id, fade = 0, quiet = false) {
   try { await engine.play(t, { fade }); return true; }
   catch (e) { if (quiet) { console.warn('skip', t.title, e.message); return false; } toast(t.source === 'preview' ? 'Превью не загрузилось, проверь интернет' : t.downloaded ? 'Не получилось открыть этот файл' : 'Трек ещё не скачан, а Telegram сейчас недоступен'); console.error(e); return false; }
 }
-function playFromView(id) { waveMode = false; buildQueue(id); if (document.body.classList.contains('pmob')) $('#full').classList.add('open'); playId(id); }
+async function playFromView(id) {
+  waveMode = false; buildQueue(id); if (document.body.classList.contains('pmob')) $('#full').classList.add('open');
+  if (await playId(id)) return;
+  // трек не открылся (не скачан, Telegram недоступен) — молча берём следующий, который можно включить
+  const my = ++skipToken; let nx = neighbour(id, 1);
+  for (let i = 0; nx && nx !== id && i < 25; i++) { if (await playId(nx, 0, true)) { toast('Этот трек сейчас недоступен — включил следующий'); return; } if (my !== skipToken) return; nx = neighbour(nx, 1); }
+}
 // Трек, который не открывается (не скачан, из другого канала), пропускаем и берём следующий
-let skipToken = 0;
 async function next() {
   const my = ++skipToken;
   let id = curId && neighbour(curId, 1), first = id;
@@ -4128,3 +4134,6 @@ new MutationObserver(() => { const open = $('#full').classList.contains('open'),
 { const fn = $('#fNext'); fn.setAttribute('role', 'button'); fn.tabIndex = 0; fn.title = 'Включить следующий';
   fn.addEventListener('click', () => { if (fn.innerHTML.trim()) next(); });
   fn.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); fn.click(); } }); }
+
+// без сети нескачанные треки сыграть нельзя — показываем их бледными заранее
+{ const net = () => document.body.classList.toggle('offline', !navigator.onLine); addEventListener('online', net); addEventListener('offline', net); net(); }
