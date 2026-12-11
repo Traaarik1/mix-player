@@ -2690,7 +2690,7 @@ function setLyrics(on) {
   if (on) { $('#full').classList.add('open'); loadLyrics(); }
 }
 $('#lyrics').addEventListener('click', e => { const p = e.target.closest('p[data-t]'); if (p) { engine.seek(+p.dataset.t); lyrTouched = 0; } });
-$('#lyPeek').addEventListener('click', e => { const p = e.target.closest('p[data-t]'); if (p && engine.track) { engine.seek(+p.dataset.t); lyrTouched = 0; } setLyrics(true); });
+$('#lyPeek').addEventListener('click', () => setLyrics(true));
 for (const ev of ['wheel', 'touchmove']) $('#lyrics').addEventListener(ev, () => lyrTouched = Date.now(), { passive: true });
 
 // ---------- профиль: цитаты, тир-листы, друзья ----------
