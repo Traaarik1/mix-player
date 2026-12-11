@@ -695,3 +695,67 @@ body.pmode .arthero { min-height: clamp(300px, 42vh, 440px); }
 .mixchip { border-radius: 999px !important; background: var(--gl-2) !important; border: 1px solid var(--hair) !important; }
 
 @media (prefers-reduced-motion: reduce) { .tile .cov, .artist.album .cov, #rows .row, .btn { transition: none; } .tile:hover .cov, .artist.album:hover .cov { transform: none; } }
+
+/* =====================================================================
+   Арт-дирекция «Конверт пластинки»: редакционная типографика, винил,
+   обложки вместо цветных заливок, спокойное движение. Без градиентов.
+   ===================================================================== */
+:root { --ease-out: cubic-bezier(.16, 1, .3, 1); --mono: ui-monospace, "JetBrains Mono", "Cascadia Mono", Consolas, monospace; }
+
+/* обложка без картинки: матовая карточка с крупной буквой, а не цветной градиент */
+span.cov { background: hsl(var(--ch) 18% 14%) !important; color: hsl(var(--ch) 55% 72%) !important; font-family: var(--display); font-weight: 700;
+  box-shadow: inset 0 0 0 1px hsl(var(--ch) 40% 60% / .14); }
+
+/* редакционные подписи: маленькие, разреженные, с номером */
+.secno { display: inline-block; font: 500 12px var(--mono); color: var(--acc); letter-spacing: .08em; margin-right: 12px; vertical-align: 6px; }
+.fyshelf > small, .contcard small, .ah-kind, .lbl-cap { text-transform: uppercase; letter-spacing: .12em; font-size: 11px !important; font-weight: 600; color: rgb(255 255 255 / .5) !important; }
+.fyshelf > small { display: flex; align-items: center; gap: 12px; margin: 22px 0 10px; }
+.fyshelf > small::after { content: ''; flex: 1; height: 1px; background: var(--hair); }
+.fyshelf > small .shelfall { order: 2; text-transform: none; letter-spacing: 0; }
+.head h1, h1#viewTitle { font-size: clamp(34px, 4.8vw, 64px) !important; line-height: .95 !important; letter-spacing: -.035em !important; }
+
+/* винил вместо кнопки-шара */
+.orb.vinyl { width: 148px; height: 148px; border-radius: 50%; color: #fff; isolation: isolate;
+  background: repeating-radial-gradient(circle at center, #111 0 1px, #1b1b1d 1.5px 3px); box-shadow: 0 18px 50px rgb(0 0 0 / .5), inset 0 0 0 1px rgb(255 255 255 / .06); }
+.orb.vinyl i { mix-blend-mode: normal !important; transform: none !important; background: none !important; opacity: 1 !important; }
+.orb.vinyl i:nth-child(1) { inset: 0; background: conic-gradient(from 30deg, transparent 0 40deg, rgb(255 255 255 / .09) 50deg, transparent 70deg 210deg, rgb(255 255 255 / .06) 225deg, transparent 245deg) !important; }
+.orb.vinyl i:nth-child(2) { inset: 34%; border-radius: 50%; overflow: hidden; background: hsl(var(--h) 40% 30%) !important; box-shadow: 0 0 0 3px #0e0e10; }
+.orb.vinyl i:nth-child(2) .cov { width: 100%; height: 100%; border-radius: 50%; font-size: 14px; }
+.orb.vinyl i:nth-child(2)::after { content: ''; position: absolute; inset: 44%; border-radius: 50%; background: #0e0e10; }
+.orb.vinyl svg { width: 40px; height: 40px; z-index: 2; filter: drop-shadow(0 2px 8px rgb(0 0 0 / .7)); opacity: 0; transition: opacity .2s; }
+.orb.vinyl:hover svg, .orb.vinyl:focus-visible svg, .orb.vinyl:not(.spin) svg { opacity: 1; }
+.orb.vinyl.spin { animation: vinyl 3.2s linear infinite; }
+.orb.vinyl.spin svg { animation: vinyl 3.2s linear infinite reverse; }
+@keyframes vinyl { to { transform: rotate(360deg); } }
+.wavehero h2 { font-size: clamp(28px, 3vw, 40px) !important; letter-spacing: -.03em !important; }
+
+/* «Продолжить»: обложка крупно, без заливки */
+.contcard { background: var(--gl-1) !important; border: 1px solid var(--hair); border-radius: 16px !important; }
+.contcard:hover { background: var(--gl-2) !important; }
+.contcard .cov, .contcard img { width: 72px !important; height: 72px !important; }
+
+/* плейлисты: мозаика из обложек */
+.mosaic { display: grid; grid-template-columns: 1fr 1fr; gap: 2px; width: 100%; aspect-ratio: 1; border-radius: var(--rad); overflow: hidden; }
+.mosaic .cov { width: 100% !important; height: 100% !important; border-radius: 0 !important; aspect-ratio: 1; }
+
+/* плитки: подпись спокойнее, кнопка «играть» появляется при наведении */
+.tile { position: relative; }
+.tile b { font-weight: 500; letter-spacing: -.01em; }
+.tile[data-play]::after { content: ''; position: absolute; top: calc(var(--tile-cov, 120px) - 52px); right: 10px; width: 40px; height: 40px; border-radius: 50%;
+  background: var(--acc) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M8 5v14l11-7z' fill='%23111'/%3E%3C/svg%3E") center/20px no-repeat;
+  opacity: 0; transform: translateY(6px); transition: opacity .2s, transform .25s var(--ease-out); box-shadow: 0 8px 20px rgb(0 0 0 / .4); }
+.tile[data-play]:hover::after, .tile[data-play]:focus-visible::after { opacity: 1; transform: none; }
+
+/* появление при входе в раздел: плитки и строки по очереди */
+.main.vin .shelf > *, .main.vin .shelfrow > *, .main.vin .albums > * { animation: rise .6s var(--ease-out) both; }
+.main.vin .shelf > :nth-child(2), .main.vin .shelfrow > :nth-child(2) { animation-delay: .05s; }
+.main.vin .shelf > :nth-child(3), .main.vin .shelfrow > :nth-child(3) { animation-delay: .1s; }
+.main.vin .shelf > :nth-child(4), .main.vin .shelfrow > :nth-child(4) { animation-delay: .15s; }
+.main.vin .shelf > :nth-child(n+5), .main.vin .shelfrow > :nth-child(n+5) { animation-delay: .2s; }
+@keyframes rise { from { opacity: 0; transform: translateY(18px); } }
+
+@media (prefers-reduced-motion: reduce) { .orb.vinyl.spin, .orb.vinyl.spin svg, .main.vin .shelf > *, .main.vin .shelfrow > *, .main.vin .albums > * { animation: none; } }
+
+/* текст песни можно выделять: слова, строки, копировать */
+#lyrics, #lyrics p { -webkit-user-select: text !important; user-select: text !important; -webkit-touch-callout: default; touch-action: pan-y; }
+#lyrics ::selection { background: hsl(var(--h) var(--s) 70% / .45); color: #fff; }

@@ -1663,7 +1663,7 @@ function renderWave() {
   const live = waveMode && engine.track;
   const noTaste = !tracks.size;
   $('#rows').innerHTML = `<li class="wavehero" style="list-style:none">
-      <button class="orb${live ? ' live' : ''}" data-act="${live ? 'toggle' : 'waveStart'}" title="${live ? 'Пауза / играть' : 'Запустить мою волну'}"><i></i><i></i><svg><use href="#i-${live && !engine.paused ? 'pause' : 'play'}"/></svg></button>
+      <button class="orb vinyl${live ? ' live' : ''}${live && !engine.paused ? ' spin' : ''}" data-act="${live ? 'toggle' : 'waveStart'}" title="${live ? 'Пауза / играть' : 'Запустить мою волну'}"><i></i><i>${(() => { const lt = engine.track || tracks.get(lib.history[0]?.id); return lt ? coverHTML(lt) : ''; })()}</i><svg><use href="#i-${live && !engine.paused ? 'pause' : 'play'}"/></svg></button>
       <div><h2>Моя волна</h2><p>${noTaste ? 'Появится, когда в библиотеке будет музыка.' : 'Бесконечный поток: твои треки вперемешку с похожими. Пропуски и лайки меняют его на ходу.'}</p>
         <label class="wavesim"><input type="checkbox" class="sw" id="waveSim"${settings.waveSimilar ? ' checked' : ''}>Добавлять похожие (бесплатно доступно только 30 секунд)</label></div></li>`
     + forYouHTML() + `<li class="sechead"><div><b>Новое для тебя</b><small>${sug.loading ? '<span class="spin"></span>Подбираю, первый раз это около 30 секунд' : 'Похоже на то, что ты слушаешь. Нравится трек — скопируй название, найди и кинь в канал'}</small></div>
@@ -1675,10 +1675,10 @@ function renderWave() {
 function forYouHTML() {
   const rec = [...new Set(lib.history.map(h => h.id))].filter(id => tracks.has(id)).slice(0, 12);
   const tile = id => { const t = tracks.get(id); return `<button class="tile" data-play="${esc(id)}">${coverHTML(t)}<b>${esc(t.title)}</b><small>${esc(t.artist || 'Неизвестный артист')}</small></button>`; };
-  const pls = lib.playlists.map(p => { const t = tracks.get(p.ids[0]); return `<button class="tile" data-view="${esc(p.id)}">${t ? coverHTML(t) : '<span class="cov"></span>'}<b>${esc(p.name)}</b><small>${tracksWord(p.ids.length)}</small></button>`; }).join('');
+  const pls = lib.playlists.map(p => { const ts = p.ids.map(id => tracks.get(id)).filter(x => x && (x.cover || x.art)).slice(0, 4), t = tracks.get(p.ids[0]); return `<button class="tile pltile" data-view="${esc(p.id)}">${ts.length >= 4 ? `<span class="mosaic">${ts.map(x => coverHTML(x)).join('')}</span>` : t ? coverHTML(t) : '<span class="cov"></span>'}<b>${esc(p.name)}</b><small>${tracksWord(p.ids.length)}</small></button>`; }).join('');
   const shelves = smartShelves(tile);
   if (!rec.length && !lib.playlists.length && !shelves) return '';
-  return `<li class="sechead foryou"><div><b>Для тебя</b></div></li>`
+  return `<li class="sechead foryou"><div><span class="secno">01</span><b>Для тебя</b></div></li>`
     + (rec[0] ? `<li class="contcard" data-play="${esc(rec[0])}">${coverHTML(tracks.get(rec[0]))}<div><small>Продолжить</small><b>${esc(tracks.get(rec[0]).title)}</b><span>${esc(tracks.get(rec[0]).artist || '')}</span></div><svg><use href="#i-play"/></svg></li>` : '')
     + (rec.length > 1 ? `<li class="fyshelf"><small>Недавние</small><div class="shelf">${rec.slice(1).map(tile).join('')}</div></li>` : '')
     + (pls ? `<li class="fyshelf"><small>Плейлисты</small><div class="shelf">${pls}</div></li>` : '')
@@ -1696,7 +1696,7 @@ function smartShelves(tile) {
 function paintOrb() {
   const o = $('.orb'); if (!o) return;
   const live = !!(waveMode && engine.track);
-  o.classList.toggle('live', live);
+  o.classList.toggle('live', live); o.classList.toggle('spin', live && !engine.paused);
   o.dataset.act = live ? 'toggle' : 'waveStart';
   o.querySelector('use').setAttribute('href', live && !engine.paused ? '#i-pause' : '#i-play');
 }
@@ -2693,9 +2693,9 @@ function setLyrics(on) {
   for (const b of $$('[data-act=lyrics]')) b.classList.toggle('on', on);
   if (on) { $('#full').classList.add('open'); loadLyrics(); }
 }
-$('#lyrics').addEventListener('click', e => { const p = e.target.closest('p[data-t]'); if (p) { engine.seek(+p.dataset.t); lyrTouched = 0; } });
+$('#lyrics').addEventListener('click', e => { if (String(getSelection())) return; const p = e.target.closest('p[data-t]'); if (p) { engine.seek(+p.dataset.t); lyrTouched = 0; } });
 $('#lyPeek').addEventListener('click', e => { e.stopPropagation(); setLyrics(true); });
-$('#full').addEventListener('click', e => { if (lyricsOn && !e.target.closest('button, a, input, select, #lyrics, #lyPeek, [data-seek], .prog, .dialog')) setLyrics(false); });
+$('#full').addEventListener('click', e => { if (String(getSelection())) return; if (lyricsOn && !e.target.closest('button, a, input, select, #lyrics, #lyPeek, [data-seek], .prog, .dialog')) setLyrics(false); });
 for (const ev of ['wheel', 'touchmove']) $('#lyrics').addEventListener(ev, () => lyrTouched = Date.now(), { passive: true });
 
 // ---------- профиль: цитаты, тир-листы, друзья ----------
@@ -2830,12 +2830,13 @@ function quoteFromLine(p) {
   $('[data-x]', d).onclick = closeLayer;
   $('form', d).onsubmit = e => { e.preventDefault(); prof().quotes.unshift({ id: t.id, text, t: at, t2, note: $('input', d).value.trim(), at: Date.now() }); saveProfile(); closeLayer(); toast('Цитата в профиле'); if (view === 'profile') render(); };
 }
-{ const ly = $('#lyrics'); let hold = null, held = false;
-  ly.addEventListener('pointerdown', e => { const p = e.target.closest('p'); if (!p || p.closest('.msg')) return; held = false; clearTimeout(hold); hold = setTimeout(() => { held = true; navigator.vibrate?.(15); quoteFromLine(p); }, 550); });
+{ const ly = $('#lyrics'); let hold = null, held = false, hx = 0, hy = 0;
+  ly.addEventListener('pointerdown', e => { const p = e.target.closest('p'); if (!p || p.closest('.msg')) return; held = false; clearTimeout(hold); hold = setTimeout(() => { if (String(getSelection())) return; held = true; navigator.vibrate?.(15); quoteFromLine(p); }, 550); hx = e.clientX; hy = e.clientY; });
+  ly.addEventListener('pointermove', e => { if (Math.abs(e.clientX - hx) + Math.abs(e.clientY - hy) > 6) clearTimeout(hold); });
   for (const ev of ['pointerup', 'pointercancel', 'pointerleave']) ly.addEventListener(ev, () => clearTimeout(hold));
   ly.addEventListener('scroll', () => clearTimeout(hold), { passive: true });
   ly.addEventListener('click', e => { if (held) { held = false; e.stopImmediatePropagation(); } }, true);
-  ly.addEventListener('contextmenu', e => { const p = e.target.closest('p'); if (p && !p.closest('.msg')) { e.preventDefault(); clearTimeout(hold); quoteFromLine(p); } }); }
+  ly.addEventListener('contextmenu', e => { if (String(getSelection())) return; const p = e.target.closest('p'); if (p && !p.closest('.msg')) { e.preventDefault(); clearTimeout(hold); quoteFromLine(p); } }); }
 
 // Тир-листы: «+» в ряду — выбрать трек или альбом; нажатие на карточку — переставить
 function pickForTier(kind, rank) {
