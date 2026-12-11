@@ -2673,7 +2673,9 @@ function whoSings(text) {
 let peekWho = '';
 function paintPeek(pos) {
   const el = $('#lyPeek'); if (!el) return;
-  const L = lyr?.synced && lyrFor === engine.track?.id ? lyr.synced.filter(l => l.text) : null;
+  const mine = lyrFor === engine.track?.id;
+  if (mine && !lyr?.synced && lyr?.plain) { if (peekLine !== -3) { peekLine = -3; el.hidden = false; const P = lyr.plain.split('\n').filter(x => x.trim()).slice(0, 3); el.innerHTML = P.map((x, k) => `<p${k === 0 ? ' class="now"' : ''}>${esc(x)}</p>`).join(''); } return; }
+  const L = lyr?.synced && mine ? lyr.synced.filter(l => l.text) : null;
   if (!L || !L.length) { if (peekLine !== -2) { peekLine = -2; el.innerHTML = ''; el.hidden = true; } return; }
   let i = -1; for (let k = 0; k < L.length && L[k].t <= pos + .25; k++) i = k;
   if (i === peekLine) return; peekLine = i; el.hidden = false;
@@ -2690,7 +2692,8 @@ function setLyrics(on) {
   if (on) { $('#full').classList.add('open'); loadLyrics(); }
 }
 $('#lyrics').addEventListener('click', e => { const p = e.target.closest('p[data-t]'); if (p) { engine.seek(+p.dataset.t); lyrTouched = 0; } });
-$('#lyPeek').addEventListener('click', () => setLyrics(true));
+$('#lyPeek').addEventListener('click', e => { e.stopPropagation(); setLyrics(true); });
+$('#full').addEventListener('click', e => { if (lyricsOn && !e.target.closest('button, a, input, select, #lyrics, #lyPeek, [data-seek], .prog, .dialog')) setLyrics(false); });
 for (const ev of ['wheel', 'touchmove']) $('#lyrics').addEventListener(ev, () => lyrTouched = Date.now(), { passive: true });
 
 // ---------- профиль: цитаты, тир-листы, друзья ----------
@@ -3666,7 +3669,7 @@ $('#mixChip').onclick = () => layer.querySelector('.mixviz') ? closeLayer() : op
 $('#eqBtn').onclick = $('#fEq').onclick = () => layer.querySelector('.eqgraph') ? closeLayer() : openEq();
 $('#queueBtn').onclick = $('#fQueue').onclick = openQueue;
 $('#fMix').onclick = () => layer.querySelector('.mixviz') ? closeLayer() : openMix();
-const openFull = () => { stackKey = null; paintStack(); $('#full').classList.add('open'); };
+const openFull = () => { stackKey = null; paintStack(); $('#full').classList.add('open'); if (engine.track && navigator.onLine) loadLyrics().then(() => paintPeek(engine.position)).catch(() => {}); };
 const closeFull = () => { $('#full').classList.remove('open'); setLyrics(false); };
 $('#fArtist').addEventListener('click', () => { if ($('#fArtist').dataset.view) closeFull(); });
 $('#npArtist').addEventListener('click', () => { if ($('#npArtist').dataset.view) setTimeout(closeFull, 0); });
