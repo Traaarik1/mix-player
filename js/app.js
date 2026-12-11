@@ -1396,7 +1396,7 @@ engine.addEventListener('track', () => {
   if (lyricsOn) loadLyrics();
 });
 engine.addEventListener('state', paintState);
-engine.addEventListener('track', () => { paintWaveBars(); peekLine = -1; if (navigator.onLine && $('#full').classList.contains('open')) setTimeout(() => loadLyrics().catch(() => {}), 1200); });
+engine.addEventListener('track', () => { paintWaveBars(); peekLine = -1; peekWho = ''; if (navigator.onLine && $('#full').classList.contains('open')) setTimeout(() => loadLyrics().catch(() => {}), 1200); });
 engine.addEventListener('state', () => paintWaveBars());
 // Страховка: если следующий трек не запустился сам (не скачался, не раскодировался), пробуем дальше по очереди
 engine.addEventListener('ended', () => { if (curId && neighbour(curId, 1)) setTimeout(() => next(), 300); });
@@ -2663,14 +2663,24 @@ function tickLyrics(pos) {
   if (i >= 0 && Date.now() - lyrTouched > 3500) el.scrollTo({ top: ps[i].offsetTop - el.clientHeight * .38, behavior: 'smooth' });
 }
 let peekLine = -2;
+function whoSings(text) {
+  const t = engine.track, m = /^\s*[\[(]?([^\]):]{2,30})[\])]?\s*[:\-\u2014]\s+(.+)$/.exec(text || '');
+  if (!t || !m) return null;
+  const names = (creditIndex().get(t.id) || []).map(p => p.name || '').concat(String(t.artist || '').split(/,|&|feat\.?|ft\.?/i)).map(x => x.trim().toLowerCase()).filter(Boolean);
+  const who = m[1].trim();
+  return names.includes(who.toLowerCase()) ? { who, line: m[2] } : null;
+}
+let peekWho = '';
 function paintPeek(pos) {
   const el = $('#lyPeek'); if (!el) return;
   const L = lyr?.synced && lyrFor === engine.track?.id ? lyr.synced.filter(l => l.text) : null;
   if (!L || !L.length) { if (peekLine !== -2) { peekLine = -2; el.innerHTML = ''; el.hidden = true; } return; }
   let i = -1; for (let k = 0; k < L.length && L[k].t <= pos + .25; k++) i = k;
   if (i === peekLine) return; peekLine = i; el.hidden = false;
-  const ln = k => L[k] ? `<p data-t="${L[k].t}">${esc(L[k].text)}</p>` : '<p>&nbsp;</p>';
-  el.innerHTML = `${ln(i - 1)}<p class="now" data-t="${L[Math.max(i, 0)].t}">${i >= 0 ? esc(L[i].text) : '♪'}</p>${ln(i + 1)}`;
+  const txt = k => { const w = whoSings(L[k].text); if (w) { if (k === i) peekWho = w.who; return w.line; } return L[k].text; };
+  if (i >= 0) { const w = whoSings(L[i].text); peekWho = w ? w.who : peekWho; }
+  const ln = k => L[k] ? `<p data-t="${L[k].t}">${esc(txt(k))}</p>` : '<p>&nbsp;</p>';
+  el.innerHTML = `${peekWho ? `<small class="lywho">${esc(peekWho)}</small>` : ''}${ln(i - 1)}<p class="now" data-t="${L[Math.max(i, 0)].t}">${i >= 0 ? esc(txt(i)) : '♪'}</p>${ln(i + 1)}`;
 }
 function setLyrics(on) {
   lyricsOn = on;
@@ -2680,7 +2690,7 @@ function setLyrics(on) {
   if (on) { $('#full').classList.add('open'); loadLyrics(); }
 }
 $('#lyrics').addEventListener('click', e => { const p = e.target.closest('p[data-t]'); if (p) { engine.seek(+p.dataset.t); lyrTouched = 0; } });
-$('#lyPeek').addEventListener('click', () => setLyrics(true));
+$('#lyPeek').addEventListener('click', e => { const p = e.target.closest('p[data-t]'); if (p && engine.track) { engine.seek(+p.dataset.t); lyrTouched = 0; } setLyrics(true); });
 for (const ev of ['wheel', 'touchmove']) $('#lyrics').addEventListener(ev, () => lyrTouched = Date.now(), { passive: true });
 
 // ---------- профиль: цитаты, тир-листы, друзья ----------

@@ -613,3 +613,11 @@ body:not(.noplay) .wbars i.on { background: hsl(var(--h) var(--s) 80%); }
 .arthero .btn.primary, .ep-acts .btn.primary { background: hsl(var(--h) var(--s) 76%); color: hsl(var(--h) 60% 12%); }
 .lypeek p.now { color: hsl(var(--h) 30% 96%); }
 @media (prefers-reduced-motion: reduce) { body .bar { transition: none; } }
+
+/* строки текста под названием: своё место, не налезают на «Добавить» */
+.lypeek:not([hidden]) { margin: -22px 0 34px; }
+.lypeek p { cursor: pointer; }
+.lypeek p:hover { color: rgb(255 255 255 / .7); }
+.lywho { display: block; font-size: 12px; color: hsl(var(--h) var(--s) 80%); margin-bottom: 2px; }
+@media (max-width: 760px) { .lypeek:not([hidden]) { margin: -6px 0 14px; } }
+.lypeek { title: ""; } .lypeek:hover p.now { text-decoration: underline; text-underline-offset: 4px; text-decoration-color: rgb(255 255 255 / .3); }
