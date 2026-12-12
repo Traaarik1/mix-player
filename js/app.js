@@ -283,7 +283,7 @@ function hydrateIn(el, big = false) { for (const img of $$(big ? 'img[data-cid]'
 // ---------- библиотека ----------
 function rebuildOrder() { creditCache = null; order = [...tracks.values()].sort((a, b) => b.addedAt - a.addedAt).map(t => t.id); }
 
-let libFilter = '';
+let libFilter = '', artStyles = [];
 const LIB_FILTERS = [['', 'Всё'], ['dl', 'Скачано'], ['new', 'Добавлено недавно'], ['old', 'Давно не слушал'], ['liked', 'Любимое']];
 function libFilterIds(ids) {
   if (!libFilter) return ids;
@@ -860,7 +860,7 @@ function renderSettings() {
     <div class="sechead"><div><b>Верхняя панель</b></div></div><p class="pfnote">Нажимай, чтобы добавить или убрать раздел. Порядок — как нажимал. «Ещё» всегда последняя.</p>
     <div class="presets">${Object.entries(TAB_OPTS).map(([k, [, n]]) => { const i = tabIds().indexOf(k); return `<button class="chip${i >= 0 ? ' on' : ''}" data-act="tabpin:${k}">${i >= 0 ? (i + 1) + '. ' : ''}${n}</button>`; }).join('')}<button class="chip" data-act="tabpin:reset">Как было</button></div>
     <div class="sechead"><div><b>Тема фона</b></div></div>
-    <div class="presets">${[['cover', 'Живая обложка'], ['water', 'Вода'], ['glass', 'Стекло']].map(([k, n]) => `<button class="chip${settings.bgTheme === k ? ' on' : ''}" data-act="bg:${k}">${n}</button>`).join('')}</div>
+    <div class="presets">${[['art', 'Обои'], ['cover', 'Живая обложка'], ['water', 'Вода'], ['glass', 'Стекло']].map(([k, n]) => `<button class="chip${settings.bgTheme === k ? ' on' : ''}" data-act="bg:${k}">${n}</button>`).join('')}</div>${settings.bgTheme === 'art' ? `<div class="presets artstyles">${artStyles.map(([k, n]) => `<button class="chip${(settings.artStyle || 'auto') === k ? ' on' : ''}" data-act="artstyle:${k}">${n}</button>`).join('')}</div>` : ''}
     <details class="oldthemes"><summary>Старые темы</summary><div class="presets"><button class="chip${settings.bgTheme === 'lava' ? ' on' : ''}" data-act="bg:lava">Лава-лампа</button><button class="chip${settings.bgTheme === 'mesh' ? ' on' : ''}" data-act="bg:mesh">Плавный градиент</button><button class="chip${!['lava', 'cover', 'mesh', ...PRO_BG].includes(settings.bgTheme) ? ' on' : ''}" data-act="bg:orbs">Шары</button>${PRO_BG.slice(0, 5).map((k, i) => `<button class="chip${settings.bgTheme === k ? ' on' : ''}" data-act="bg:${k}">${['Капли', 'Перелив', 'Зерно', 'Ореол', 'Туман'][i]}</button>`).join('')}</div></details>
     <div class="sechead"><div><b>Смена обложки</b></div></div>
     <div class="presets">${[['blur', 'Наплыв'], ['flip', 'Переворот'], ['wave', 'Волна'], ['pixels', 'Пиксели']].map(([k, n]) => `<button class="chip${(settings.coverFx || 'blur') === k ? ' on' : ''}" data-act="cfx:${k}">${n}</button>`).join('')}</div>
@@ -3496,6 +3496,7 @@ document.addEventListener('click', async e => {
   else if (a === 'widget:copy') { try { const txt = await (await fetch('widget/mix-widget.js', { cache: 'no-store' })).text(); await navigator.clipboard.writeText(txt); toast('Скрипт скопирован: открой Scriptable → «+» → вставь'); } catch { window.open('widget/mix-widget.js', '_blank'); } }
   else if (a === 'widget:help') window.open('widget/README.md', '_blank');
   else if (a?.startsWith('tabpin:')) { const k = a.slice(7); let t = tabIds(); t = k === 'reset' ? null : t.includes(k) ? t.filter(x => x !== k) : t.length >= 7 ? (toast('Максимум 7 разделов'), t) : [...t, k]; if (t && !t.length) return toast('Нужен хотя бы один раздел'); settings.tabs = t || undefined; await saveSettings(); renderTabs(); render(); }
+  else if (a?.startsWith('artstyle:')) { settings.artStyle = a.slice(9); await saveSettings(); render(); }
   else if (a?.startsWith('bg:')) { settings.bgTheme = a.slice(3); await saveSettings(); setBgTheme(); paintCoverBg(); render(); }
   else if (a?.startsWith('lang:')) { settings.lang = a.slice(5); await saveSettings(); location.reload(); }
   else if (a === 'invite') openInvite();
@@ -3893,7 +3894,8 @@ engine.addEventListener('track', () => { const f = $('#full'); f.classList.remov
 // Фрагменты идут в случайном порядке и сменяют друг друга плавным наплывом. Видео лёгкое — работает и на телефоне.
 let setBgTheme = () => {};
 // темы из готовых библиотек (Paper Shaders, Vanta.js) — грузятся только когда выбраны
-const PRO_BG = ['blobs', 'meshg', 'grain', 'halo', 'fog', 'water', 'glass'];
+const PRO_BG = ['blobs', 'meshg', 'grain', 'halo', 'fog', 'water', 'glass', 'art'];
+import('./wallpaper.js').then(m => { artStyles = m.ART_STYLES; m.init({ getTheme: () => settings.bgTheme, getStyle: () => settings.artStyle }); }).catch(e => console.warn(e));
 if (!matchMedia('(prefers-reduced-motion: reduce)').matches) import('./themes-pro.js').then(m => m.init({ getTheme: () => settings.bgTheme, isPaused: () => engine.paused })).catch(e => console.warn(e));
 if (false) (() => { // старая лава на видео — заменена живым шейдером ниже
   const cv = document.createElement('canvas'); cv.id = 'glass'; cv.setAttribute('aria-hidden', 'true');
