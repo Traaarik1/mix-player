@@ -144,6 +144,7 @@ export async function findOriginal(artist, title, duration = 0) {
 async function coverFromMusicBrainz(artist, title) {
   const esc = s => s.replace(/["\\]/g, ' ');
   const q = `recording:"${esc(title)}"` + (artist ? ` AND artist:"${esc(artist)}"` : '');
+  { const wait = mbLast + 1100 - Date.now(); mbLast = Math.max(Date.now(), mbLast + 1100); if (wait > 0) await new Promise(r => setTimeout(r, wait)); }
   const r = await fetch(`https://musicbrainz.org/ws/2/recording?query=${encodeURIComponent(q)}&fmt=json&limit=5`);
   if (!r.ok) return null;
   const { recordings = [] } = await r.json();

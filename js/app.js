@@ -1014,7 +1014,7 @@ let lastView;
 function render() {
   creditCache = null;
   if (catFor !== view || !(view.startsWith('artist:') || view.startsWith('webartist:'))) document.body.classList.remove('artview');
-  { let b = $("#backBtn"); if (!b) { b = document.createElement("button"); b.id = "backBtn"; b.className = "backbtn"; b.title = "Назад"; b.innerHTML = '<svg><use href="#i-arrow"/></svg>Назад'; b.onclick = () => history.back(); $(".head").prepend(b); } b.hidden = !navStack.length; }
+  { let b = $("#backBtn"); if (!b) { b = document.createElement("button"); b.id = "backBtn"; b.className = "backbtn"; b.title = "Назад"; b.innerHTML = '<svg><use href="#i-arrow"/></svg>Назад'; b.onclick = () => history.back(); $(".head").prepend(b); } b.hidden = !navStack.length || tabIds().includes(view); }
   document.body.classList.toggle('calm', !(view === 'all' || view === 'liked' || lib.playlists.some(p => p.id === view))); // эффекты фона только во «Вся музыка», «Любимое» и плейлистах
   if (lastView !== view) { lastView = view; const m = $('#main'); m.classList.remove('vin'); void m.offsetWidth; m.classList.add('vin'); }
   // шапка плейлиста: мозаика из обложек его треков
@@ -2134,9 +2134,10 @@ function modal(html) {
 }
 function askName(title, value = '') {
   return new Promise(res => {
-    const d = modal(`<h2>${esc(title)}</h2><form><input class="inp" name="n" maxlength="60" placeholder="Например, «В дорогу»" value="${esc(value)}" required>
+    const d = modal(`<h2>${esc(title)}</h2><form><input class="inp" name="n" maxlength="60" placeholder="Например, «В дорогу»" value="${esc(value)}" required><small class="inpcount">${String(value || '').length} / 60</small>
       <div class="acts"><button type="button" class="btn" data-x>Отмена</button><button class="btn primary">Сохранить</button></div></form>`);
     $('input', d).focus();
+    { const inp = d.querySelector('input[name=n]'), cnt = d.querySelector('.inpcount'); inp?.addEventListener('input', () => { cnt.textContent = inp.value.length + ' / 60'; }); }
     $('[data-x]', d).onclick = () => { closeLayer(); res(null); };
     $('form', d).onsubmit = e => { e.preventDefault(); const v = $('input', d).value.trim(); closeLayer(); res(v || null); };
   });
