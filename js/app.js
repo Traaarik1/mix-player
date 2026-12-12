@@ -3452,7 +3452,7 @@ document.addEventListener('click', async e => {
   const lf = e.target.closest('[data-libf]'); if (lf) { libFilter = lf.dataset.libf; render(); return; }
   if (e.target.closest('#fNext') && engine.track) { next(); return; }
   const a = e.target.closest('[data-act]')?.dataset.act;
-  if (a === 'heroPlay' || a === 'heroShuffle') { if ((a === 'heroShuffle') !== !!settings.shuffle) { settings.shuffle = a === 'heroShuffle'; saveSettings(); } $('#playAll').click(); return; }
+  if (a === 'heroPlay' || a === 'heroShuffle') { playAllOf(a === 'heroShuffle'); return; }
   if (!engine.track && (a === 'lyrics' || e.target.closest('#npLike, #fLike, #npAdd'))) { needTrack(); return; }
   if (a === 'toggle') toggle();
   else if (a === 'next') next();
@@ -3688,12 +3688,15 @@ $('#miniBtn').onclick = () => openMini(engine, { toggle, next, prev }, async t =
 $('#npAdd').onclick = e => openAddMenu(e.currentTarget);
 $('#fAdd').onclick = e => openAddMenu(e.currentTarget);
 $('#sort').onchange = e => { settings.sort = e.target.value; saveSettings(); render(); };
-$('#playAll').onclick = () => {
+// «вперемешку» — разовое: перемешивает только эту очередь, общий режим перемешивания не трогает
+function playAllOf(shuf) {
   const ids = viewIds(); if (!ids.length) return;
-  settings.shuffle = true; saveSettings(); waveMode = false;
-  const first = ids[Math.random() * ids.length | 0];
-  buildQueue(first, ids); playId(first); paintState();
-};
+  waveMode = false;
+  const first = shuf ? ids[Math.random() * ids.length | 0] : ids[0];
+  queueBase = ids.slice(); queue = shuf ? smartShuffle(first, ids) : ids.slice();
+  playId(first); paintState();
+}
+$('#playAll').onclick = () => playAllOf(true);
 $('#addFiles').onclick = () => $('#fileInput').click();
 $('#main').addEventListener('scroll', e => {
   if (listTick) return;
