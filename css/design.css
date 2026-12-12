@@ -797,3 +797,12 @@ body.offline #rows .row:has(.dl) .t::after { content: ' · нет в офлай�
 body.hasart .fullbg > :not(.fxart), body.hasart #fx > :not(.fxart) { display: none; }
 .artstyles { margin-top: 10px; }
 @media (prefers-reduced-motion: reduce) { .fxart canvas, .fxart.in canvas { animation: none; } }
+
+/* телефон: нижний ряд (переходы, эквалайзер, очередь) не должен уезжать за экран */
+@media (max-width: 760px) {
+  .full { overflow-y: auto; overscroll-behavior: contain; }
+  .lypeek p:not(.now):not(.on) { display: none; }
+  .lypeek p.now, .lypeek p.on { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .full .fextra { display: flex !important; flex-wrap: wrap; justify-content: center; margin: 12px 0 calc(16px + env(safe-area-inset-bottom)); }
+}
+@media (max-width: 760px) and (max-height: 900px) { .full .fart, .full .np-cover { max-height: 38vh; } }
