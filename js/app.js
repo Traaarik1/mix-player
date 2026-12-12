@@ -40,7 +40,11 @@ let queue = [], queueBase = [];
 let curId = null;
 
 let cloud = null;           // синхронизация через Telegram, создаётся после входа
-const saveTrack = t => { if (t.source === 'preview') return Promise.resolve(); const { dlp, ...rest } = t; cloud?.schedule(); return db.put('tracks', t.id, rest); };
+// после любого изменения трека перерисовываем его строку, чтобы название было одинаковым везде
+const rowDirty = new Set(); let rowFlush = 0;
+const saveTrack = t => { if (t.source === 'preview') return Promise.resolve(); const { dlp, ...rest } = t; cloud?.schedule();
+  rowDirty.add(t.id); if (!rowFlush) rowFlush = requestAnimationFrame(() => { rowFlush = 0; for (const id of rowDirty) updateRow(id); rowDirty.clear(); });
+  return db.put('tracks', t.id, rest); };
 let libTimer;
 const writeLib = () => { clearTimeout(libTimer); return db.put('kv', 'library', { likes: [...lib.likes], playlists: lib.playlists, history: lib.history, listens: lib.listens, wave: waveFx, profile: lib.profile }); };
 const saveLib = () => { clearTimeout(libTimer); cloud?.schedule(); libTimer = setTimeout(writeLib, 300); libChanged(); };
@@ -2231,6 +2235,11 @@ async function enrich(t, blob, tgItem) {
   if (cover && cover.size > 500) await setCover(t, cover);
   else await saveTrack(t);
 }
+// длительность сразу при добавлении, а не только после первого прослушивания
+function fileDuration(f) {
+  return new Promise(res => { const a = new Audio(), u = URL.createObjectURL(f), done = d => { URL.revokeObjectURL(u); a.removeAttribute('src'); res(isFinite(d) && d > 0 ? Math.round(d) : 0); };
+    a.preload = 'metadata'; a.onloadedmetadata = () => done(a.duration); a.onerror = () => done(0); setTimeout(() => done(0), 4000); a.src = u; });
+}
 async function addFiles(files) {
   const list = [...files].filter(f => AUDIO_RE.test(f.name));
   if (!list.length) { toast('Это не аудиофайлы'); return; }
@@ -2243,6 +2252,7 @@ async function addFiles(files) {
     await db.put('blobs', id, f);
     tracks.set(id, t);
     await enrich(t, f);
+    if (!t.duration) t.duration = await fileDuration(f);
     await fulfilWish(t);
     added++;
   }
