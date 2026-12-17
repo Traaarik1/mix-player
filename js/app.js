@@ -170,7 +170,9 @@ function thumbUrl(id) {
   thumbUrls.set(id, p);
   return p;
 }
+const lockArt = new Map(); // обложки для экрана блокировки, см. mediaMeta
 async function setCover(t, blob) {
+  for (const k of [...lockArt.keys()]) if (k.startsWith(t.id + ':')) lockArt.delete(k);
   await db.put('covers', t.id, blob);
   const old = coverUrls.get(t.id); if (old) URL.revokeObjectURL(old);
   coverUrls.delete(t.id);
@@ -179,7 +181,7 @@ async function setCover(t, blob) {
   try { t.tone = await toneOf(blob); } catch {}
   await saveTrack(t);
   updateRow(t.id);
-  if (t.id === curId) { paintNow(); applyTone(t); }
+  if (t.id === curId) { paintNow(); applyTone(t); mediaMeta(t); }
 }
 // Самый «живой» цвет обложки — им красится фон и акценты
 async function toneOf(blob) {
@@ -3418,11 +3420,24 @@ async function updateUsage() {
 }
 
 // ---------- системный плеер (экран блокировки, кнопки наушников) ----------
+// Обложки для экрана блокировки готовим заранее: на заблокированном iPhone страница почти спит
+// и не успевает перерисовать картинку в момент смены трека
+async function lockArtFor(t) {
+  const k = t.id + (t.cover ? ':c' : t.art ? ':a' : ':-');
+  if (lockArt.has(k)) return lockArt.get(k);
+  const art = await artworkFor(t.cover ? await db.get('covers', t.id) : t.art ? await fetchArt(t.art).catch(() => null) : null);
+  if (t.cover || t.art) { lockArt.set(k, art); if (lockArt.size > 24) lockArt.delete(lockArt.keys().next().value); }
+  return art;
+}
+const setMeta = (t, artwork) => { try { navigator.mediaSession.metadata = new MediaMetadata({ title: t.title, artist: t.artist || '', album: t.album || '', artwork }); } catch {} };
 async function mediaMeta(t) {
   if (!('mediaSession' in navigator) || !t) return;
-  const artwork = await artworkFor(t.cover ? await db.get('covers', t.id) : t.art ? await fetchArt(t.art).catch(() => null) : null);
-  if (engine.track !== t) return;
-  navigator.mediaSession.metadata = new MediaMetadata({ title: t.title, artist: t.artist || '', album: t.album || '', artwork });
+  const k = t.id + (t.cover ? ':c' : t.art ? ':a' : ':-');
+  // сразу: готовая обложка или хотя бы название, без ожидания
+  setMeta(t, lockArt.get(k) || [{ src: new URL('icons/icon-512.png', location.href).href, sizes: '512x512', type: 'image/png' }]);
+  if (!lockArt.has(k)) { const artwork = await lockArtFor(t); if (engine.track === t) setMeta(t, artwork); }
+  // и сразу готовим следующий трек
+  const nx = getT(neighbour(t.id, 1)); if (nx) setTimeout(() => lockArtFor(nx).catch(() => {}), 1500);
 }
 if ('mediaSession' in navigator) {
   const ms = navigator.mediaSession;

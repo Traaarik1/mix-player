@@ -66,11 +66,12 @@ export async function artworkFor(blob) {
   if (!blob) return fallback;
   try {
     const bmp = await createImageBitmap(blob);
-    const c = document.createElement('canvas'); c.width = c.height = 512;
+    // 384 px и сжатие посильнее: тяжёлую картинку экран блокировки iPhone иногда не показывает
+    const c = document.createElement('canvas'); c.width = c.height = 384;
     const s = Math.min(bmp.width, bmp.height);
-    c.getContext('2d').drawImage(bmp, (bmp.width - s) / 2, (bmp.height - s) / 2, s, s, 0, 0, 512, 512);
+    c.getContext('2d').drawImage(bmp, (bmp.width - s) / 2, (bmp.height - s) / 2, s, s, 0, 0, 384, 384);
     bmp.close?.();
-    return [{ src: c.toDataURL('image/jpeg', .86), sizes: '512x512', type: 'image/jpeg' }];
+    return [{ src: c.toDataURL('image/jpeg', .8), sizes: '384x384', type: 'image/jpeg' }];
   } catch { return fallback; }
 }
 
