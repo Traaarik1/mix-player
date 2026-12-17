@@ -864,8 +864,7 @@ function renderSettings() {
     <div class="sechead"><div><b>Перевод текста песен</b></div></div><p class="pfnote">Под каждой строкой — перевод. Бесплатно: встроенный переводчик браузера или MyMemory.</p>
     <div class="presets">${[['', 'Не переводить'], ['ru', 'На русский'], ['en', 'На английский']].map(([k, n]) => `<button class="chip${(settings.lyTrans || '') === k ? ' on' : ''}" data-act="lytr:${k}">${n}</button>`).join('')}</div>
     <div class="sechead"><div><b>Тема фона</b></div></div>
-    <div class="presets">${[['art', 'Обои'], ['cover', 'Живая обложка'], ['water', 'Вода'], ['glass', 'Стекло']].map(([k, n]) => `<button class="chip${settings.bgTheme === k ? ' on' : ''}" data-act="bg:${k}">${n}</button>`).join('')}</div>${settings.bgTheme === 'art' ? `<div class="presets artstyles">${artStyles.map(([k, n]) => `<button class="chip${(settings.artStyle || 'auto') === k ? ' on' : ''}" data-act="artstyle:${k}">${n}</button>`).join('')}</div>` : ''}
-    <details class="oldthemes"><summary>Старые темы</summary><div class="presets"><button class="chip${settings.bgTheme === 'lava' ? ' on' : ''}" data-act="bg:lava">Лава-лампа</button><button class="chip${settings.bgTheme === 'mesh' ? ' on' : ''}" data-act="bg:mesh">Плавный градиент</button><button class="chip${!['lava', 'cover', 'mesh', ...PRO_BG].includes(settings.bgTheme) ? ' on' : ''}" data-act="bg:orbs">Шары</button>${PRO_BG.slice(0, 5).map((k, i) => `<button class="chip${settings.bgTheme === k ? ' on' : ''}" data-act="bg:${k}">${['Капли', 'Перелив', 'Зерно', 'Ореол', 'Туман'][i]}</button>`).join('')}</div></details>
+    <div class="presets">${[['glass', 'Стекло'], ['sun', 'Солнце'], ['cover', 'Живая обложка'], ['water', 'Вода']].map(([k, n]) => `<button class="chip${settings.bgTheme === k ? ' on' : ''}" data-act="bg:${k}">${n}</button>`).join('')}</div>
     <div class="sechead"><div><b>Смена обложки</b></div></div>
     <div class="presets">${[['blur', 'Наплыв'], ['flip', 'Переворот'], ['wave', 'Волна'], ['pixels', 'Пиксели']].map(([k, n]) => `<button class="chip${(settings.coverFx || 'blur') === k ? ' on' : ''}" data-act="cfx:${k}">${n}</button>`).join('')}</div>
     <div class="sechead"><div><b>Журнал ошибок</b><small>${(() => { const n = mixLog().length; return n ? 'Записей: ' + n + ', последняя ' + new Date(mixLog().at(-1).at).toLocaleString() : 'Пусто — всё работает'; })()}</small></div></div>
@@ -3853,6 +3852,8 @@ async function boot() {
   registerSW({ onUpdate: () => toast('Новая версия включится при следующем запуске') });
   try {
     Object.assign(settings, await db.get('kv', 'settings') || {});
+    // остались только четыре темы: всё прочее (шары, лава, обои…) переключаем на «Стекло»
+    if (!['glass', 'sun', 'cover', 'water'].includes(settings.bgTheme)) { settings.bgTheme = 'glass'; settings.glassDefault = true; saveSettings?.(); }
     if (!settings.glassDefault) { settings.glassDefault = true; if (!settings.bgTheme || settings.bgTheme === 'orbs') settings.bgTheme = 'glass'; saveSettings?.(); } // основная тема теперь «Стекло», шары больше не по умолчанию
     if (!settings.lang) { settings.lang = defaultLang(); saveSettings(); }
     document.body.classList.toggle('lite', !!settings.lite);
@@ -3959,8 +3960,8 @@ engine.addEventListener('track', () => { const f = $('#full'); f.classList.remov
 // Фрагменты идут в случайном порядке и сменяют друг друга плавным наплывом. Видео лёгкое — работает и на телефоне.
 let setBgTheme = () => {};
 // темы из готовых библиотек (Paper Shaders, Vanta.js) — грузятся только когда выбраны
-const PRO_BG = ['blobs', 'meshg', 'grain', 'halo', 'fog', 'water', 'glass', 'art'];
-import('./wallpaper.js').then(m => { artStyles = m.ART_STYLES; m.init({ getTheme: () => settings.bgTheme, getStyle: () => settings.artStyle }); }).catch(e => console.warn(e));
+const PRO_BG = ['blobs', 'meshg', 'grain', 'halo', 'fog', 'water', 'glass', 'sun'];
+import('./sun.js').then(m => m.init({ getTheme: () => settings.bgTheme, isPaused: () => engine.paused })).catch(e => console.warn(e));
 if (!matchMedia('(prefers-reduced-motion: reduce)').matches) import('./themes-pro.js').then(m => m.init({ getTheme: () => settings.bgTheme, isPaused: () => engine.paused })).catch(e => console.warn(e));
 if (false) (() => { // старая лава на видео — заменена живым шейдером ниже
   const cv = document.createElement('canvas'); cv.id = 'glass'; cv.setAttribute('aria-hidden', 'true');
