@@ -4213,3 +4213,26 @@ new MutationObserver(() => { const open = $('#full').classList.contains('open'),
 
 // без сети нескачанные треки сыграть нельзя — показываем их бледными заранее
 { const net = () => document.body.classList.toggle('offline', !navigator.onLine); addEventListener('online', net); addEventListener('offline', net); net(); }
+
+// Текст песни «цилиндром»: строки в середине ровные, к верху и низу загибаются от зрителя
+{
+  const box = document.getElementById('lyrics');
+  const calm = matchMedia('(prefers-reduced-motion: reduce)');
+  let raf = 0;
+  const bend = () => {
+    raf = 0;
+    if (!box || box.hidden || calm.matches || box.classList.contains('plain')) return;
+    const h = box.clientHeight, mid = box.scrollTop + h * .38 + 24; // там же, куда Mix прокручивает текущую строку
+    for (const p of box.children) {
+      if (p.tagName !== 'P') continue;
+      const c = p.offsetTop + p.offsetHeight / 2, raw = (c - mid) / (h / 2);
+      if (Math.abs(raw) > 1.4) { if (p.style.transform) p.style.transform = ''; continue; }
+      const a = Math.max(0, Math.abs(raw) - .25) / .75, d = Math.sign(raw) * Math.min(1.2, a);
+      p.style.transform = d ? `rotateX(${(-d * 55).toFixed(1)}deg) translateZ(${(-Math.abs(d) * 30).toFixed(0)}px)` : '';
+    }
+  };
+  const ask = () => { if (!raf) raf = requestAnimationFrame(bend); };
+  box?.addEventListener('scroll', ask, { passive: true });
+  addEventListener('resize', ask);
+  new MutationObserver(ask).observe(box, { childList: true, attributes: true, attributeFilter: ['hidden', 'class'] });
+}

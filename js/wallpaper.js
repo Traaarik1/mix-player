@@ -1,7 +1,7 @@
 // Тема «Обои»: на каждый трек из его обложки рисуется авторская картина.
 // Четыре стиля — полутон, мозаика, афиша, ризограф. Рисуем один раз на трек (дёшево для батареи),
 // живость даёт медленный дрейф слоя в CSS. Никаких градиентов: только точки, плитки, типографика и сама обложка.
-export const ART_STYLES = [['auto', 'Каждый трек свой'], ['frame', 'Кадр'], ['duotone', 'Дуотон'], ['wall', 'Стена'], ['halftone', 'Полутон'], ['mosaic', 'Мозаика'], ['poster', 'Афиша'], ['riso', 'Ризограф']];
+export const ART_STYLES = [['auto', 'Каждый трек свой'], ['halftone', 'Полутон'], ['mosaic', 'Мозаика'], ['poster', 'Афиша'], ['riso', 'Ризограф']];
 
 const loadImg = src => new Promise(ok => { const im = new Image(); im.crossOrigin = 'anonymous'; im.onload = () => ok(im); im.onerror = () => ok(null); im.src = src; });
 const hash = s => { let h = 2166136261; for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619); return h >>> 0; };
@@ -85,32 +85,7 @@ function paintRiso(g, W, H, im, pal, R) {
   for (let k = 0; k < W * H / 900; k++) g.fillRect(R2() * W, R2() * H, 1.2, 1.2);
 }
 
-// «Кадр»: обложка на весь экран, чёткая, как в Apple Music; снизу ровная тень под кнопки
-function paintFrame(g, W, H, im) {
-  const k = Math.max(W / im.width, H / im.height) * 1.04, w = im.width * k, h = im.height * k;
-  g.drawImage(im, (W - w) / 2, (H - h) / 2, w, h);
-  g.fillStyle = 'rgb(0 0 0 / .28)'; g.fillRect(0, 0, W, H);
-}
-// «Дуотон»: тени обложки — тёмным цветом, света — ярким, как обложки плейлистов Spotify 2015
-function paintDuotone(g, W, H, im, pal) {
-  const c = document.createElement('canvas'), n = 512; c.width = c.height = n; const cg = c.getContext('2d', { willReadFrequently: true });
-  const s = Math.min(im.width, im.height); cg.drawImage(im, (im.width - s) / 2, (im.height - s) / 2, s, s, 0, 0, n, n);
-  const px = cg.getImageData(0, 0, n, n), p = px.data, lo = shade(pal[0], .22), hi = (pal[1] || pal[0]).map(v => Math.min(255, v * 1.35 + 30));
-  for (let i = 0; i < p.length; i += 4) { const L = Math.pow(lum(p[i], p[i + 1], p[i + 2]), .9); for (let q = 0; q < 3; q++) p[i + q] = lo[q] + (hi[q] - lo[q]) * L; }
-  cg.putImageData(px, 0, 0);
-  const k = Math.max(W, H) * 1.04; g.drawImage(c, (W - k) / 2, (H - k) / 2, k, k);
-}
-// «Стена»: обложка повторяется плиткой со сдвигом рядов, как стена пластинок в магазине
-function paintWall(g, W, H, im, pal) {
-  g.fillStyle = rgb(shade(pal[0], .08)); g.fillRect(0, 0, W, H);
-  const S = Math.round(Math.max(W, H) / 5.2), gap = Math.round(S * .06), s = Math.min(im.width, im.height);
-  for (let y = -S, row = 0; y < H + S; y += S + gap, row++) for (let x = -S + (row % 2) * (S + gap) / 2; x < W + S; x += S + gap) {
-    g.globalAlpha = .55 + ((x * 7 + y * 13) % 5) / 12; g.drawImage(im, (im.width - s) / 2, (im.height - s) / 2, s, s, x, y, S, S);
-  }
-  g.globalAlpha = 1; g.fillStyle = 'rgb(0 0 0 / .35)'; g.fillRect(0, 0, W, H);
-}
-
-const PAINT = { frame: paintFrame, duotone: paintDuotone, wall: paintWall, halftone: paintHalftone, mosaic: paintMosaic, poster: paintPoster, riso: paintRiso };
+const PAINT = { halftone: paintHalftone, mosaic: paintMosaic, poster: paintPoster, riso: paintRiso };
 
 export function init({ getTheme, getStyle }) {
   const box = document.createElement('div'); box.className = 'fxart'; box.setAttribute('aria-hidden', 'true');
@@ -122,7 +97,7 @@ export function init({ getTheme, getStyle }) {
     place(); document.body.classList.add('hasart');
     const src = document.querySelector('.np-cover img')?.src || '', title = document.querySelector('#fTitle')?.textContent || '';
     const w = Math.round(box.clientWidth || innerWidth), h = Math.round(box.clientHeight || innerHeight);
-    let style = getStyle() || 'auto'; if (style === 'auto') style = ART_STYLES[1 + hash(src || title) % (ART_STYLES.length - 1)][0];
+    let style = getStyle() || 'auto'; if (style === 'auto') style = ART_STYLES[1 + hash(src || title) % 4][0];
     const k = [src, title, style, w, h, cssVar('--c1')].join('|');
     if (busy || k === key || !w || !h) return;
     busy = true;

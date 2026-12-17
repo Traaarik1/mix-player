@@ -64,7 +64,7 @@ export function init({ getTheme, isPaused }) {
   let paused = null;
   // стекло само по себе неподвижное — медленно покачиваем рёбра
   const glassLoop = now => { requestAnimationFrame(glassLoop); if (cur !== 'glass' || !mount || document.hidden) return; glassT += isPaused() ? .0012 : .005; mount.setUniforms({ u_shift: Math.sin(glassT) * .5, u_angle: 8 * Math.sin(glassT * .37) }); };
-  requestAnimationFrame(glassLoop);
+  // стекло неподвижное: покачивание рёбер на телефоне выглядело как дрожание фона
   setInterval(() => {
     const t = getTheme(); const on = PRO_THEMES.includes(t);
     document.body.classList.toggle('haspro', on); box.hidden = !on;
