@@ -45,6 +45,9 @@
   addEventListener('unhandledrejection', function (e) {
     var n = e.reason && e.reason.name;
     if (n === 'AbortError' || n === 'NotAllowedError' || n === 'NotSupportedError') return; // браузер прервал звук — это не поломка
+    // фоновый модуль (распознавание по звуку, перевод, обои) не подгрузился — плеер работает, просто пишем в журнал
+    var m = String(e.reason && e.reason.message || e.reason);
+    if (window.__mixReady && /dynamically imported module|Importing a module script failed|Failed to fetch dynamically/i.test(m)) { log('warn', m); return; }
     log('error', String(e.reason && (e.reason.stack || e.reason.message) || e.reason));
     show(String(e.reason && (e.reason.stack || e.reason.message) || e.reason));
   });

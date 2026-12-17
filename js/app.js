@@ -2386,7 +2386,7 @@ async function identHunt() {
         let cand = await identify(t, blob, settings.acoustKey, { audd: auddFor });
         if (cand && t.soundBad && sameName(cand, t.soundBad) && cand.source !== 'sound') cand = null; // по звуку уже выяснили, что это не она
         if (cand?.from === 'acoustid' && blob) {
-          const { rawPrint } = await import('./audiokey.js');
+          const { rawPrint } = await loadMod('./audiokey.js');
           const r = await checkSound({ ...t, artist: cand.artist, title: cand.title, fileName: '' }, blob, { rawPrint, maxPreviews: 6 }).catch(() => ({ st: 'unknown' }));
           t.sound = { v: SOUND_V, st: r.st === 'ok' ? 'ok' : 'unknown', s: r.s ? +r.s.toFixed(2) : undefined };
           if (r.st === 'ok') cand = { ...r.cand, source: 'sound', score: r.s, auto: true }; // каталог подтвердил звук — берём его точное название и обложку
@@ -2439,11 +2439,17 @@ const soundState = { done: 0, renamed: 0, bad: 0 };
 const needsSound = t => t && t.downloaded && !t.previewOnly && t.source !== 'preview' && t.sound?.v !== SOUND_V && !['ok', 'audd'].includes(t.sound?.st) && t.ident?.status !== 'kept' && !t.conf;
 // Телефон: распознавание по звуку не запускаем — раскодирование целых треков переполняет память iPhone. Это делает компьютер, названия приходят через синхронизацию
 const heavyOk = () => !matchMedia('(pointer: coarse)').matches;
+// Подгрузка модуля с повтором: после обновления сайта Firefox запоминает неудачную загрузку,
+// поэтому второй раз просим тот же файл с меткой — это уже новый адрес
+async function loadMod(path) {
+  try { return await import(path); }
+  catch (e) { await new Promise(r => setTimeout(r, 1500)); return import(path + '?r=' + Date.now()); }
+}
 async function soundHunt() {
   if (soundRunning || identRunning || !navigator.onLine || !heavyOk()) return;
   soundRunning = true; soundSkip.clear();
   try {
-    const { rawPrint } = await import('./audiokey.js');
+    const { rawPrint } = await loadMod('./audiokey.js');
     for (;;) {
       if (identRunning || !navigator.onLine) break;
       // на телефоне памяти мало: пока играет музыка, не раскодируем целые треки, иначе iOS выгружает плеер
