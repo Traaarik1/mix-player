@@ -806,3 +806,15 @@ body.hasart .fullbg > :not(.fxart), body.hasart #fx > :not(.fxart) { display: no
   .full .fextra { display: flex !important; flex-wrap: wrap; justify-content: center; margin: 12px 0 calc(16px + env(safe-area-inset-bottom)); }
 }
 @media (max-width: 760px) and (max-height: 900px) { .full .fart, .full .np-cover { max-height: 38vh; } }
+
+/* текст по словам: спетые слова горят, остальные строки приглушены */
+#lyrics p.now i { font-style: normal; color: rgb(255 255 255 / .38); transition: color .18s var(--ease-out); }
+#lyrics p.now i.sung { color: #fff; }
+/* сдвиг текста у трека, если он идёт не в такт */
+.lysync { position: sticky; bottom: 0; display: flex; align-items: center; justify-content: center; gap: 10px; padding: 12px 0 6px; font-size: 12px; color: var(--mist); background: rgb(10 10 12 / .55); backdrop-filter: blur(12px); border-radius: 14px; }
+.lysync button { font: inherit; color: var(--ink, #fff); background: rgb(255 255 255 / .08); border: 1px solid rgb(255 255 255 / .1); border-radius: 999px; padding: 6px 12px; cursor: pointer; }
+.lysync button:active { transform: scale(.96); }
+.lysync span { min-width: 84px; text-align: center; font-variant-numeric: tabular-nums; }
+@media (prefers-reduced-motion: reduce) { #lyrics p.now i { transition: none; } }
+#lyrics p small.tr { display: block; margin-top: 4px; font-size: .62em; font-weight: 400; line-height: 1.35; color: rgb(255 255 255 / .5); letter-spacing: 0; }
+#lyrics p.now small.tr { color: rgb(255 255 255 / .75); }

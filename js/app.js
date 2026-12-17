@@ -859,6 +859,8 @@ function renderSettings() {
     <div class="presets"><button class="chip${settings.widget ? ' on' : ''}" data-act="widget:toggle">${settings.widget ? 'Включён' : 'Включить'}</button><button class="chip" data-act="widget:copy">Скопировать скрипт</button><button class="chip" data-act="widget:help">Как подключить</button></div>
     <div class="sechead"><div><b>Верхняя панель</b></div></div><p class="pfnote">Нажимай, чтобы добавить или убрать раздел. Порядок — как нажимал. «Ещё» всегда последняя.</p>
     <div class="presets">${Object.entries(TAB_OPTS).map(([k, [, n]]) => { const i = tabIds().indexOf(k); return `<button class="chip${i >= 0 ? ' on' : ''}" data-act="tabpin:${k}">${i >= 0 ? (i + 1) + '. ' : ''}${n}</button>`; }).join('')}<button class="chip" data-act="tabpin:reset">Как было</button></div>
+    <div class="sechead"><div><b>Перевод текста песен</b></div></div><p class="pfnote">Под каждой строкой — перевод. Бесплатно: встроенный переводчик браузера или MyMemory.</p>
+    <div class="presets">${[['', 'Не переводить'], ['ru', 'На русский'], ['en', 'На английский']].map(([k, n]) => `<button class="chip${(settings.lyTrans || '') === k ? ' on' : ''}" data-act="lytr:${k}">${n}</button>`).join('')}</div>
     <div class="sechead"><div><b>Тема фона</b></div></div>
     <div class="presets">${[['art', 'Обои'], ['cover', 'Живая обложка'], ['water', 'Вода'], ['glass', 'Стекло']].map(([k, n]) => `<button class="chip${settings.bgTheme === k ? ' on' : ''}" data-act="bg:${k}">${n}</button>`).join('')}</div>${settings.bgTheme === 'art' ? `<div class="presets artstyles">${artStyles.map(([k, n]) => `<button class="chip${(settings.artStyle || 'auto') === k ? ' on' : ''}" data-act="artstyle:${k}">${n}</button>`).join('')}</div>` : ''}
     <details class="oldthemes"><summary>Старые темы</summary><div class="presets"><button class="chip${settings.bgTheme === 'lava' ? ' on' : ''}" data-act="bg:lava">Лава-лампа</button><button class="chip${settings.bgTheme === 'mesh' ? ' on' : ''}" data-act="bg:mesh">Плавный градиент</button><button class="chip${!['lava', 'cover', 'mesh', ...PRO_BG].includes(settings.bgTheme) ? ' on' : ''}" data-act="bg:orbs">Шары</button>${PRO_BG.slice(0, 5).map((k, i) => `<button class="chip${settings.bgTheme === k ? ' on' : ''}" data-act="bg:${k}">${['Капли', 'Перелив', 'Зерно', 'Ореол', 'Туман'][i]}</button>`).join('')}</div></details>
@@ -2414,6 +2416,7 @@ async function identHunt() {
 
 // Название, угаданное только по похожему тексту, откатываем: возвращаем то, что в канале или в файле
 function undoGuess(t) {
+  if (t.fixedBy === 'manual') return false;
   if (t.previewOnly || t.conf || t.ident?.status === 'kept' || ['ok', 'audd'].includes(t.sound?.st)) { if (['ok', 'audd'].includes(t.sound?.st) && !t.conf) { t.conf = true; saveTrack(t); } return false; }
   if (!t.verified && !t.ident) return false;
   if (t.orig) { t.title = t.orig.title; t.artist = t.orig.artist; delete t.orig; }
@@ -2533,7 +2536,8 @@ async function acceptFix(t, c) {
   t.verified = true; t.ident = { status: 'done', v: IDENT_VER };
   if (c.from === 'lrclib') t.nameFrom = 'lrclib'; else delete t.nameFrom;
   // обложка всегда оригинальная, даже если в файле уже была какая-то картинка
-  const b = c.art ? await fetchArt(c.art).catch(() => null) : null;
+  // оригинальную обложку того же трека повторно не меняем — иначе она «прыгает» при каждой проверке
+  const b = c.art && (renamed || !t.coverOriginal) ? await fetchArt(c.art).catch(() => null) : null;
   if (b) { t.coverOriginal = true; t.artChecked = true; await setCover(t, b); }
   // В канал пишем только то, что подтверждено по звуку: название в посте может быть чужим
   if ((renamed || b) && settings.writeChannel && inCurrentChat(t)) { if (c.source === 'sound' || c.source === 'manual') { t.chanPending = true; delete t.chanWait; } else t.chanWait = true; }
@@ -2682,22 +2686,56 @@ function paintLyrics(state) {
   else if (state === 'error') el.innerHTML = msg('Сервис текстов сейчас не отвечает. Попробуй чуть позже.');
   else if (!lyr || lyr.none) el.innerHTML = msg('Текста этой песни пока нет в базе.');
   else if (lyr.instrumental) el.innerHTML = msg('Это инструментальный трек, слов нет.');
-  else if (lyr.synced) el.innerHTML = lyr.synced.map((l, i) => `<p data-t="${l.t}"${l.text ? '' : ' class="gap"'}>${l.text ? esc(l.text) : '•••'}</p>`).join('') + '<div class="src">Удерживай строчку, чтобы добавить её в профиль. Текст: LRCLIB</div>';
+  else if (lyr.synced) el.innerHTML = lyr.synced.map((l, i) => `<p data-t="${l.t}"${l.text ? '' : ' class="gap"'}>${l.text ? esc(l.text) : '•••'}</p>`).join('') + '<div class="src">Удерживай строчку, чтобы добавить её в профиль. Текст: LRCLIB</div>' + lySyncHTML();
   else { el.classList.add('plain'); el.innerHTML = lyr.plain.split('\n').map(s => `<p>${esc(s) || '&nbsp;'}</p>`).join('') + '<div class="src">Текст без привязки ко времени. Источник: LRCLIB</div>'; }
   el.scrollTop = 0;
+  addTranslation();
+}
+// перевод под каждой строкой, если включён в настройках
+let trFor = '';
+async function addTranslation() {
+  const to = settings.lyTrans, t = engine.track; if (!to || !t || !lyr || lyr.none || lyr.instrumental) return;
+  const ps = [...$('#lyrics').querySelectorAll('p')], src = lyr.synced ? lyr.synced.map(l => l.text) : lyr.plain.split('\n');
+  const { translateLines, alreadyIn } = await import('./translate.js');
+  if (alreadyIn(src.filter(Boolean), to)) return;
+  const key = 'tr:' + to + ':' + t.id; trFor = key;
+  let tr = await db.get('kv', key).catch(() => null);
+  if (!tr) { try { tr = await translateLines(src, to); await db.put('kv', key, tr); } catch (e) { if (trFor === key) toast(e.message === 'limit' ? 'Лимит бесплатного перевода на сегодня исчерпан' : 'Перевод сейчас недоступен'); return; } }
+  if (trFor !== key || engine.track?.id !== t.id) return;
+  ps.forEach((p, i) => { if (tr[i] && tr[i] !== src[i]) p.insertAdjacentHTML('beforeend', `<small class="tr">${esc(tr[i])}</small>`); });
+}
+// сдвиг текста у конкретного трека (кнопки «раньше / позже» в тексте)
+const lyOff = () => engine.track?.lyrOff || 0;
+// время каждого слова: из расширенного LRC, иначе равномерно по длине слов между строками
+function wordTimes(lines, i) {
+  const l = lines[i]; if (l.words) return l.words;
+  const ws = l.text.split(/\s+/).filter(Boolean), end = Math.min(lines[i + 1]?.t ?? l.t + 4, l.t + Math.max(2, ws.length * .55));
+  const tot = ws.reduce((a, w) => a + w.length + 2, 0); let acc = 0;
+  return ws.map(w => { const t = l.t + (end - l.t) * acc / tot; acc += w.length + 2; return { t, w }; });
 }
 function tickLyrics(pos) {
+  pos += lyOff();
   paintPeek(pos);
   if (!lyricsOn || !lyr?.synced) return;
   const lines = lyr.synced;
   let i = -1; for (let k = 0; k < lines.length && lines[k].t <= pos + .25; k++) i = k;
+  if (i >= 0 && i === lyrLine) { const sp = $('#lyrics p.now')?.querySelectorAll('i[data-w]'); if (sp) for (const x of sp) x.classList.toggle('sung', +x.dataset.w <= pos + .1); return; }
   if (i === lyrLine) return;
   lyrLine = i;
   const el = $('#lyrics'), ps = el.querySelectorAll('p');
   ps.forEach((p, k) => { p.classList.toggle('now', k === i); p.classList.toggle('past', k < i); });
+  if (i >= 0 && lines[i].text && ps[i] && !ps[i].querySelector('i[data-w]') && !whoSings(lines[i].text)) ps[i].innerHTML = wordTimes(lines, i).map(x => `<i data-w="${x.t}">${esc(x.w)}</i>`).join(' ') + (ps[i].querySelector('small.tr')?.outerHTML || '');
   if (i >= 0 && Date.now() - lyrTouched > 3500) el.scrollTo({ top: ps[i].offsetTop - el.clientHeight * .38, behavior: 'smooth' });
 }
 let peekLine = -2;
+const lySyncHTML = () => { const o = lyOff(); return `<div class="lysync"><button type="button" data-lyoff="-0.5">Текст позже</button><span>${o ? (o > 0 ? '+' : '') + o.toFixed(1) + ' с' : 'Текст в такт'}</span><button type="button" data-lyoff="0.5">Текст раньше</button></div>`; };
+document.addEventListener('click', async e => {
+  const b = e.target.closest('[data-lyoff]'); if (!b) return; e.stopPropagation();
+  const t = engine.track; if (!t) return;
+  t.lyrOff = Math.round(((t.lyrOff || 0) + +b.dataset.lyoff) * 10) / 10; if (!t.lyrOff) delete t.lyrOff;
+  await saveTrack(t); lyrLine = -2; peekLine = -2;
+  const box = $('.lysync'); if (box) box.outerHTML = lySyncHTML();
+}, true);
 function whoSings(text) {
   const t = engine.track, m = /^\s*[\[(]?([^\]):]{2,30})[\])]?\s*[:\-\u2014]\s+(.+)$/.exec(text || '');
   if (!t || !m) return null;
@@ -2726,7 +2764,7 @@ function setLyrics(on) {
   for (const b of $$('[data-act=lyrics]')) b.classList.toggle('on', on);
   if (on) { $('#full').classList.add('open'); loadLyrics(); }
 }
-$('#lyrics').addEventListener('click', e => { if (String(getSelection())) return; const p = e.target.closest('p[data-t]'); if (p) { engine.seek(+p.dataset.t); lyrTouched = 0; } });
+$('#lyrics').addEventListener('click', e => { if (String(getSelection())) return; const p = e.target.closest('p[data-t]'); if (p) { engine.seek(Math.max(0, +p.dataset.t - lyOff())); lyrTouched = 0; } });
 $('#lyPeek').addEventListener('click', e => { e.stopPropagation(); setLyrics(true); });
 $('#full').addEventListener('click', e => { if (String(getSelection())) return; if (lyricsOn && !e.target.closest('button, a, input, select, #lyrics, #lyPeek, [data-seek], .prog, .dialog')) setLyrics(false); });
 for (const ev of ['wheel', 'touchmove']) $('#lyrics').addEventListener(ev, () => lyrTouched = Date.now(), { passive: true });
@@ -3211,7 +3249,7 @@ async function startSync() {
         duration: it.duration, size: it.size, mime: it.mime, downloaded: false, addedAt: it.date * 1000 + (it.msgId % 1000) };
       // другое устройство уже могло исправить название этого трека
       const meta = cloud?.trackMeta(id);
-      if (meta?.conf) Object.assign(t, { conf: true, title: meta.title, artist: meta.artist, album: meta.album, verified: meta.verified }, meta.verified ? { ident: { status: 'done' } } : {}, meta.fixedBy === 'manual' ? { fixedBy: 'manual', ident: { status: 'kept' } } : {});
+      if (meta?.conf && (meta.fixedBy === 'manual' || t.fixedBy !== 'manual')) Object.assign(t, { conf: true, title: meta.title, artist: meta.artist, album: meta.album, verified: meta.verified }, meta.verified ? { ident: { status: 'done' } } : {}, meta.fixedBy === 'manual' ? { fixedBy: 'manual', ident: { status: 'kept' } } : {});
       tracks.set(id, t); await saveTrack(t);
       if (Date.now() - lastPaint > 4000) { lastPaint = Date.now(); rebuildOrder(); if (view === 'all') render(); renderTgCard(); }
     }
@@ -3496,6 +3534,7 @@ document.addEventListener('click', async e => {
   else if (a === 'widget:copy') { try { const txt = await (await fetch('widget/mix-widget.js', { cache: 'no-store' })).text(); await navigator.clipboard.writeText(txt); toast('Скрипт скопирован: открой Scriptable → «+» → вставь'); } catch { window.open('widget/mix-widget.js', '_blank'); } }
   else if (a === 'widget:help') window.open('widget/README.md', '_blank');
   else if (a?.startsWith('tabpin:')) { const k = a.slice(7); let t = tabIds(); t = k === 'reset' ? null : t.includes(k) ? t.filter(x => x !== k) : t.length >= 7 ? (toast('Максимум 7 разделов'), t) : [...t, k]; if (t && !t.length) return toast('Нужен хотя бы один раздел'); settings.tabs = t || undefined; await saveSettings(); renderTabs(); render(); }
+  else if (a?.startsWith('lytr:')) { settings.lyTrans = a.slice(5); await saveSettings(); render(); if (lyricsOn) paintLyrics(); }
   else if (a?.startsWith('artstyle:')) { settings.artStyle = a.slice(9); await saveSettings(); render(); }
   else if (a?.startsWith('bg:')) { settings.bgTheme = a.slice(3); await saveSettings(); setBgTheme(); paintCoverBg(); render(); }
   else if (a?.startsWith('lang:')) { settings.lang = a.slice(5); await saveSettings(); location.reload(); }
@@ -3824,7 +3863,7 @@ async function boot() {
       else if (!t.verified && t.ident?.status === 'none' && Date.now() - (t.ident.at || 0) > 14 * 864e5) delete t.ident;
       if (t.verified && t.artChecked && t.metaV !== 2 && !t.previewOnly && t.ident?.status !== 'kept') t.artChecked = false; // дозаполним жанр и альбом
       const title = cleanTag(t.title) || t.title, artist = cleanTag(t.artist);
-      if (title !== t.title || artist !== t.artist) { t.title = title; t.artist = artist; saveTrack(t); }
+      if (t.fixedBy !== 'manual' && (title !== t.title || artist !== t.artist)) { t.title = title; t.artist = artist; saveTrack(t); }
       tracks.set(t.id, t);
     }
     if (resetFix) { settings.fixReset = 1; saveSettings(); }
