@@ -818,3 +818,4 @@ body.hasart .fullbg > :not(.fxart), body.hasart #fx > :not(.fxart) { display: no
 @media (prefers-reduced-motion: reduce) { #lyrics p.now i { transition: none; } }
 #lyrics p small.tr { display: block; margin-top: 4px; font-size: .62em; font-weight: 400; line-height: 1.35; color: rgb(255 255 255 / .5); letter-spacing: 0; }
 #lyrics p.now small.tr { color: rgb(255 255 255 / .75); }
+.lysync { display: none !important; }
