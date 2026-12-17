@@ -822,5 +822,5 @@ body.hasart .fullbg > :not(.fxart), body.hasart #fx > :not(.fxart) { display: no
 /* фон не двигается: дрейф выглядел как тряска */
 .fxart canvas, .fxart.in canvas { animation: artin 1.2s var(--ease-out) both !important; inset: 0 !important; width: 100% !important; height: 100% !important; }
 /* цилиндр: перспектива у контейнера, строки поворачиваются вокруг своей середины */
-#lyrics:not(.plain) { perspective: 560px; perspective-origin: 50% 50%; }
-#lyrics:not(.plain) p { transform-origin: 50% 50%; backface-visibility: hidden; will-change: transform; }
+#lyrics:not(.plain) { perspective: none; }
+#lyrics:not(.plain) p { transform-origin: 0 50%; will-change: transform; }

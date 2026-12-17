@@ -2705,10 +2705,12 @@ async function addTranslation() {
   const to = settings.lyTrans, t = engine.track; if (!to || !t || !lyr || lyr.none || lyr.instrumental) return;
   const ps = [...$('#lyrics').querySelectorAll('p')], src = lyr.synced ? lyr.synced.map(l => l.text) : lyr.plain.split('\n');
   const { translateLines, alreadyIn } = await import('./translate.js');
-  if (alreadyIn(src.filter(Boolean), to)) return;
-  const key = 'tr:' + to + ':' + t.id; trFor = key;
+  // переводим построчно: в смешанных песнях (русский рэп с английскими строками) пропускаем только строки на нужном языке
+  const need = src.map(l => l && /[a-zа-яё]/i.test(l) && !alreadyIn([l], to) ? l : '');
+  if (!need.some(Boolean)) return;
+  const key = 'tr2:' + to + ':' + t.id; trFor = key;
   let tr = await db.get('kv', key).catch(() => null);
-  if (!tr) { try { tr = await translateLines(src, to); await db.put('kv', key, tr); } catch (e) { if (trFor === key) toast(e.message === 'limit' ? 'Лимит бесплатного перевода на сегодня исчерпан' : 'Перевод сейчас недоступен'); return; } }
+  if (!tr) { try { tr = await translateLines(need, to); await db.put('kv', key, tr); } catch (e) { if (trFor === key) toast(e.message === 'limit' ? 'Лимит бесплатного перевода на сегодня исчерпан' : 'Перевод сейчас недоступен'); return; } }
   if (trFor !== key || engine.track?.id !== t.id) return;
   ps.forEach((p, i) => { if (tr[i] && tr[i] !== src[i]) p.insertAdjacentHTML('beforeend', `<small class="tr">${esc(tr[i])}</small>`); });
 }
@@ -4222,13 +4224,16 @@ new MutationObserver(() => { const open = $('#full').classList.contains('open'),
   const bend = () => {
     raf = 0;
     if (!box || box.hidden || calm.matches || box.classList.contains('plain')) return;
-    const h = box.clientHeight, mid = box.scrollTop + h * .38 + 24; // там же, куда Mix прокручивает текущую строку
+    // центр изгиба — сама текущая строка, чтобы верх и низ загибались одинаково
+    const h = box.clientHeight, now = box.querySelector('p.now'), mid = now ? now.offsetTop + now.offsetHeight / 2 : box.scrollTop + h * .4;
     for (const p of box.children) {
       if (p.tagName !== 'P') continue;
-      const c = p.offsetTop + p.offsetHeight / 2, raw = (c - mid) / (h / 2);
+      const c = p.offsetTop + p.offsetHeight / 2, raw = (c - mid) / (h * .45);
       if (Math.abs(raw) > 1.4) { if (p.style.transform) p.style.transform = ''; continue; }
       const a = Math.max(0, Math.abs(raw) - .25) / .75, d = Math.sign(raw) * Math.min(1.2, a);
-      p.style.transform = d ? `rotateX(${(-d * 55).toFixed(1)}deg) translateZ(${(-Math.abs(d) * 30).toFixed(0)}px)` : '';
+      // без 3D-перспективы: строка сжимается по высоте (как на барабане) и чуть по ширине от левого края — ровно, без перекоса
+      const k = Math.abs(d), sy = Math.cos(k * 1.05), sx = 1 - k * .1;
+      p.style.transform = d ? `translateY(${(-Math.sign(d) * k * k * 14).toFixed(1)}px) scale(${sx.toFixed(3)}, ${sy.toFixed(3)})` : '';
     }
   };
   const ask = () => { if (!raf) raf = requestAnimationFrame(bend); };
