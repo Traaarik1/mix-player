@@ -1691,7 +1691,7 @@ function renderWave() {
   const live = waveMode && engine.track;
   const noTaste = !tracks.size;
   $('#rows').innerHTML = `<li class="wavehero" style="list-style:none">
-      <button class="orb vinyl${live ? ' live' : ''}${live && !engine.paused ? ' spin' : ''}" data-act="${live ? 'toggle' : 'waveStart'}" title="${live ? 'Пауза / играть' : 'Запустить мою волну'}"><i></i><i>${(() => { const lt = engine.track || tracks.get(lib.history[0]?.id); return lt ? coverHTML(lt) : ''; })()}</i><svg><use href="#i-${live && !engine.paused ? 'pause' : 'play'}"/></svg></button>
+      <button class="orb vinyl${live ? ' live' : ''}${live && !engine.paused ? ' spin' : ''}" data-act="${live ? 'toggle' : 'waveStart'}" title="${live ? 'Пауза / играть' : 'Запустить мою волну'}"><i></i><i>${(() => { const lt = engine.track || tracks.get(lib.history[0]?.id); return lt ? coverHTML(lt) : ''; })()}</i><svg><use href="#i-${live && !engine.paused ? 'pause' : 'play'}"/></svg><b class="orblabel">${live ? (engine.paused ? 'Продолжить' : 'Пауза') : 'Слушать волну'}</b></button>
       <div><h2>Моя волна</h2><p>${noTaste ? 'Появится, когда в библиотеке будет музыка.' : 'Бесконечный поток: твои треки вперемешку с похожими. Пропуски и лайки меняют его на ходу.'}</p>
         <div class="waveknobs">${[['waveMood','calm','Спокойнее'],['waveMood','energy','Бодрее'],['waveFresh','known','Знакомое'],['waveFresh','new','Новое для меня']].map(([k,v,n]) => `<button class="chip${settings[k] === v ? ' on' : ''}" data-knob="${k}:${v}">${n}</button>`).join('')}</div>
         <label class="wavesim"><input type="checkbox" class="sw" id="waveSim"${settings.waveSimilar ? ' checked' : ''}>Добавлять похожие (бесплатно доступно только 30 секунд)</label></div></li>`
@@ -1728,6 +1728,7 @@ function paintOrb() {
   o.classList.toggle('live', live); o.classList.toggle('spin', live && !engine.paused);
   o.dataset.act = live ? 'toggle' : 'waveStart';
   o.querySelector('use').setAttribute('href', live && !engine.paused ? '#i-pause' : '#i-play');
+  const lb = o.querySelector('.orblabel'); if (lb) lb.textContent = live ? (engine.paused ? 'Продолжить' : 'Пауза') : 'Слушать волну';
 }
 function stopPreview() {
   if (!previewEl) return;

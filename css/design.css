@@ -830,3 +830,17 @@ body.hasart .fullbg > :not(.fxart), body.hasart #fx > :not(.fxart) { display: no
 #fx .fxsun { position: fixed; }
 .fxsun canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
 body.hassun .fullbg > :not(.fxsun), body.hassun #fx > :not(.fxsun) { display: none; }
+
+/* Волна: вместо непонятного чёрного шара — понятная кнопка: обложка + подпись */
+.wavehero .orb.vinyl { width: auto !important; height: auto !important; border-radius: 999px !important; display: inline-flex !important; align-items: center; gap: 12px; padding: 6px 22px 6px 6px !important; background: var(--acc, #fff) !important; color: var(--acc-ink, #111) !important; box-shadow: none !important; animation: none !important; border: 0 !important; }
+.wavehero .orb.vinyl::before, .wavehero .orb.vinyl::after { display: none !important; }
+.wavehero .orb.vinyl > i:first-child { display: none !important; }
+.wavehero .orb.vinyl > i:nth-child(2) { position: relative !important; inset: auto !important; display: block !important; width: 52px !important; height: 52px !important; border-radius: 50% !important; overflow: hidden; flex: none; background: rgb(0 0 0 / .25); animation: none !important; transform: none !important; }
+.wavehero .orb.vinyl.spin > i:nth-child(2) { animation: vinyl 6s linear infinite !important; }
+.wavehero .orb.vinyl > i:nth-child(2) img, .wavehero .orb.vinyl > i:nth-child(2) .cov { width: 100% !important; height: 100% !important; object-fit: cover; border-radius: 50%; }
+.wavehero .orb.vinyl svg { position: absolute !important; left: 6px; top: 6px; width: 52px !important; height: 52px !important; padding: 15px; color: #fff; background: rgb(0 0 0 / .35); border-radius: 50%; animation: none !important; transform: none !important; }
+.wavehero .orb.vinyl .orblabel { font-size: 16px; font-weight: 600; white-space: nowrap; }
+.wavehero .orb.vinyl:hover { transform: translateY(-1px); }
+.wavehero .orb.vinyl:active { transform: scale(.97); }
+@media (prefers-reduced-motion: reduce) { .wavehero .orb.vinyl.spin > i:nth-child(2) { animation: none !important; } }
+.wavehero .orb.vinyl { position: relative !important; overflow: visible !important; } .wavehero .orb.vinyl svg { inset: auto !important; left: 6px !important; top: 50% !important; margin-top: -26px !important; }
