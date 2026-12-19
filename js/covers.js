@@ -36,7 +36,8 @@ export function jsonp(url) {
   return new Promise(res => {
     const cb = '__dz' + (++dzSeq), s = document.createElement('script');
     const done = v => { clearTimeout(tm); delete globalThis[cb]; s.remove(); res(v); };
-    const tm = setTimeout(() => done(null), 8000);
+    // ответ может прийти и после таймаута: оставляем пустой приёмник, иначе опоздавший скрипт упадёт с ошибкой
+    const tm = setTimeout(() => { globalThis[cb] = () => { delete globalThis[cb]; }; s.remove(); res(null); }, 8000);
     globalThis[cb] = done; s.onerror = () => done(null);
     s.src = url + '&output=jsonp&callback=' + cb;
     document.head.appendChild(s);

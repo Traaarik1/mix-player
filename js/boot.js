@@ -16,6 +16,8 @@
     b.textContent = 'Плеер сломался. Сделай скриншот этого сообщения и пришли его.\n\n' + errs.join('\n') + '\n\nБраузер: ' + navigator.userAgent;
   }
   window.__mixErr = show;
+  // Чужой скрипт (ответ Deezer, расширение браузера) плеер не ломает: такие ошибки только в журнал
+  function foreign(url) { try { return new URL(url, location.href).origin !== location.origin; } catch (e) { return false; } }
   // Журнал ошибок на устройстве: последние 80 записей, видно в Настройках. Длинные строки, похожие на ключи, вырезаем.
   function log(kind, msg) {
     try {
@@ -34,11 +36,12 @@
     var el = e.target;
     if (el && el !== window && (el.src || el.href)) {
       // шрифты и картинки не критичны; ломает плеер только скрипт
+      if (el.tagName === 'SCRIPT' && foreign(el.src)) { log('warn', 'Не ответил ' + el.src.split('?')[0]); return; }
       if (el.tagName === 'SCRIPT') show('Не загрузился код плеера: ' + el.src + '. Если стоит блокировщик рекламы, отключи его для этой страницы.');
       return;
     }
     // «Script error.» без файла — чужой скрипт, например расширение браузера: плеер от него не ломается
-    if (e.message === 'Script error.' && !e.filename) { console.warn(e.message); return; }
+    if ((e.message === 'Script error.' && !e.filename) || (e.filename && foreign(e.filename))) { log('warn', e.message + ' ' + (e.filename || '').split('?')[0]); return; }
     log('error', e.message + (e.filename ? ' (' + e.filename.split('/').pop() + ':' + e.lineno + ')' : ''));
     show(e.message + (e.filename ? ' (' + e.filename.split('/').pop() + ':' + e.lineno + ')' : ''));
   }, true);
