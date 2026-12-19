@@ -844,3 +844,30 @@ body.hassun .fullbg > :not(.fxsun), body.hassun #fx > :not(.fxsun) { display: no
 .wavehero .orb.vinyl:active { transform: scale(.97); }
 @media (prefers-reduced-motion: reduce) { .wavehero .orb.vinyl.spin > i:nth-child(2) { animation: none !important; } }
 .wavehero .orb.vinyl { position: relative !important; overflow: visible !important; } .wavehero .orb.vinyl svg { inset: auto !important; left: 6px !important; top: 50% !important; margin-top: -26px !important; }
+
+/* ---------- профиль: баннер, любимое, оформление, «поделиться» ---------- */
+.pf { --pfa: var(--acc, #f2efe9); }
+.pf.tint { --pfa: hsl(var(--pfh) 75% 74%); }
+.pfban { position: relative; display: flex; height: clamp(120px, 24vw, 210px); border-radius: 20px; overflow: hidden; background: color-mix(in srgb, var(--pfa) 28%, #141216); }
+.pfban > img, .pfban > .cov { flex: 1 1 0; min-width: 0; width: 100%; height: 100%; object-fit: cover; border-radius: 0; margin: 0; }
+.pfban:not(.own) > img { filter: brightness(.62); }
+.pfban .btn { position: absolute; right: 12px; top: 12px; background: rgb(12 10 14 / .72) !important; color: #fff !important; }
+.pfban + .pfhead { margin: -36px 0 0 18px; position: relative; align-items: flex-end; flex-wrap: nowrap; }
+.pfban + .pfhead .pfava { box-shadow: 0 0 0 5px #17141a; }
+.pfban + .pfhead .pfavabtn { overflow: visible; }
+.pfwho { min-width: 0; padding-top: 44px; } .pfwho h2 { overflow-wrap: anywhere; } .pf.tint .pfwho h2, .pf.tint .sechead b { color: var(--pfa); }
+.pfacts { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 18px; }
+.pf.tint .pfacts .btn.primary { background: var(--pfa) !important; color: #17141a !important; }
+.pfarts { display: grid; grid-template-columns: repeat(auto-fill, minmax(92px, 1fr)); gap: 16px 12px; }
+.pfart { background: none; border: 0; padding: 0; color: inherit; font: inherit; cursor: pointer; text-align: center; min-width: 0; }
+.pfart .cov { display: grid; place-items: center; width: 100%; height: auto; aspect-ratio: 1; border-radius: 50%; object-fit: cover; }
+.pfart span:not(.cov) { display: block; margin-top: 8px; font-size: 14px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pfhues { display: flex; flex-wrap: wrap; gap: 10px; }
+.pfhue { width: 36px; height: 36px; border-radius: 50%; border: 0; padding: 0; cursor: pointer; background: hsl(var(--pfh) 75% 74%); }
+.pfhue.auto { background: var(--acc, #f2efe9); } .pfhue.on { outline: 2px solid #fff; outline-offset: 3px; }
+.pfblocks { list-style: none; margin: 0 0 12px; padding: 0; } .pfblocks li { display: flex; align-items: center; gap: 8px; padding: 6px 0; }
+.pfblocks label { flex: 1; display: flex; align-items: center; gap: 12px; cursor: pointer; } .pfblocks .btn { min-width: 40px; padding: 0 12px; } .pfblocks .btn:disabled { opacity: .3; }
+.pfpick .pfok { margin-left: auto; font-style: normal; opacity: 0; } .pfpick [aria-pressed="true"] .pfok { opacity: 1; } .pfpick [aria-pressed="true"] { background: rgb(255 255 255 / .1); }
+.pfcard { display: grid; place-items: center; min-height: 200px; } .pfcard canvas { height: min(52vh, 480px); width: auto; max-width: 100%; border-radius: 14px; }
+.pf .sechead { flex-direction: row; align-items: center; justify-content: space-between; } .pf .sechead > .btn { width: auto; flex: none; }
+@media (max-width: 480px) { .pfwho h2 { font-size: 20px; } .pfacts .btn { flex: 1 1 auto; padding-inline: 12px; } }

@@ -2798,15 +2798,43 @@ function profileDoc() {
   const p = prof(), names = {};
   const code = id => { const c = codeOf(id); const t = tracks.get(id); if (t) names[c] = trackName(t); return c; };
   const albums = {}; for (const k of TIERS) for (const a of p.tiers.albums[k]) { const g = albumByKey(a); if (g) albums[a] = `${g.artist} — ${g.name}`; }
-  return { name: p.name || '', bio: p.bio || '', avatar: p.avatar || '', at: p.at || 0,
+  // favA/favT — выбранное вручную, showA/showT — то, что видит друг (вместе с автоподбором)
+  return { name: p.name || '', bio: p.bio || '', avatar: p.avatar || '', banner: p.banner || '', hue: p.hue ?? null, order: pfOrder(p), hide: p.hide || [], at: p.at || 0,
+    favA: p.favA || [], favT: (p.favT || []).map(code), showA: pfArtists(p).map(a => a.name), showT: pfTracks(p).map(t => code(t.id)),
     quotes: p.quotes.map(q => ({ ...q, id: code(q.id) })),
     tiers: { tracks: Object.fromEntries(TIERS.map(k => [k, p.tiers.tracks[k].map(code)])), albums: p.tiers.albums },
     names, albums };
 }
+// Блоки профиля: порядок и видимость выбирает хозяин
+const PF_BLOCKS = { artists: 'Любимые артисты', tracks: 'Любимая музыка', quotes: 'Цитаты', tierT: 'Тир-лист треков', tierA: 'Тир-лист альбомов' };
+const PF_HUES = [350, 22, 46, 140, 185, 220, 270, 318];
+const pfList = x => (Array.isArray(x) ? x : []).filter((k, i, a) => Object.hasOwn(PF_BLOCKS, k) && a.indexOf(k) === i);
+const pfOrder = p => { const o = pfList(p.order); return [...o, ...Object.keys(PF_BLOCKS).filter(k => !o.includes(k))]; };
+const pfHide = p => pfList(p.hide);
+const safeHue = h => PF_HUES.includes(h) ? h : null;
+const everyListen = () => [...lib.listens, ...Object.entries(waveFx).filter(([k, v]) => k.startsWith('listens:') && k !== 'listens:' + deviceId && Array.isArray(v)).flatMap(([, v]) => v)];
+// Все артисты библиотеки: сколько слушал, сколько треков и чья обложка
+function artistStats() {
+  const m = new Map(), idx = creditIndex(), sec = {};
+  for (const l of everyListen()) sec[l.id] = (sec[l.id] || 0) + (l.played || 0);
+  for (const t of tracks.values()) { const p = idx.get(t.id)?.[0]; if (!p || t.source === 'preview') continue;
+    const g = m.get(p.key) || m.set(p.key, { key: p.key, name: p.name, n: 0, sec: 0, t: null }).get(p.key);
+    g.n++; g.sec += sec[t.id] || 0; if (!g.t || (!g.t.cover && t.cover)) g.t = t; }
+  return [...m.values()].sort((a, b) => b.sec - a.sec || b.n - a.n || ru(a.name, b.name));
+}
+function pfArtists(p) {
+  const all = artistStats(); if (!p.favA?.length) return all.slice(0, 6);
+  return p.favA.map(n => all.find(a => normName(a.name) === normName(n)) || { name: n, t: null });
+}
+function pfTracks(p) {
+  if (p.favT?.length) return p.favT.map(id => tracks.get(id)).filter(Boolean);
+  const n = {}; for (const l of everyListen()) n[l.id] = (n[l.id] || 0) + 1;
+  return [...tracks.values()].filter(t => t.source !== 'preview' && (lib.likes.has(t.id) || n[t.id])).sort((a, b) => lib.likes.has(b.id) - lib.likes.has(a.id) || (n[b.id] || 0) - (n[a.id] || 0)).slice(0, 8);
+}
 function takeProfile(d) {
   if (!d || !(d.at > (prof().at || 0))) return false;
   const id = c => idOf(/^\d+$/.test(c) ? +c : c);
-  lib.profile = { name: d.name || '', bio: d.bio || '', avatar: safeAva(d.avatar), at: d.at,
+  lib.profile = { name: d.name || '', bio: d.bio || '', avatar: safeAva(d.avatar), banner: safeAva(d.banner), hue: safeHue(d.hue), order: pfOrder(d), hide: pfHide(d), favA: (d.favA || []).map(String), favT: (d.favT || []).map(id), at: d.at,
     quotes: (d.quotes || []).map(q => ({ ...q, id: id(q.id) })),
     tiers: { tracks: Object.fromEntries(TIERS.map(k => [k, (d.tiers?.tracks?.[k] || []).map(id)])), albums: { ...emptyTiers(), ...(d.tiers?.albums || {}) } } };
   return true;
@@ -2834,12 +2862,28 @@ function tiersHTML(kind, tiers, cx) {
 }
 function safeAva(a) { a = String(a || ''); const m = a.match(new RegExp('^data:image.(jpeg|png|webp);base64,[A-Za-z0-9+=\\u002f]+$')); return m && a.length < 200000 ? a : ''; }
 const avaHTML = (p, name, cls) => safeAva(p.avatar) ? `<img class="pfava ${cls}" src="${safeAva(p.avatar)}" alt="">` : `<span class="pfava ${cls}" style="--ch:${hash(name)}">${esc((name || '?')[0].toUpperCase())}</span>`;
+function pfArtistsHTML(p, cx) {
+  const list = cx.mine ? pfArtists(p) : (p.showA || []).map(name => ({ name, ...artistStats().find(a => normName(a.name) === normName(name)) }));
+  if (!list.length) return `<p class="pfnote">${cx.mine ? 'Появятся, когда послушаешь музыку.' : 'Пока пусто'}</p>`;
+  return `<div class="pfarts">${list.map(a => `<button class="pfart" data-view="${a.key ? 'artist:' + esc(a.key) : 'webartist:' + esc(encodeURIComponent(a.name))}">${miniCov(a.t, a.name)}<span>${esc(a.name)}</span></button>`).join('')}</div>`;
+}
+function pfTracksHTML(p, cx) {
+  const list = cx.mine ? pfTracks(p).map(t => [t, trackName(t)]) : (p.showT || []).map(c => [cx.track(c), cx.tname(c)]).filter(x => x[1]);
+  if (!list.length) return `<p class="pfnote">${cx.mine ? 'Поставь сердечко любимым трекам, и они появятся здесь.' : 'Пока пусто'}</p>`;
+  return `<ol class="toplist pflikes">${list.map(([t, nm]) => `<li${t ? ` data-play="${esc(t.id)}"` : ''}>${miniCov(t, nm)}<span class="ttl"><span class="t">${esc(t?.title || nm.split(' — ')[1] || nm)}</span><span class="a">${esc(t?.artist || nm.split(' — ')[0])}${t ? '' : ' · нет у тебя'}</span></span></li>`).join('')}</ol>`;
+}
+// Баннер: своя картинка, а без неё — ряд обложек любимой музыки
+function bannerHTML(p, cx) {
+  const own = safeAva(p.banner), ts = own ? [] : (cx.mine ? pfTracks(p) : (p.showT || []).map(cx.track)).filter(t => t?.cover || t?.art).slice(0, 6);
+  return `<div class="pfban${own ? ' own' : ''}">${own ? `<img src="${own}" alt="">` : ts.map(t => coverHTML(t)).join('')}${cx.mine ? `<button class="btn" data-act="pfBanner">${own ? 'Сменить баннер' : 'Поставить баннер'}</button>` : ''}</div>`;
+}
 function profileHTML(p, cx, extra = '') {
-  const name = p.name || (cx.mine ? 'Мой профиль' : 'Друг');
-  return `<li class="pf"><div class="pfhead">${cx.mine ? `<button class="pfavabtn" data-act="pfAva" title="Сменить аватарку">${avaHTML(p, name, '')}<span>Фото</span></button>` : avaHTML(p, name, '')}<div><h2>${esc(name)}</h2>${p.bio ? `<p>${esc(p.bio)}</p>` : ''}</div>${cx.mine ? '<button class="btn" data-act="pfEdit">Изменить</button>' : ''}</div>
-    <section><div class="sechead"><div><b>Цитаты</b></div></div>${quotesHTML(p.quotes || [], cx)}</section>
-    <section><div class="sechead"><div><b>Тир-лист треков</b></div></div>${tiersHTML('tracks', p.tiers?.tracks || {}, cx)}</section>
-    <section><div class="sechead"><div><b>Тир-лист альбомов</b></div></div>${tiersHTML('albums', p.tiers?.albums || {}, cx)}</section>${extra}</li>`;
+  const name = p.name || (cx.mine ? 'Мой профиль' : 'Друг'), hue = safeHue(p.hue), hide = pfHide(p);
+  const body = { artists: () => pfArtistsHTML(p, cx), tracks: () => pfTracksHTML(p, cx), quotes: () => quotesHTML(p.quotes || [], cx), tierT: () => tiersHTML('tracks', p.tiers?.tracks || {}, cx), tierA: () => tiersHTML('albums', p.tiers?.albums || {}, cx) };
+  const pick = k => cx.mine && (k === 'artists' || k === 'tracks') ? `<button class="btn" data-act="pfFav:${k}">Выбрать</button>` : '';
+  return `<li class="pf${hue == null ? '' : ' tint'}"${hue == null ? '' : ` style="--pfh:${hue}"`}>${bannerHTML(p, cx)}<div class="pfhead">${cx.mine ? `<button class="pfavabtn" data-act="pfAva" title="Сменить аватарку">${avaHTML(p, name, '')}<span>Фото</span></button>` : avaHTML(p, name, '')}<div class="pfwho"><h2>${esc(name)}</h2>${p.bio ? `<p>${esc(p.bio)}</p>` : ''}</div></div>
+    ${cx.mine ? '<div class="pfacts"><button class="btn primary" data-act="pfShare">Поделиться</button><button class="btn" data-act="pfEdit">Изменить</button><button class="btn" data-act="pfLook">Оформление</button></div>' : ''}
+    ${pfOrder(p).filter(k => !hide.includes(k)).map(k => `<section><div class="sechead"><div><b>${PF_BLOCKS[k]}</b></div>${pick(k)}</div>${body[k]()}</section>`).join('')}${extra}</li>`;
 }
 let pfCx = null, pfData = null;
 function renderProfile() {
@@ -2863,6 +2907,12 @@ async function loadFriend(f, force) {
   } catch (e) { if (cached) return cached; throw e; }
 }
 async function renderFriend(fid) {
+  if (fid === 'link') { // профиль, открытый по ссылке: всё лежит в самой ссылке
+    if (!sharedPf) { view = 'all'; return render(); }
+    $('#viewTitle').firstChild.textContent = 'Профиль'; $('#viewSub').textContent = ''; $('#empty').hidden = true; $('#playAll').hidden = true;
+    pfCx = profCtx({ doc: { profile: sharedPf } }); pfData = sharedPf;
+    $('#rows').innerHTML = profileHTML(sharedPf, pfCx, '<p class="pfnote">Это профиль по ссылке. Свой можно собрать в разделе «Профиль».</p><button class="btn" data-view="profile">Мой профиль</button>'); hydrateIn($('#rows')); return;
+  }
   const f = (settings.friends || []).find(x => x.id === fid); if (!f) { view = 'profile'; return renderProfile(); }
   $('#viewTitle').firstChild.textContent = f.title; $('#viewSub').textContent = '';
   $('#empty').hidden = true; $('#playAll').hidden = true;
@@ -2954,9 +3004,127 @@ async function pickAvatar() {
     catch { toast('Не получилось открыть картинку'); } };
   inp.click();
 }
+// Баннер 3:1; качество снижаем, пока картинка не станет достаточно лёгкой для синхронизации
+async function pickBanner() {
+  const inp = document.createElement('input'); inp.type = 'file'; inp.accept = 'image/*';
+  inp.onchange = async () => { const f = inp.files[0]; if (!f) return;
+    try { const bmp = await createImageBitmap(f), W = 1200, H = 400, k = Math.max(W / bmp.width, H / bmp.height), c = document.createElement('canvas'); c.width = W; c.height = H;
+      c.getContext('2d').drawImage(bmp, (W - bmp.width * k) / 2, (H - bmp.height * k) / 2, bmp.width * k, bmp.height * k); bmp.close?.();
+      let q = .82, d = c.toDataURL('image/jpeg', q); while (d.length > 190000 && q > .3) d = c.toDataURL('image/jpeg', q -= .12);
+      if (!safeAva(d)) throw new Error('big');
+      prof().banner = d; saveProfile(); closeLayer(); render(); toast('Баннер обновлён'); }
+    catch { toast('Не получилось открыть картинку'); } };
+  inp.click();
+}
+// Оформление: цвет, порядок и видимость блоков
+function editLook() {
+  const p = prof(), d = modal('<h2>Оформление профиля</h2><div id="pfLookBox"></div><div class="acts"><button class="btn primary" data-x>Готово</button></div>');
+  const paint = () => { const o = pfOrder(p), hide = pfHide(p);
+    $('#pfLookBox', d).innerHTML = `<p class="pfnote">Цвет</p><div class="pfhues"><button class="pfhue auto${safeHue(p.hue) == null ? ' on' : ''}" data-hue="" aria-label="Как в плеере" title="Как в плеере"></button>${PF_HUES.map(h => `<button class="pfhue${p.hue === h ? ' on' : ''}" data-hue="${h}" style="--pfh:${h}" aria-label="Цвет ${h}"></button>`).join('')}</div>
+      <p class="pfnote">Блоки</p><ul class="pfblocks">${o.map((k, i) => `<li><label><input type="checkbox" class="sw" data-show="${k}"${hide.includes(k) ? '' : ' checked'}><span>${PF_BLOCKS[k]}</span></label><button class="btn" data-up="${i}"${i ? '' : ' disabled'} aria-label="Выше">↑</button><button class="btn" data-down="${i}"${i < o.length - 1 ? '' : ' disabled'} aria-label="Ниже">↓</button></li>`).join('')}</ul>${p.banner ? '<button class="btn" data-nobanner>Убрать баннер</button>' : ''}`; };
+  const done = () => { saveProfile(); paint(); render(); };
+  paint(); $('[data-x]', d).onclick = closeLayer;
+  d.addEventListener('change', e => { const k = e.target.dataset.show; if (!k) return; p.hide = e.target.checked ? pfHide(p).filter(x => x !== k) : [...pfHide(p), k]; done(); });
+  d.addEventListener('click', e => {
+    const b = e.target.closest('[data-hue],[data-up],[data-down],[data-nobanner]'); if (!b || b.disabled) return;
+    if (b.dataset.hue != null) { if (b.dataset.hue) p.hue = +b.dataset.hue; else delete p.hue; }
+    else if (b.dataset.nobanner != null) delete p.banner;
+    else { const o = pfOrder(p), i = +(b.dataset.up ?? b.dataset.down), j = b.dataset.up != null ? i - 1 : i + 1; [o[i], o[j]] = [o[j], o[i]]; p.order = o; }
+    done(); });
+}
+// Любимое вручную: нажатие добавляет или убирает, порядок — в каком выбирал
+function pickFav(kind) {
+  const art = kind === 'artists', p = prof(), key = art ? 'favA' : 'favT', max = art ? 12 : 20;
+  const all = art ? artistStats().map(a => ({ id: a.name, t: a.t, a: a.name, b: tracksWord(a.n) })) : [...tracks.values()].filter(t => t.source !== 'preview').sort((a, b) => (lib.likes.has(b.id) - lib.likes.has(a.id)) || trackName(a).localeCompare(trackName(b))).map(t => ({ id: t.id, t, a: t.title, b: t.artist }));
+  let sel = (p[key] || []).slice();
+  const d = modal(`<h2>${PF_BLOCKS[kind]}</h2><p class="pfnote" id="pfCnt"></p><input class="inp" placeholder="Поиск" autocomplete="off"><ul class="chats pfpick"></ul><div class="acts"><button class="btn" id="pfAuto">Подбирать самому</button><button class="btn primary" id="pfOk">Сохранить</button></div>`);
+  const inp = $('input', d), ul = $('ul', d);
+  const count = () => { $('#pfCnt', d).textContent = sel.length ? `Выбрано ${sel.length} из ${max}` : 'Ничего не выбрано: Mix подберёт по прослушиваниям'; };
+  const paint = () => { const n = normName(inp.value);
+    ul.innerHTML = all.filter(x => !n || normName(x.a + ' ' + x.b).includes(n)).sort((x, y) => sel.includes(y.id) - sel.includes(x.id)).slice(0, 60).map(x => `<li><button data-fav="${esc(x.id)}" aria-pressed="${sel.includes(x.id)}">${x.t ? coverHTML(x.t, 'ava') : ''}<span>${esc(x.a)}<small>${esc(x.b)}</small></span><i class="pfok">✓</i></button></li>`).join('') || '<li class="pfnote">Ничего не найдено</li>'; hydrateIn(d); count(); };
+  paint(); inp.oninput = paint;
+  ul.onclick = e => { const b = e.target.closest('[data-fav]'); if (!b) return; const id = b.dataset.fav;
+    if (sel.includes(id)) sel = sel.filter(x => x !== id); else if (sel.length >= max) { toast(`Не больше ${max}`); return; } else sel.push(id);
+    b.setAttribute('aria-pressed', sel.includes(id)); count(); };
+  const save = v => { p[key] = v; saveProfile(); closeLayer(); render(); };
+  $('#pfOk', d).onclick = () => save(sel); $('#pfAuto', d).onclick = () => save([]);
+}
+// Картинка профиля 1080×1920 для сторис и чатов
+async function profileCard() {
+  const p = prof(), c = document.createElement('canvas'); c.width = 1080; c.height = 1920; const g = c.getContext('2d');
+  await Promise.all([document.fonts.load('700 40px Unbounded', 'Аа'), document.fonts.load('500 40px Onest', 'Аа')]).catch(() => {});
+  const disp = 'Unbounded, system-ui, sans-serif', txt = 'Onest, system-ui, sans-serif', hue = safeHue(p.hue), acc = hue == null ? '#f2efe9' : `hsl(${hue} 75% 74%)`;
+  const ts = pfTracks(p), as = pfArtists(p), hide = pfHide(p);
+  const pic = t => !t ? null : t.cover ? coverUrl(t.id).then(loadImg) : loadImg(t.art);
+  const fill = (im, x, y, w, h, r, label) => { g.save(); g.beginPath(); g.roundRect(x, y, w, h, r); g.clip(); if (im) { const k = Math.max(w / im.width, h / im.height); g.drawImage(im, x + (w - im.width * k) / 2, y + (h - im.height * k) / 2, im.width * k, im.height * k); } else { g.fillStyle = 'rgb(255 255 255 / .1)'; g.fillRect(x, y, w, h); if (label) { g.fillStyle = acc; g.font = `700 ${Math.round(h * .4)}px ${disp}`; g.textAlign = 'center'; g.fillText([...label.trim()][0]?.toUpperCase() || '?', x + w / 2, y + h * .64); g.textAlign = 'left'; } } g.restore(); };
+  const line = (str, x, y, max) => { let v = String(str); if (g.measureText(v).width > max) { while (v && g.measureText(v + '…').width > max) v = v.slice(0, -1); v = v.trimEnd() + '…'; } g.fillText(v, x, y); };
+  g.fillStyle = hue == null ? '#141216' : `hsl(${hue} 22% 10%)`; g.fillRect(0, 0, 1080, 1920);
+  const ban = await loadImg(safeAva(p.banner)), name = p.name || 'Мой профиль';
+  if (ban) fill(ban, 0, 0, 1080, 360, 0);
+  else { const ims = (await Promise.all(ts.slice(0, 3).map(pic))).filter(Boolean); if (ims.length) ims.forEach((im, i) => fill(im, i * 1080 / ims.length, 0, 1080 / ims.length + 1, 360, 0)); else { g.fillStyle = acc; g.fillRect(0, 0, 1080, 360); } }
+  const ava = await loadImg(safeAva(p.avatar));
+  g.fillStyle = hue == null ? '#141216' : `hsl(${hue} 22% 10%)`; g.beginPath(); g.arc(180, 370, 122, 0, 7); g.fill();
+  if (ava) fill(ava, 70, 260, 220, 220, 110); else { g.fillStyle = acc; g.beginPath(); g.arc(180, 370, 110, 0, 7); g.fill(); g.fillStyle = '#141216'; g.textAlign = 'center'; g.font = `700 96px ${disp}`; g.fillText([...name][0].toUpperCase(), 180, 404); g.textAlign = 'left'; }
+  g.fillStyle = '#fff'; g.font = `700 60px ${disp}`; line(name, 70, 580, 940);
+  let y = 640; if (p.bio) { g.fillStyle = 'rgb(255 255 255 / .7)'; g.font = `400 36px ${txt}`; y = wrapText(g, p.bio, 70, y, 940, 48, 2); }
+  y += 50; const head = t => { g.fillStyle = acc; g.font = `700 36px ${disp}`; g.fillText(t, 70, y); y += 36; };
+  for (const k of pfOrder(p).filter(k => !hide.includes(k))) {
+    if (k === 'artists' && as.length && y < 1500) { head('Любимые артисты'); const list = as.slice(0, 4), ims = await Promise.all(list.map(a => pic(a.t)));
+      list.forEach((a, i) => { const x = 70 + i * 240; fill(ims[i], x, y, 220, 220, 110, a.name); g.fillStyle = '#fff'; g.font = `500 28px ${txt}`; g.textAlign = 'center'; line(a.name, x + 110, y + 266, 220); g.textAlign = 'left'; }); y += 350; }
+    if (k === 'tracks' && ts.length && y < 1500) { head('Любимая музыка'); const list = ts.slice(0, Math.max(1, Math.min(4, Math.floor((1780 - y) / 112)))), ims = await Promise.all(list.map(pic));
+      list.forEach((t, i) => { const yy = y + i * 112; fill(ims[i], 70, yy, 92, 92, 14, t.artist || t.title); g.fillStyle = '#fff'; g.font = `600 34px ${txt}`; line(t.title, 190, yy + 40, 820); g.fillStyle = 'rgb(255 255 255 / .6)'; g.font = `400 28px ${txt}`; line(t.artist || '', 190, yy + 80, 820); }); y += list.length * 112 + 62; }
+    if (k === 'quotes' && p.quotes[0] && y < 1600) { const q = p.quotes[0]; head('Цитата'); g.fillStyle = '#fff'; g.font = `500 38px ${txt}`; y = wrapText(g, '«' + q.text + '»', 70, y + 30, 940, 52, 2); g.fillStyle = 'rgb(255 255 255 / .6)'; g.font = `400 28px ${txt}`; line(trackName(tracks.get(q.id)), 70, y, 940); y += 90; }
+  }
+  g.fillStyle = 'rgb(255 255 255 / .6)'; g.font = `700 34px ${disp}`; g.fillText('Mix', 70, 1860);
+  return c;
+}
+// Ссылка: профиль целиком внутри адреса после «#», на сервер он не уходит. Картинки не влезают, только текст.
+async function profileLink() {
+  const p = prof(), names = [], albums = [], nm = id => { const n = trackName(tracks.get(id)); if (!n) return null; let i = names.indexOf(n); if (i < 0) i = names.push(n) - 1; return i; };
+  const ok = x => x != null, row = (src, f, max) => TIERS.map(k => (src[k] || []).map(f).filter(ok).slice(0, max));
+  const data = { v: 1, n: p.name || '', b: p.bio || '', h: p.hue ?? null, o: pfOrder(p), x: pfHide(p), a: pfArtists(p).map(a => a.name), t: pfTracks(p).map(t => nm(t.id)).filter(ok),
+    q: p.quotes.slice(0, 8).map(q => [nm(q.id), q.text.slice(0, 200), q.note || '', q.t ?? null, q.t2 ?? null]).filter(q => ok(q[0])),
+    T: row(p.tiers.tracks, nm, 8), A: row(p.tiers.albums, k => { const g = albumByKey(k); return g ? albums.push(`${g.artist} — ${g.name}`) - 1 : null; }, 8) };
+  for (const [k, f] of [['artists', 'a'], ['tracks', 't'], ['quotes', 'q'], ['tierT', 'T'], ['tierA', 'A']]) if (data.x.includes(k)) data[f] = []; // скрытое в ссылку не кладём
+  const used = new Set([...data.t, ...data.q.map(q => q[0]), ...data.T.flat()]); data.N = names.map((n, i) => used.has(i) ? n : ''); data.L = data.A.length ? albums : [];
+  const buf = new Uint8Array(await new Response(new Blob([JSON.stringify(data)]).stream().pipeThrough(new CompressionStream('deflate-raw'))).arrayBuffer());
+  let bin = ''; for (const b of buf) bin += String.fromCharCode(b);
+  return SITE + '#pf=' + btoa(bin).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+}
+let sharedPf = null;
+// Чужая ссылка — чужие данные: ограничиваем размер и приводим каждое поле к ожидаемому виду
+async function readProfileLink(raw) {
+  if (!raw || raw.length > 30000) throw new Error('size');
+  const bin = Uint8Array.from(atob(raw.replace(/-/g, '+').replace(/_/g, '/')), c => c.charCodeAt(0));
+  const rd = new Blob([bin]).stream().pipeThrough(new DecompressionStream('deflate-raw')).getReader(), dec = new TextDecoder(); let txt = '', n = 0;
+  for (;;) { const { done, value } = await rd.read(); if (done) break; if ((n += value.length) > 300000) { rd.cancel(); throw new Error('size'); } txt += dec.decode(value, { stream: true }); }
+  const d = JSON.parse(txt + dec.decode()), arr = (x, m) => (Array.isArray(x) ? x : []).slice(0, m), str = (x, m) => String(x ?? '').slice(0, m), num = x => Number.isFinite(x) && x >= 0 ? x : null, ix = x => Number.isInteger(x) && x >= 0 && x < 500;
+  if (d?.v !== 1) throw new Error('version');
+  const tier = x => Object.fromEntries(TIERS.map((k, i) => [k, arr(arr(x, 5)[i], 8).filter(ix)]));
+  return { name: str(d.n, 40), bio: str(d.b, 140), hue: safeHue(d.h), order: pfOrder({ order: d.o }), hide: pfHide({ hide: d.x }), showA: arr(d.a, 12).map(x => str(x, 80)), showT: arr(d.t, 20).filter(ix),
+    quotes: arr(d.q, 8).filter(q => Array.isArray(q) && ix(q[0])).map(q => ({ id: q[0], text: str(q[1], 200), note: str(q[2], 120), t: num(q[3]), t2: num(q[4]) })),
+    tiers: { tracks: tier(d.T), albums: tier(d.A) }, names: Object.assign({}, arr(d.N, 500).map(x => str(x, 200))), albums: Object.assign({}, arr(d.L, 100).map(x => str(x, 200))) };
+}
+async function handleProfileLink() {
+  if (!location.hash.startsWith('#pf=')) return;
+  const raw = location.hash.slice(4); history.replaceState(null, '', location.pathname);
+  try { sharedPf = await readProfileLink(raw); } catch { toast('Ссылка на профиль повреждена'); return; }
+  document.body.classList.remove('libshut'); $('#full').classList.remove('open'); view = 'friend:link'; render();
+}
+addEventListener('hashchange', handleProfileLink);
+function shareProfile() {
+  const d = modal(`<h2>Поделиться профилем</h2><div class="pfcard"><span class="spin"></span></div><div class="acts"><button class="btn" data-x>Закрыть</button><button class="btn" id="pfLink">Ссылка</button><button class="btn primary" id="pfImg" disabled>Картинка</button></div><p class="pfnote">По ссылке профиль откроется у любого, без Telegram. Фото и баннер в ссылку не помещаются, они есть на картинке.</p>`);
+  $('[data-x]', d).onclick = closeLayer;
+  // готовим заранее: на iPhone окно «Поделиться» открывается только сразу после нажатия
+  const link = profileLink(); link.catch(() => {});
+  profileCard().then(c => { const box = $('.pfcard', d); if (!box) return; c.setAttribute('role', 'img'); c.setAttribute('aria-label', 'Картинка профиля'); box.replaceChildren(c); const b = $('#pfImg', d); b.disabled = false; b.onclick = () => shareCanvas(c, 'Профиль Mix'); }).catch(e => { console.warn('pf card', e); const box = $('.pfcard', d); if (box) box.textContent = 'Картинка не получилась'; });
+  $('#pfLink', d).onclick = async () => { let url; try { url = await link; } catch { toast('Этот браузер не умеет делать ссылку на профиль'); return; }
+    try { if (navigator.share) { await navigator.share({ title: 'Мой профиль в Mix', url }); return; } } catch (e) { if (e.name === 'AbortError') return; }
+    try { await navigator.clipboard.writeText(url); toast('Ссылка скопирована'); } catch { toast('Не получилось скопировать ссылку'); } };
+}
 function editProfile() {
   const p = prof();
-  const d = modal(`<h2>Профиль</h2><form><input class="inp" name="n" maxlength="40" placeholder="Имя" value="${esc(p.name || '')}"><input class="inp" name="b" maxlength="140" placeholder="О себе, необязательно" value="${esc(p.bio || '')}"><div class="acts"><button type="button" class="btn" data-act="pfAva">Сменить фото</button>${p.avatar ? '<button type="button" class="btn" data-act="pfAvaDel">Убрать фото</button>' : ''}</div><div class="acts"><button type="button" class="btn" data-x>Отмена</button><button class="btn primary">Сохранить</button></div></form>`);
+  const d = modal(`<h2>Профиль</h2><form><input class="inp" name="n" maxlength="40" placeholder="Никнейм" value="${esc(p.name || '')}"><input class="inp" name="b" maxlength="140" placeholder="О себе, необязательно" value="${esc(p.bio || '')}"><div class="acts"><button type="button" class="btn" data-act="pfAva">Сменить фото</button>${p.avatar ? '<button type="button" class="btn" data-act="pfAvaDel">Убрать фото</button>' : ''}</div><div class="acts"><button type="button" class="btn" data-x>Отмена</button><button class="btn primary">Сохранить</button></div></form>`);
   $('[data-x]', d).onclick = closeLayer;
   $('form', d).onsubmit = e => { e.preventDefault(); p.name = d.querySelector('[name=n]').value.trim(); p.bio = d.querySelector('[name=b]').value.trim(); saveProfile(); closeLayer(); render(); };
 }
@@ -3565,6 +3733,10 @@ document.addEventListener('click', async e => {
   else if (a === 'pmLib') { if (pmodeOn()) document.body.classList.toggle('libshut'); else closeFull(); }
   else if (a === 'pfEdit') editProfile();
   else if (a === 'pfAva') pickAvatar();
+  else if (a === 'pfBanner') pickBanner();
+  else if (a === 'pfLook') editLook();
+  else if (a === 'pfShare') shareProfile();
+  else if (a?.startsWith('pfFav:')) pickFav(a.slice(6));
   else if (a === 'pfAvaDel') { delete prof().avatar; saveProfile(); closeLayer(); render(); }
   else if (a === 'pfFriend') addFriend();
   else if (a === 'pfUnfriend') { const id = view.slice(7); settings.friends = (settings.friends || []).filter(f => f.id !== id); saveSettings(); view = 'profile'; render(); }
@@ -3862,6 +4034,7 @@ async function boot() {
     if (!settings.refId) { settings.refId = Math.random().toString(36).slice(2, 10); saveSettings(); }
     { const ref = new URLSearchParams(location.search).get('ref'); if (ref && /^[a-z0-9]{4,16}$/.test(ref) && !lsGet('mixRef')) lsSet('mixRef', ref); }
     if (new URLSearchParams(location.search).has('owner')) { settings.owner = true; saveSettings(); }
+    setTimeout(handleProfileLink, 600);
     { const pl = new URLSearchParams(location.search).get('pl'); if (pl) setTimeout(() => { importShared(pl); history.replaceState(null, '', location.pathname); }, 1500); }
     setLang(settings.lang); setLayout?.();
     const l = await db.get('kv', 'library');
