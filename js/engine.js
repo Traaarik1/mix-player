@@ -93,7 +93,7 @@ const SMALL = isIOS || /Android/.test(navigator.userAgent) || navigator.deviceMe
 // iOS выгружает вкладку уже около 1 ГБ всего (вместе с картинками и интерфейсом), поэтому на телефоне — максимум 2 трека в памяти
 const MEM = SMALL ? { total: 240e6, one: 200e6 } : { total: 1.5e9, one: 4e9 };
 const KEEP = SMALL ? 2 : 4;            // сколько треков держать декодированными, если хватает памяти
-const MAX_SKIP = 8;        // сколько недоступных треков подряд можно пропустить
+const MAX_SKIP = 100;        // сколько недоступных треков подряд можно пропустить
 const DECODE_TIMEOUT = 120e3;
 const RESUME_WINDOW = 10 * 60e3; // после прерывания (звонок) доигрываем сами, если прошло меньше 10 минут
 
@@ -317,6 +317,13 @@ export class Engine extends EventTarget {
     this.emit('ended'); this.emit('state');
   }
 
+  // Новый трек не открылся, а старый уже заглушён: кнопка не должна показывать «играет» в тишине
+  settle() {
+    if (this.paused || (this.cur && !this.cur.ended)) return;
+    if (this.nxt) { if (this.ctx.currentTime >= this.nxt.at) return; this.cancelNext(); } // иначе он внезапно заиграл бы по старому расписанию
+    this.paused = true; this.emit('state');
+  }
+
   // iOS пускает звук только внутри жеста, а до resume() в play() идёт долгий await: будим контекст сразу.
   // Если контекст уже будили, ждём конца декодирования, иначе на паузе снова зазвучит старый трек.
   unlock() {
@@ -331,6 +338,7 @@ export class Engine extends EventTarget {
     this.softPos = null; clearTimeout(this.softTimer);
     if (!keepPaused) this.unlock();
     const my = ++this.token;
+    this.pending = keepPaused ? null : { track, offset };
     this.wantCur = track.id;
     let buf;
     // новый трек грузится дольше 0,25 с — старый глушим сразу, а не ждём конца загрузки и потом ещё наложение
@@ -345,9 +353,10 @@ export class Engine extends EventTarget {
       }
     }, fade > 0 ? 250 : 0); // скип (без перехода) — старый глушим сразу, даже при очень быстром перелистывании
     try { buf = await this.decode(track); }
-    catch (e) { clearTimeout(hush); if (my !== this.token || e.code === 'stale') return; throw e; }
+    catch (e) { clearTimeout(hush); if (my !== this.token || e.code === 'stale') return; this.pending = null; throw e; }
     clearTimeout(hush); // пока грузилось, уже переключили дальше
     if (my !== this.token) return;
+    this.pending = null;
     this.cancelNext();
     const ctx = this.ctx, d = this.deck(track, buf), old = this.cur;
     const now = ctx.currentTime, t0 = now + 0.05;
@@ -410,7 +419,12 @@ export class Engine extends EventTarget {
       if (!next || next.id === cur.track.id) break;
       this.wantNext = next.id;
       try { buf = await this.decode(next); }
-      catch (e) { if (e.code === 'stale') return; console.warn('next track', next.title, e); }
+      catch (e) {
+        if (my !== this.nextToken) return;
+        // «уже не нужен» пришло от прежнего запроса, а трек нужен снова: просим ещё раз, иначе очередь встанет
+        if (e.code === 'stale') buf = await this.decode(next).catch(noop) || null;
+        else console.warn('next track', next.title, e);
+      }
       if (my !== this.nextToken) return;
     }
     this.nextLoading = -1;
@@ -511,6 +525,10 @@ export class Engine extends EventTarget {
 
   async resume() {
     this.init();
+    if (this.pending) { // паузу нажали, пока трек грузился: продолжаем именно его, а не прошлый
+      const p = this.pending;
+      return this.play(p.track, { offset: p.offset }).catch(e => { console.warn('resume', e); this.settle(); this.emit('ended'); });
+    }
     this.hold = false; this.resumeAfter = 0;
     if (this.softPos != null && this.cur) { // трек сняли при паузе: ставим с того же места
       const pos = this.softPos; this.softPos = null; clearTimeout(this.softTimer);

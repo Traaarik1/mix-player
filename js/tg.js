@@ -1,6 +1,7 @@
 // Telegram: вход своим аккаунтом и загрузка музыки из канала.
 // Библиотека teleproto (поддерживаемый форк GramJS), версия зафиксирована.
 // копия лежит в vendor/esm (скачана с esm.sh), чтобы чужой CDN не мог подменить код, у которого есть доступ к сессии
+import { withTimeout } from './net.js';
 const LIB = '../vendor/esm/teleproto@1.232.1_bundle_alias_crypto_crypto-browserify.mjs';
 let mod, client;
 
@@ -15,10 +16,12 @@ async function lib() {
 
 export async function connect({ apiId, apiHash, session = '' }) {
   const { TelegramClient, sessions } = await lib();
-  if (client) { try { await client.disconnect(); } catch {} }
+  if (client) { try { await withTimeout(client.disconnect(), 4000); } catch {} }
   client = new TelegramClient(new sessions.StringSession(session), Number(apiId), apiHash, { connectionRetries: 5, useWSS: true });
   client.setLogLevel('error');
-  await client.connect();
+  const c = client;
+  try { await withTimeout(c.connect(), 30000, 'Telegram не отвечает'); }
+  catch (e) { c.disconnect().catch(() => {}); throw e; }
   return client;
 }
 

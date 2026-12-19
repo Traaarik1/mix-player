@@ -78,22 +78,30 @@ export function scoreCandidate(query, c, duration = 0) {
 }
 
 async function lrclib(term) {
-  const r = await fetch(`https://lrclib.net/api/search?q=${encodeURIComponent(term)}`);
-  if (!r.ok) return [];
+  const r = await fetch(`https://lrclib.net/api/search?q=${encodeURIComponent(term)}`, { signal: AbortSignal.timeout(12000) });
+  if (!r.ok) throw new Error('lrclib ' + r.status);
   const list = await r.json();
   return (Array.isArray(list) ? list : []).slice(0, 15).map(x => ({ title: x.trackName, artist: x.artistName, album: x.albumName || '', duration: x.duration || 0, art: null, preview: null, from: 'lrclib' }));
 }
 
 // Третий каталог: MusicBrainz, не больше запроса в секунду
-let mbLast = 0;
+let mbLast = 0, mbOff = 0;
+// Ответил «слишком много запросов» — минуту не спрашиваем
+async function mbFetch(url) {
+  if (Date.now() < mbOff) return { ok: false };
+  const r = await fetch(url, { signal: AbortSignal.timeout(15000) });
+  if (r.status === 503 || r.status === 429) mbOff = Date.now() + 60000;
+  return r;
+}
 async function musicbrainz(query) {
+  if (Date.now() < mbOff) return [];
   const wait = mbLast + 1100 - Date.now();
   mbLast = Math.max(Date.now(), mbLast + 1100);
   if (wait > 0) await new Promise(r => setTimeout(r, wait));
   const q = s => '"' + s.replace(/["\\]/g, ' ') + '"';
   const [left, right] = query.split(/\s+[-–—]\s+/);
   const lucene = right ? `recording:${q(right)} AND artist:${q(left)}` : q(query);
-  const r = await fetch(`https://musicbrainz.org/ws/2/recording?query=${encodeURIComponent(lucene)}&fmt=json&limit=8`);
+  const r = await mbFetch(`https://musicbrainz.org/ws/2/recording?query=${encodeURIComponent(lucene)}&fmt=json&limit=8`);
   if (!r.ok) return [];
   const { recordings = [] } = await r.json();
   return recordings.filter(x => x.score >= 80 && x.title && x['artist-credit']?.length).map(x => ({
@@ -104,7 +112,7 @@ async function musicbrainz(query) {
 
 async function acoustid(fp, duration, key) {
   const body = new URLSearchParams({ client: key, meta: 'recordings releasegroups compress', duration: Math.round(duration), fingerprint: fp, format: 'json' });
-  const r = await fetch('https://api.acoustid.org/v2/lookup', { method: 'POST', body });
+  const r = await fetch('https://api.acoustid.org/v2/lookup', { method: 'POST', body, signal: AbortSignal.timeout(20000) });
   const j = await r.json();
   if (j.status !== 'ok') {
     const e = new Error(j.error?.message || 'acoustid'); e.code = j.error?.code; throw e;
@@ -145,7 +153,7 @@ async function coverFromMusicBrainz(artist, title) {
   const esc = s => s.replace(/["\\]/g, ' ');
   const q = `recording:"${esc(title)}"` + (artist ? ` AND artist:"${esc(artist)}"` : '');
   { const wait = mbLast + 1100 - Date.now(); mbLast = Math.max(Date.now(), mbLast + 1100); if (wait > 0) await new Promise(r => setTimeout(r, wait)); }
-  const r = await fetch(`https://musicbrainz.org/ws/2/recording?query=${encodeURIComponent(q)}&fmt=json&limit=5`);
+  const r = await mbFetch(`https://musicbrainz.org/ws/2/recording?query=${encodeURIComponent(q)}&fmt=json&limit=5`);
   if (!r.ok) return null;
   const { recordings = [] } = await r.json();
   const ids = [...new Set(recordings.filter(x => x.score >= 90).flatMap(x => (x.releases || []).map(y => y['release-group']?.id)).filter(Boolean))].slice(0, 3);
@@ -195,16 +203,18 @@ export async function identify(t, blob, key, { audd } = {}) {
   const consider = (query, list) => { for (const c of list) { const s = scoreCandidate(query, c, duration); if (s > top) { best = c; top = s; } } };
   // Сначала LRCLIB: он без жёсткого лимита, поэтому тысячи треков проходят быстро. iTunes (20 запросов в минуту) — когда он не нашёл.
   // Обложки подтягиваются потом отдельно, чтобы не держать очередь.
+  let asked = 0, failed = 0;
+  const lrc = async term => { asked++; try { return await lrclib(term); } catch { failed++; return []; } };
   const itunes = (term, country) => searchItunes(term, 10, country).catch(() => []);
   search: for (const query of queriesFor(t)) {
     const plain = query.replace(/\s+[-–—]\s+/g, ' '); // дефис между артистом и названием каталоги воспринимают как часть слова
     const parts = query.split(/\s+[-–—]\s+/);
     const terms = isLatin(query) ? [plain, toCyrillic(plain)] : [plain];
-    for (const term of terms) { consider(query, await lrclib(term).catch(() => [])); if (top >= AUTO_SCORE) break search; }
+    for (const term of terms) { consider(query, await lrc(term)); if (top >= AUTO_SCORE) break search; }
     consider(query, await searchDeezer(plain).catch(() => [])); if (top >= AUTO_SCORE) break search;
     for (const term of terms) { consider(query, await itunes(term, 'RU')); if (top >= AUTO_SCORE) break search; }
     if (parts.length > 1) { // артист в имени часто записан неточно: ищем и по одному названию
-      consider(query, await lrclib(parts.at(-1)).catch(() => []));
+      consider(query, await lrc(parts.at(-1)));
       if (top >= AUTO_SCORE) break search;
     }
     if (isLatin(query)) { consider(query, await itunes(plain, 'US')); if (top >= AUTO_SCORE) break search; }
@@ -215,6 +225,7 @@ export async function identify(t, blob, key, { audd } = {}) {
     const r = await audd(blob);
     if (r) return { title: r.title, artist: r.artist, album: r.album || '', art: r.art || null, preview: r.preview || null, source: 'sound', score: .95, auto: true };
   }
+  if ((!best || top < .6) && asked && failed === asked) throw new Error('lrclib недоступен'); // это сбой сервиса, а не «трек не найден»
   if (!best || top < .6) return null;
   // Название в посте может быть чужим: по одному названию ничего не меняем сами, только предлагаем
   return { ...best, source: 'name', score: top, auto: false };

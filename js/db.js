@@ -24,7 +24,12 @@ function open() {
   return dbp;
 }
 
+// iPhone иногда рвёт связь с хранилищем после сна («Connection to Indexed Database server lost»): открываем заново и повторяем один раз
 async function tx(store, mode, fn) {
+  try { return await run(store, mode, fn); }
+  catch (e) { if (e?.name !== 'UnknownError' && e?.name !== 'InvalidStateError') throw e; dbp = null; return run(store, mode, fn); }
+}
+async function run(store, mode, fn) {
   let db = await open(), t;
   try { t = db.transaction(store, mode); }
   catch (e) {

@@ -14,11 +14,11 @@ async function throttle() {
 export async function searchItunes(term, limit = 10, country = 'RU') {
   await throttle();
   const url = `https://itunes.apple.com/search?term=${encodeURIComponent(term)}&entity=song&limit=${limit}&country=${country}`;
-  let r = await fetch(url);
+  let r = await fetch(url, { signal: AbortSignal.timeout(20000) });
   if (r.status === 403 || r.status === 429) { // превысили лимит — ждём и пробуем ещё раз
     last = Date.now() + 60000;
     await new Promise(res => setTimeout(res, 60000));
-    r = await fetch(url);
+    r = await fetch(url, { signal: AbortSignal.timeout(20000) });
   }
   if (!r.ok) throw new Error('itunes ' + r.status);
   const { results = [] } = await r.json();
@@ -179,6 +179,6 @@ async function itunesCatalog(name, known = []) {
 
 export async function fetchArt(url) {
   if (!url) return null;
-  const r = await fetch(url);
+  const r = await fetch(url, { signal: AbortSignal.timeout(20000) });
   return r.ok ? r.blob() : null;
 }

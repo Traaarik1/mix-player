@@ -1,6 +1,11 @@
 [
   {
     "added": "2026-12-19",
+    "ru": "Надёжность: если Telegram завис или пропал интернет, Mix сам обрывает загрузку, пробует ещё раз и включает следующий скачанный трек. Нет места на телефоне — трек всё равно играет.",
+    "en": "Reliability: stalled Telegram downloads are retried and skipped, playback continues with the next available track."
+  },
+  {
+    "added": "2026-12-19",
     "ru": "Профиль, которым можно делиться: баннер, любимые артисты и музыка (подбираются сами или выбираешь вручную), цвет, порядок и видимость блоков. «Поделиться» делает картинку для сторис или ссылку, которая откроется у любого без Telegram.",
     "en": "Shareable profile: banner, favourite artists and tracks, colour, block order, image card and link."
   },

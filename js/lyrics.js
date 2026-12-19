@@ -4,8 +4,8 @@ const API = 'https://lrclib.net/api';
 // LRCLIB под нагрузкой иногда отвечает 503 — пробуем ещё пару раз
 async function get(url) {
   for (let i = 0; ; i++) {
-    const r = await fetch(url);
-    if ((r.status !== 503 && r.status !== 429) || i === 3) return r;
+    const r = await fetch(url, { signal: AbortSignal.timeout(12000) });
+    if ((r.status !== 503 && r.status !== 429) || i === 2) return r;
     await new Promise(res => setTimeout(res, 1200 * (i + 1)));
   }
 }

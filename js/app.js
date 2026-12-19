@@ -3,6 +3,7 @@ import { readTags, parseFileName } from './id3.js';
 import { searchItunes, searchDeezer, searchArtists, fetchArt, albumTracks, artistCatalog, artistTop, artistRelated, jsonp, deezerSimilarTracks } from './covers.js';
 import { Engine, EQ_BANDS, EQ_PRESETS } from './engine.js';
 import { findLyrics } from './lyrics.js';
+import { withTimeout, withStall, netError } from './net.js';
 import { identify, cleanName, cleanTag, sameName, findOriginal, scoreCandidate, IDENT_VER } from './identify.js';
 import { buildTaste, nextWave, artistParts, creditsOf, soloArtists, sameTrack, analyzeAudio, normKey, artistAliases } from './wave.js';
 import { fetchSuggestions } from './similar.js';
@@ -912,9 +913,9 @@ async function downloadAll(ids) {
     for (const t of todo) {
       if (!navigator.onLine) { toast('Нет интернета, докачаю позже'); break; }
       toast(`Скачиваю для офлайна: ${done + 1} из ${todo.length}`);
-      try { await downloadTrack(t); done++; } catch (e) { console.warn('offline', t.title, e); }
+      try { await downloadTrack(t); done++; } catch (e) { console.warn('offline', t.title, e); if (e.code === 'quota' || e.code === 'net') { toast(e.code === 'quota' ? e.message : 'Нет связи с Telegram, попробуй позже'); return; } }
     }
-  } finally { offlineRun = false; }
+  } finally { offlineRun = false; render(); }
   toast(`Скачано для офлайна: ${tracksWord(done)}`); render();
 }
 
@@ -1245,27 +1246,28 @@ async function playId(id, fade = 0, quiet = false) {
   const t = getT(id); if (!t) return false;
   stopPreview();
   try { await engine.play(t, { fade }); return true; }
-  catch (e) { if (quiet) { console.warn('skip', t.title, e.message); return false; } toast(t.source === 'preview' ? 'Превью не загрузилось, проверь интернет' : t.downloaded ? 'Не получилось открыть этот файл' : 'Трек ещё не скачан, а Telegram сейчас недоступен'); console.error(e); return false; }
+  catch (e) { if (quiet) { console.warn('skip', t.title, e.message); return false; } engine.settle(); toast(t.source === 'preview' ? 'Превью не загрузилось, проверь интернет' : t.downloaded ? 'Не получилось открыть этот файл' : 'Трек ещё не скачан, а Telegram сейчас недоступен'); console.error(e); return false; }
 }
+const SKIP_MAX = 300; // без связи недоступные треки отсеиваются мгновенно, поэтому можно дойти до скачанного далеко по списку
 async function playFromView(id) {
   waveMode = false; buildQueue(id); if (document.body.classList.contains('pmob')) $('#full').classList.add('open');
   if (await playId(id)) return;
   // трек не открылся (не скачан, Telegram недоступен) — молча берём следующий, который можно включить
   const my = ++skipToken; let nx = neighbour(id, 1);
-  for (let i = 0; nx && nx !== id && i < 25; i++) { if (await playId(nx, 0, true)) { toast('Этот трек сейчас недоступен — включил следующий'); return; } if (my !== skipToken) return; nx = neighbour(nx, 1); }
+  for (let i = 0; nx && nx !== id && i < SKIP_MAX; i++) { if (await playId(nx, 0, true)) { toast('Этот трек сейчас недоступен — включил следующий'); return; } if (my !== skipToken) return; nx = neighbour(nx, 1); }
 }
 // Трек, который не открывается (не скачан, из другого канала), пропускаем и берём следующий
 async function next() {
   const my = ++skipToken;
   let id = curId && neighbour(curId, 1), first = id;
-  for (let i = 0; id && i < 25; i++) {
+  for (let i = 0; id && i < SKIP_MAX; i++) {
     if (await playId(id, 0, true)) return; // очередь не пересобираем: она должна оставаться такой, какой её видишь
     if (my !== skipToken) return;
     if (userQueue[0] === id) { userQueue.shift(); saveQueue(); }
     id = neighbour(id, 1);
     if (id === first) break;
   }
-  if (my === skipToken && first) toast('Дальше нет треков, которые можно включить');
+  if (my === skipToken && first) { engine.settle(); toast('Дальше нет треков, которые можно включить'); }
 }
 const saveQueue = () => db.put('kv', 'userQueue', userQueue);
 function addToQueue(id, first = false) {
@@ -1826,10 +1828,10 @@ async function initCloud() {
 // ---------- аудио: из памяти устройства или из Telegram ----------
 const downloads = new Map();
 async function loadAudio(t) {
-  if (t.source === 'preview') { const r = await fetch(t.previewUrl); if (!r.ok) throw new Error('preview ' + r.status); return r.blob(); }
+  if (t.source === 'preview') { const r = await fetch(t.previewUrl, { signal: AbortSignal.timeout(20000) }); if (!r.ok) throw new Error('preview ' + r.status); return r.blob(); }
   const b = await db.get('blobs', t.id);
   if (b) return b;
-  if (t.source === 'tg') { await downloadTrack(t); return db.get('blobs', t.id); }
+  if (t.source === 'tg') return downloadJob(t).blob; // играем сразу, не дожидаясь обложки и записи тегов
   throw new Error('нет файла');
 }
 
@@ -2353,6 +2355,7 @@ async function tempoHunt() {
 
 // ---------- распознавание треков ----------
 let identRunning = false, identPaint = 0;
+const identFails = new Map();
 const identState = { done: 0, total: 0 };
 const fixCount = () => { let n = 0; for (const t of tracks.values()) if (t.ident?.status === 'found' && !t.verified) n++; return n; };
 
@@ -2398,8 +2401,10 @@ async function identHunt() {
         else t.ident = { status: 'found', cand, v: IDENT_VER };
       } catch (e) {
         if (e.code === 4) { settings.acoustKey = ''; saveSettings(); toast('AcoustID не принял ключ. Проверь его в «Проверке названий»'); continue; }
-        // сбой сервиса — не приговор треку: ничего не сохраняем и продолжим через минуту
+        // сбой сервиса — не приговор треку: ничего не сохраняем и продолжим через минуту. Три сбоя подряд — идём дальше, чтобы не застрять
         console.warn('identify', t.title, e);
+        const n = (identFails.get(t.id) || 0) + 1; identFails.set(t.id, n);
+        if (n >= 3 && navigator.onLine) { t.ident = { status: 'none', v: IDENT_VER, at: Date.now() }; await saveTrack(t); }
         setTimeout(identHunt, 60000);
         break;
       }
@@ -2679,9 +2684,10 @@ async function loadLyrics(force) {
   const key = 'ly:' + t.id, sig = t.title + '|' + t.artist;
   let data = await db.get('kv', key);
   if (!data || data.sig !== sig) {
-    if (!navigator.onLine) { if (lyrFor === t.id) paintLyrics('offline'); return; }
+    if (!navigator.onLine) { if (lyrFor === t.id) { paintLyrics('offline'); lyrFor = null; } return; }
+    await new Promise(r => setTimeout(r, 400)); if (lyrFor !== t.id) return; // быстро листают — лишних запросов не шлём
     try { data = { sig, ...await findLyrics({ title: t.title, artist: t.artist, album: t.album, duration: t.duration || t.bounds?.d }) }; await db.put('kv', key, data); }
-    catch { if (lyrFor === t.id) paintLyrics('error'); return; }
+    catch { if (lyrFor === t.id) { paintLyrics('error'); lyrFor = null; } return; } // null: при следующем открытии попробуем ещё раз
   }
   if (lyrFor !== t.id) return;
   lyr = data; paintLyrics();
@@ -3275,7 +3281,7 @@ function ensureTg() {
     if (!await holdTgLock()) throw new Error('busy');
     const tg = await tgLib();
     await tg.connect(tgCfg);
-    if (!await tg.authorized()) throw new Error('auth');
+    if (!await withTimeout(tg.authorized(), 20000, 'Telegram не отвечает')) throw new Error('auth');
     return tg;
   })();
   tgReady.catch(() => { tgReady = null; }).finally(() => { tgConnecting = false; });
@@ -3369,28 +3375,57 @@ function tgByMsg() {
   return m;
 }
 
-async function downloadTrack(t) {
+// После сбоя связи 20 секунд не дёргаем Telegram: очередь сразу идёт к скачанным трекам, а не ждёт на каждом
+const TG_REST = 20000;
+let tgDownUntil = 0;
+async function fetchFromTg(t) {
+  if (!inCurrentChat(t) && !t.ext) throw new Error('Трек из другого канала');
+  if (!navigator.onLine) throw netError('Нет интернета');
+  if (Date.now() < tgDownUntil) throw netError('Нет связи с Telegram');
+  for (let n = 0; ; n++) {
+    try {
+      const tg = await ensureTg().catch(e => { throw ['auth', 'busy'].includes(e.message) ? e : Object.assign(e, { code: 'net' }); });
+      if (!tg.syncReady()) await withTimeout(tg.reconnect(), 15000, 'Telegram не отвечает');
+      let it = tgItems.get(t.id);
+      if (!it) {
+        it = await withTimeout(t.ext ? friendItem(t) : resolveChat(tg).then(c => tg.message(c, t.msgId)), 25000, 'Telegram не отвечает');
+        if (!it) throw new Error('Сообщение удалено из канала');
+        tgItems.set(t.id, it);
+      }
+      t.dlp = 0; updateRow(t.id);
+      let last = 0;
+      const blob = await withStall(beat => tg.download(it, p => { beat(); t.dlp = p; if (Date.now() - last > 700) { last = Date.now(); renderTgCard(); } }), 25000);
+      if (!blob?.size) throw netError('Файл пришёл пустым');
+      return [blob, it];
+    } catch (e) {
+      const known = ['auth', 'busy'].includes(e.message) || /^(Сообщение|Канал)/.test(e.message);
+      tgItems.delete(t.id); // ссылка на файл в Telegram со временем устаревает: во второй раз берём сообщение заново
+      if (n || known || !navigator.onLine) { if (e.code === 'net' || e.message === 'busy' || e.message === 'auth') tgDownUntil = Date.now() + TG_REST; throw e; }
+      console.warn('tg retry', e);
+    }
+  }
+}
+// blob — файл готов, можно играть; all — сохранён вместе с тегами и обложкой
+function downloadJob(t) {
   if (downloads.has(t.id)) return downloads.get(t.id);
-  const p = (async () => {
-    if (!inCurrentChat(t) && !t.ext) throw new Error('Трек из другого канала');
-    const tg = await ensureTg();
-    let it = tgItems.get(t.id);
-    if (!it && t.ext) { it = await friendItem(t); tgItems.set(t.id, it); }
-    if (!it) { it = await tg.message(await resolveChat(tg), t.msgId); if (!it) throw new Error('Сообщение удалено из канала'); tgItems.set(t.id, it); }
-    t.dlp = 0; updateRow(t.id);
-    let last = 0;
-    const blob = await tg.download(it, p => { t.dlp = p; if (Date.now() - last > 700) { last = Date.now(); renderTgCard(); } });
-    await db.put('blobs', t.id, blob);
+  const got = fetchFromTg(t), job = { blob: got.then(x => x[0]) };
+  job.all = got.then(async ([blob, it]) => {
+    try { await db.put('blobs', t.id, blob); }
+    catch (e) { // места нет: трек всё равно сыграет из памяти, просто не останется на устройстве
+      throw /quota/i.test((e?.name || '') + (e?.message || '')) ? Object.assign(new Error('На устройстве закончилось место для музыки'), { code: 'quota' }) : e;
+    }
     t.downloaded = true; t.size = blob.size; delete t.dlp;
-    await enrich(t, blob, it);
+    await withTimeout(enrich(t, blob, it), 30000).catch(e => { console.warn('enrich', t.title, e); return saveTrack(t); });
     updateRow(t.id);
     fulfilWish(t);
     if (t.ident?.status === 'none' && settings.acoustKey) delete t.ident;
     identHunt();
-  })();
-  downloads.set(t.id, p);
-  try { await p; } finally { downloads.delete(t.id); delete t.dlp; }
+  }).finally(() => { downloads.delete(t.id); delete t.dlp; updateRow(t.id); });
+  job.blob.catch(() => {}); job.all.catch(e => { if (e?.code === 'quota') toast(e.message); });
+  downloads.set(t.id, job);
+  return job;
 }
+const downloadTrack = t => downloadJob(t).all;
 
 async function startSync() {
   if (sync.running || !tgCfg?.chatId) return;
@@ -3440,9 +3475,17 @@ async function startSync() {
     rebuildOrder(); render(); identHunt();
     const todo = order.map(id => tracks.get(id)).filter(t => t.source === 'tg' && !t.downloaded);
     sync.total = todo.length;
-    for (const t of todo) {
+    let bad = 0;
+    for (let i = 0; i < todo.length; i++) {
+      const t = todo[i];
       if (sync.stop) break;
-      try { await downloadTrack(t); } catch (e) { console.warn('download', t.title, e); }
+      try { await downloadTrack(t); bad = 0; }
+      catch (e) {
+        console.warn('download', t.title, e);
+        if (e.code === 'quota') throw e;
+        // связь пропала: ждём и пробуем тот же трек, а после третьего раза честно говорим, что связи нет
+        if (e.code === 'net') { if (++bad >= 3) throw e; await new Promise(r => setTimeout(r, TG_REST + 1000)); i--; continue; }
+      }
       sync.done++; renderTgCard();
     }
     tgCfg.lastSync = Date.now(); saveTg();
@@ -3450,7 +3493,7 @@ async function startSync() {
     const why = String(e.errorMessage || e.message || '');
     // ключ отклонён самим Telegram (две вкладки, завершённый сеанс) — это не «нет связи», а нужен новый вход
     if (/AUTH_KEY|SESSION_REVOKED|SESSION_EXPIRED|USER_DEACTIVATED/.test(why)) e = new Error('auth');
-    sync.error = e.message === 'auth' ? 'Нужно войти в Telegram заново' : e.message?.startsWith('Канал') ? e.message : 'Нет связи с Telegram' + (why && why !== 'auth' ? ': ' + why.slice(0, 80) : '');
+    sync.error = e.code === 'quota' ? e.message : e.message === 'auth' ? 'Нужно войти в Telegram заново' : e.message?.startsWith('Канал') ? e.message : 'Нет связи с Telegram' + (why && why !== 'auth' ? ': ' + why.slice(0, 80) : '');
     if (e.message === 'busy') sync.error = 'Mix открыт в другой вкладке или окне — Telegram работает там. Закрой лишнюю вкладку';
     if (e.message === 'auth') { tgCfg.session = ''; saveTg(); }
     console.warn(e);
