@@ -421,7 +421,6 @@ body .pfquote p { font-family: var(--disp); font-size: 16px; font-weight: 500; l
   body.pmode .pmlib svg { width: 18px; height: 18px; fill: currentColor; }
   body.pmode .fextra { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
   body.pmode .fextra .vol { width: 120px; }
-  body.pmode #fTitle:empty::before { content: 'Выбери трек в библиотеке справа'; color: var(--t3); }
   body.pmode #fx { right: var(--libw); }
 }
 .pmlib { display: none; }
@@ -523,7 +522,6 @@ body.haspro .fxpro::after { content: ""; position: absolute; inset: 0; backgroun
 @media (max-width: 999px) {
   body.pmob .full .pmlib { display: inline-flex; position: absolute; top: calc(env(safe-area-inset-top) + 14px); right: 16px; z-index: 3; align-items: center; gap: 8px; height: 38px; padding: 0 16px; border-radius: 999px; border: 1px solid rgb(255 255 255 / .14); background: rgb(255 255 255 / .1); color: var(--t1); font: 500 14px var(--ui); cursor: pointer; backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); }
   body.pmob .full .pmlib svg { width: 18px; height: 18px; fill: currentColor; }
-  body.pmob #fTitle:empty::before { content: 'Выбери трек в библиотеке'; color: var(--t3); }
 }
 
 /* Телефон: отступы под вырез и полоску «домой», ровнее плеер */
@@ -531,7 +529,7 @@ body.haspro .fxpro::after { content: ""; position: absolute; inset: 0; backgroun
   body .full { padding-bottom: calc(env(safe-area-inset-bottom) + 28px) !important; padding-top: calc(env(safe-area-inset-top) + 56px) !important; }
   body .main { padding-top: calc(env(safe-area-inset-top) + 16px) !important; }
   body.pmob .full .stack { width: min(86vw, 52vh) !important; margin: 0 auto; }
-  body.pmob .full .stack:empty, body.pmob #fTitle:empty ~ * .stack { display: none; }
+  body.pmob .full .stack:empty { display: none; }
   body .full .fextra { justify-content: center; }
 }
 
@@ -871,3 +869,29 @@ body.hassun .fullbg > :not(.fxsun), body.hassun #fx > :not(.fxsun) { display: no
 .pfcard { display: grid; place-items: center; min-height: 200px; } .pfcard canvas { height: min(52vh, 480px); width: auto; max-width: 100%; border-radius: 14px; }
 .pf .sechead { flex-direction: row; align-items: center; justify-content: space-between; } .pf .sechead > .btn { width: auto; flex: none; }
 @media (max-width: 480px) { .pfwho h2 { font-size: 20px; } .pfacts .btn { flex: 1 1 auto; padding-inline: 12px; } }
+
+/* ---------- первый запуск ---------- */
+.welcome { max-width: 560px; }
+.welcome h2 { margin: 0 0 8px; }
+.welcome > p { color: var(--t2); margin: 0 0 20px; }
+.dropzone { width: 100%; display: grid; justify-items: center; gap: 4px; padding: 28px 20px; border-radius: 18px; border: 1.5px dashed rgb(255 255 255 / .24); background: rgb(255 255 255 / .04); color: inherit; font: inherit; cursor: pointer; transition: background .2s, border-color .2s; }
+.dropzone:hover, .dropzone:focus-visible, body.dropping .dropzone { background: rgb(255 255 255 / .08); border-color: var(--acc, #fff); }
+.dropzone svg { width: 28px; height: 28px; fill: currentColor; margin-bottom: 6px; }
+.dropzone b { font-size: 18px; font-weight: 600; }
+.dropzone small { color: var(--mist); font-size: 13px; }
+.welcome-tg { margin-top: 28px; padding-top: 24px; border-top: 1px solid rgb(255 255 255 / .08); }
+.welcome-tg > b { font-size: 17px; font-weight: 600; }
+.welcome-tg > p { color: var(--t2); margin: 6px 0 0; }
+.keysteps { list-style: none; counter-reset: s; display: grid; gap: 12px; padding: 0; margin: 14px 0; }
+.keysteps li { counter-increment: s; display: grid; grid-template-columns: 28px 1fr; column-gap: 12px; }
+.keysteps li::before { content: counter(s); grid-row: span 2; width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center; background: rgb(255 255 255 / .08); font-size: 13px; font-weight: 600; }
+.keysteps span { color: var(--mist); font-size: 13px; }
+.keysteps code { font-size: 12px; padding: 1px 5px; border-radius: 4px; background: rgb(255 255 255 / .08); }
+.keypaste { resize: vertical; min-height: 44px; font: inherit; }
+body.pmode.noplay .full .stack { display: none !important; }
+body.noplay #fTitle { color: var(--t3); }
+/* без трека: карточка стоит ровно, без свечения, лишние кнопки трека спрятаны */
+body.noplay .full.open #stack, body.noplay .full.open #stack > :first-child { animation: none !important; }
+.stack > .emptyplayer { box-shadow: none !important; transform: none !important; }
+body.noplay #fLike, body.noplay #fAdd { visibility: hidden; }
+body.pmode.noplay #fTitle { font-size: 28px !important; line-height: 1.2; -webkit-line-clamp: unset !important; white-space: normal !important; overflow-wrap: normal; word-break: normal; hyphens: none; }

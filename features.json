@@ -1,5 +1,10 @@
 [
   {
+    "added": "2026-12-21",
+    "ru": "Понятный первый запуск: сначала свои mp3 — играют сразу, Telegram — по желанию. Ключи Telegram можно вставить одной копией страницы, Mix сам их найдёт",
+    "en": "Clearer first run: add your own mp3s and play right away, Telegram is optional. Paste the whole my.telegram.org page and Mix finds the keys"
+  },
+  {
     "added": "2026-12-19",
     "ru": "Надёжность: если Telegram завис или пропал интернет, Mix сам обрывает загрузку, пробует ещё раз и включает следующий скачанный трек. Нет места на телефоне — трек всё равно играет.",
     "en": "Reliability: stalled Telegram downloads are retried and skipped, playback continues with the next available track."

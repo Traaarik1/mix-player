@@ -1121,12 +1121,19 @@ function emptyHTML() {
   if (view === 'recent') return `<h2>Ты ещё ничего не слушал</h2><p>Включи любой трек, и история появится здесь.</p>`;
   if (view !== 'all') return `<h2>Плейлист пока пустой</h2><p>Нажми «⋯» у любого трека и выбери «Добавить в плейлист».</p>
     <div class="acts"><button class="btn" data-act="delPlaylist">Удалить плейлист</button></div>`;
-  return `<h2>Музыка из твоего канала</h2>
-    <p>Mix скачает треки из твоего Telegram-канала на это устройство, и слушать их можно будет даже без интернета.</p>
-    <ol class="tgsteps"><li><b>Создай закрытый канал</b><span>Это твоё бесплатное облако для музыки</span></li><li><b>Кидай туда mp3</b><span>С телефона или компьютера, как обычные файлы</span></li><li><b>Подключи его здесь</b><span>Музыка появится на всех твоих устройствах</span></li></ol>
-    <p class="tgsolo">Без канала тоже можно: добавь файлы — они будут только на этом устройстве.</p>
-    ${needsIosInstallHint() ? '<p>На iPhone сначала нажми «Поделиться» → «На экран Домой» и открой Mix с этой иконки: у неё своё хранилище, и вход в Telegram нужно делать в ней.</p>' : ''}
-    <div class="acts"><button class="btn primary" data-act="tg">Подключить Telegram</button><button class="btn" data-act="files">Добавить файлы</button></div>`;
+  return tracks.size ? '<h2>Здесь пока пусто</h2><p>Попробуй другой фильтр сверху.</p>' : welcomeHTML();
+}
+// Первый запуск: сначала музыка с этого устройства (работает сразу), Telegram — когда захочется её на всех устройствах
+const isTouch = () => matchMedia('(pointer: coarse)').matches;
+function welcomeHTML() {
+  return `<div class="welcome"><h2>Твоя музыка в красивом плеере</h2>
+    <p>Добавь свои треки — и слушай сразу: переходы как у диджея, тексты песен, обложки и названия Mix найдёт сам.</p>
+    <button class="dropzone" data-act="files"><svg><use href="#i-plus"/></svg><b>${isTouch() ? 'Выбрать музыку' : 'Выбрать файлы'}</b><small>mp3, m4a, flac, ogg, wav</small><small>${isTouch() ? 'Из «Файлов» на телефоне' : 'или перетащи их прямо сюда'}</small></button>
+    <div class="welcome-tg"><b>Музыка на всех устройствах</b>
+      <p>Храни треки в своём закрытом Telegram-канале — это бесплатное облако без ограничений. Mix подтянет их и на телефон, и на компьютер, и они будут играть без интернета.</p>
+      <ol class="tgsteps"><li><b>Создай закрытый канал</b><span>В Telegram: «Новое сообщение» → «Создать канал»</span></li><li><b>Кидай туда mp3</b><span>С телефона или компьютера, как обычные файлы</span></li><li><b>Подключи его здесь</b><span>Один раз, около пяти минут</span></li></ol>
+      <div class="acts"><button class="btn" data-act="tg">Подключить Telegram</button></div>
+      ${needsIosInstallHint() ? '<p class="tgsolo">На iPhone сначала нажми «Поделиться» → «На экран Домой» и открой Mix с этой иконки: у неё своё хранилище, и вход в Telegram нужно делать в ней.</p>' : ''}</div></div>`;
 }
 function updateRow(id) {
   const el = $(`.row[data-id="${CSS.escape(id)}"]`);
@@ -1361,7 +1368,9 @@ function prev() {
   playId(id);
 }
 function needTrack() { toast('Сначала выбери трек — в библиотеке или в «Волне»'); }
-const EMPTY_PLAYER = `<div class="emptyplayer"><b>Пока тихо</b><small>Включи что-нибудь — или добавь свою музыку</small><div class="ep-acts"><button class="btn primary" data-view="wave"><svg><use href="#i-wave"/></svg>Моя волна</button><button class="btn" data-act="files"><svg><use href="#i-plus"/></svg>Добавить файлы</button><button class="btn" data-act="tg">Подключить Telegram</button></div><small class="ep-drop">или перетащи mp3 прямо в окно</small></div>`;
+const EMPTY_PLAYER = () => tracks.size
+  ? `<div class="emptyplayer"><b>Пока тихо</b><small>Включи любой трек или свою волну</small><div class="ep-acts"><button class="btn primary" data-act="playAllNow"><svg><use href="#i-play"/></svg>Слушать всё</button><button class="btn" data-view="wave"><svg><use href="#i-wave"/></svg>Моя волна</button></div></div>`
+  : `<div class="emptyplayer"><b>Добавь свою музыку</b><small>Mix играет треки, которые есть у тебя</small><div class="ep-acts"><button class="btn primary" data-act="files"><svg><use href="#i-plus"/></svg>${isTouch() ? 'Выбрать музыку' : 'Выбрать файлы'}</button><button class="btn" data-act="tg">Подключить Telegram</button></div>${isTouch() ? '' : '<small class="ep-drop">или перетащи mp3 прямо в окно</small>'}</div>`;
 function toggle() {
   if (!engine.track && view === 'wave') { startWave(); return; }
   if (!engine.track) { const ids = viewIds(); if (ids.length) playFromView(ids[0]); else needTrack(); return; }
@@ -1420,6 +1429,7 @@ engine.addEventListener('track', () => {
   if (lyricsOn) loadLyrics();
 });
 engine.addEventListener('state', paintState);
+engine.addEventListener('track', () => { if (engine.track && engine.track.source !== 'preview' && !lsGet('mixFirstPlay')) { lsSet('mixFirstPlay', '1'); count('/first-play'); } });
 engine.addEventListener('track', () => { paintWaveBars(); peekLine = -1; peekWho = ''; if (navigator.onLine && $('#full').classList.contains('open')) setTimeout(() => loadLyrics().catch(() => {}), 1200); });
 engine.addEventListener('state', () => paintWaveBars());
 // Страховка: если следующий трек не запустился сам (не скачался, не раскодировался), пробуем дальше по очереди
@@ -1886,7 +1896,8 @@ async function paintNow() {
   paintLike();
   $('#openFull').innerHTML = t ? coverHTML(t) : '';
   hydrateIn($('#openFull'), true);
-  $('#fTitle').textContent = t?.title || '';
+  // на компьютере без трека — подсказка вместо названия (пустая карточка там не помещается)
+  $('#fTitle').textContent = t?.title || (document.body.classList.contains('pmode') ? (tracks.size ? 'Выбери трек в библиотеке справа' : 'Добавь свою музыку справа') : '');
   // имя артиста ведёт на его страницу
   { const p = t && creditIndex().get(t.id)?.[0], fa = $('#fArtist'); if (p) fa.dataset.view = 'artist:' + p.key; else if (t?.artist) fa.dataset.view = 'webartist:' + encodeURIComponent(t.artist); else delete fa.dataset.view; const na = $('#npArtist'); if (fa.dataset.view) na.dataset.view = fa.dataset.view; else delete na.dataset.view; }
   $('#fArtist').textContent = t ? (t.artist || '') + (t.source === 'preview' ? (t.because ? '. ' + t.because : '') + '. Превью 30 секунд' : '') : '';
@@ -1919,7 +1930,7 @@ function paintMixChip() {
   $('#mixChip').textContent = text;
 }
 
-let stackKey = '';
+let stackKey = null;
 function paintStack() {
   const cur = engine.track, key = cur?.id || '';
   if (key === stackKey) return;
@@ -1927,7 +1938,7 @@ function paintStack() {
   const st = $('#stack'), fx = settings.coverFx || 'blur', old = [...st.children].filter(e => !e.classList.contains('bigheart'));
   const prev = old[old.length - 1];
   // первая обложка, плеер закрыт или «меньше движения» — без перехода
-  if (!prev || !cur || !$('#full').classList.contains('open') || matchMedia('(prefers-reduced-motion: reduce)').matches) { st.innerHTML = cur ? coverHTML(cur) : EMPTY_PLAYER; hydrateIn(st, true); return; }
+  if (!prev || !cur || !$('#full').classList.contains('open') || matchMedia('(prefers-reduced-motion: reduce)').matches) { st.innerHTML = cur ? coverHTML(cur) : EMPTY_PLAYER(); hydrateIn(st, true); return; }
   for (const e of old.slice(0, -1)) e.remove();
   st.insertAdjacentHTML('beforeend', coverHTML(cur)); hydrateIn(st, true);
   const nu = st.lastElementChild;
@@ -2263,7 +2274,8 @@ async function addFiles(files) {
     added++;
   }
   rebuildOrder(); render();
-  toast(added ? 'Добавлено: ' + tracksWord(added) : 'Эти треки уже есть');
+  if (!engine.track) { stackKey = null; paintStack(); paintNow(); }
+  toast(added ? 'Добавлено: ' + tracksWord(added) + (engine.track ? '' : '. Нажми на трек, чтобы включить') : 'Эти треки уже есть');
   if (added && tgCfg?.chatId) askUpload();
   identHunt();
 }
@@ -3534,22 +3546,46 @@ function renderTgCard() {
 }
 
 // Пошаговое подключение: ключи → телефон → код → (пароль) → выбор канала
+// Ключи из текста страницы my.telegram.org: «App api_id: 1234567», «App api_hash: 32 знака»
+export function parseKeys(text) {
+  const t = String(text || '');
+  const id = t.match(/api_id\D{0,20}?(\d{4,12})/i)?.[1] || t.match(/(?:^|\s)(\d{5,10})(?=\s|$)/)?.[1] || null;
+  const hash = t.match(/api_hash\W{0,20}?([0-9a-f]{32})\b/i)?.[1] || t.match(/\b([0-9a-f]{32})\b/i)?.[1] || null;
+  return { id, hash };
+}
 async function openTg() {
   const step = (html) => modal(html);
   const keysStep = () => new Promise(res => {
     const d = step(`<h2>Подключаем Telegram</h2>
       <div class="pairin"><b>Уже подключал Mix на компьютере?</b><span>Нажми там «Подключить телефон» и вставь код сюда.</span>
         <div class="pairrow"><input class="inp" id="pairCode" placeholder="Код с компьютера" autocomplete="off"><button type="button" class="btn" id="pairPaste">Вставить</button></div></div>
-      <p>Первый раз? Mix заходит в Telegram от твоего имени, как обычное приложение. Для этого нужен бесплатный ключ разработчика, он делается один раз за пару минут.</p>
-      <ol><li>Открой <a href="https://my.telegram.org/apps" target="_blank" rel="noopener">my.telegram.org</a> и войди по номеру телефона.</li>
-      <li>Открой <b>API development tools</b> и создай приложение: название любое, например Mix, платформа <b>Web</b>.</li>
-      <li>Скопируй сюда <b>App api_id</b> и <b>App api_hash</b>.</li></ol>
-      <form><label>api_id</label><input class="inp" name="id" inputmode="numeric" pattern="[0-9]+" required value="${esc(tgCfg?.apiId || '')}">
-      <label>api_hash</label><input class="inp" name="hash" pattern="[0-9a-fA-F]{32}" required value="${esc(tgCfg?.apiHash || '')}" autocomplete="off">
+      <p>Первый раз? Mix входит в Telegram от твоего имени, как любое приложение для Telegram. Для этого Telegram выдаёт бесплатные ключи — один раз, около пяти минут.</p>
+      <ol class="keysteps"><li><b>Открой <a href="https://my.telegram.org/apps" target="_blank" rel="noopener">my.telegram.org</a></b><span>Войди по номеру телефона. Код придёт в сам Telegram, не по СМС. Сайт на английском — это нормально.</span></li>
+      <li><b>Создай приложение</b><span>Если просят: App title — <code>Mix</code>, Short name — <code>mixplayer</code>, Platform — <code>Web</code>, остальное пустым → «Create application».</span></li>
+      <li><b>Скопируй страницу целиком</b><span>${isTouch() ? 'Выдели весь текст и скопируй' : 'Ctrl+A, затем Ctrl+C'} — Mix сам найдёт в нём App api_id и App api_hash.</span></li></ol>
+      <div class="pairrow"><textarea class="inp keypaste" id="keyPaste" rows="2" placeholder="Вставь сюда скопированное" autocomplete="off"></textarea><button type="button" class="btn" id="keyPasteBtn">Вставить</button></div>
+      <form><label>api_id</label><input class="inp" name="id" inputmode="numeric" required value="${esc(tgCfg?.apiId || '')}" autocomplete="off">
+      <label>api_hash</label><input class="inp" name="hash" required value="${esc(tgCfg?.apiHash || '')}" autocomplete="off">
+      <p class="tgsolo">Ключи и вход хранятся только на этом устройстве, Mix никуда их не отправляет. Mix читает список чатов, выбранный канал с музыкой и свой файл синхронизации в «Избранном».</p>
       <div class="err"></div>
       <div class="acts"><button type="button" class="btn" data-x>Отмена</button><button class="btn primary">Дальше</button></div></form>`);
     $('[data-x]', d).onclick = () => { closeLayer(); res(null); };
-    $('form', d).onsubmit = e => { e.preventDefault(); res({ apiId: e.target.id.value.trim(), apiHash: e.target.hash.value.trim(), d }); };
+    $('form', d).onsubmit = e => {
+      e.preventDefault();
+      const id = e.target.id.value.trim(), h = e.target.hash.value.trim();
+      if (!/^\d{4,12}$/.test(id)) { $('.err', d).textContent = 'api_id — это число из 5–10 цифр со страницы my.telegram.org.'; e.target.id.focus(); return; }
+      if (!/^[0-9a-f]{32}$/i.test(h)) { $('.err', d).textContent = 'api_hash — строка из 32 букв и цифр. Проверь, что скопировал её целиком.'; e.target.hash.focus(); return; }
+      res({ apiId: id, apiHash: h, d });
+    };
+    // Вставили всю страницу my.telegram.org (или просто два ключа) — достаём их сами
+    const takeKeys = text => {
+      const k = parseKeys(text), f = $('form', d);
+      if (k.id) f.id.value = k.id; if (k.hash) f.hash.value = k.hash;
+      $('.err', d).textContent = k.id && k.hash ? '' : text.trim() ? (k.id || k.hash ? 'Нашёл не всё — допиши недостающий ключ ниже.' : 'Ключи не нашлись. Скопируй страницу my.telegram.org/apps, где написано App api_id.') : '';
+      if (k.id && k.hash) $('button.primary', d).focus();
+    };
+    $('#keyPaste', d).oninput = e => takeKeys(e.target.value);
+    $('#keyPasteBtn', d).onclick = async () => { try { const t = await navigator.clipboard.readText(); $('#keyPaste', d).value = t; takeKeys(t); } catch { $('#keyPaste', d).focus(); $('.err', d).textContent = 'Нажми на поле и вставь вручную.'; } };
     const usePair = p => {
       pairChat = p;
       const f = $('form', d); f.id.value = p.i; f.hash.value = p.h;
@@ -3810,6 +3846,7 @@ document.addEventListener('click', async e => {
   else if (a === 'artistAll') { artistAll = true; render(); }
   else if (a?.startsWith('stats:')) { statsPeriod = a.slice(6); render(); }
   else if (a === 'tg') openTg();
+  else if (a === 'playAllNow') { const ids = order.filter(id => getT(id)); if (ids.length) { if (view !== 'all') { view = 'all'; render(); } playFromView(ids[0]); } }
   else if (a === 'relogin') { if (confirm('Войти в Telegram заново? Канал, музыка, лайки и плейлисты останутся.')) { try { (await tgLib()).logout?.(); } catch {} tgReady = null; tgCfg.session = ''; saveTg(); renderTgCard(); openTg(); } }
   else if (a === 'tgSync') startSync();
   else if (a === 'tgStop') { sync.stop = true; }
