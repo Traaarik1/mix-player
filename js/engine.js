@@ -408,7 +408,16 @@ export class Engine extends EventTarget {
   }
 
   // Заранее поставить следующий трек в расписание
-  async scheduleNext() {
+  // Обёртка: сбой подготовки следующего трека не должен ронять плеер (на iPhone это всплывало баннером)
+  scheduleNext() {
+    return this._scheduleNext().catch(e => {
+      console.warn('scheduleNext', e && (e.message || e.name) || e);
+      if (this.nxt) return;
+      this.nextLoading = -1;
+      if (this.cur?.ended) this.finish();
+    });
+  }
+  async _scheduleNext() {
     const cur = this.cur; if (!cur) return;
     const my = ++this.nextToken;
     this.nextLoading = my;
@@ -436,7 +445,9 @@ export class Engine extends EventTarget {
     if (cf > 0.05) try { const k = t => this.norm ? normGain(t.loud) : 1; // громкость уже после выравнивания
       cf = smartCf(cf, loudness(cur.buf, cur.end - cf, cur.end) * k(cur.track), loudness(buf, d.head, d.head + cf) * k(next), cur.track.bpm, next.bpm); } catch {}
     // не раньше конца ручного перехода: две кривые на одном параметре браузер не примет
-    const at = Math.max(now + 0.1, cur.fadeEnd + 0.01, curEnd - cf);
+    let at = Math.max(now + 0.1, (cur.fadeEnd || 0) + 0.01, curEnd - cf);
+    if (!Number.isFinite(at)) at = now + 0.1; // на iPhone время деки бывает не числом — тогда склейка сразу после текущего
+    if (!Number.isFinite(cf)) cf = 0;
     cf = Math.max(0, Math.min(cf, curEnd - at)); // после перемотки к концу на полный переход может не хватить
     d.offset = d.head; d.startCtx = at;
     this.live.add(d);
