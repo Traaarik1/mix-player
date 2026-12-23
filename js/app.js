@@ -417,7 +417,8 @@ function allAlbums() {
 const albumByKey = k => findAlbum(allAlbums(), k);
 function albumGroups() {
   const q = query.toLowerCase();
-  return allAlbums().filter(g => g.ids.length > 1 || g.total > 1).filter(g => !q || (g.name + ' ' + g.artist).toLowerCase().includes(q))
+  // одна песня без трек-листа — обычно сингл, в список не берём; но альбом, вписанный человеком, показываем всегда
+  return allAlbums().filter(g => g.ids.length > 1 || g.total > 1 || g.list.some(t => t.albumBy)).filter(g => !q || (g.name + ' ' + g.artist).toLowerCase().includes(q))
     .sort((x, y) => y.ids.length - x.ids.length || ru(x.artist, y.artist));
 }
 const albumsLeft = () => { let n = 0; if (hunting) for (const t of tracks.values()) if (t.renew || wantsAlbum(t)) n++; return n; };
