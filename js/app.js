@@ -3,6 +3,7 @@ import { readTags, parseFileName } from './id3.js';
 import { searchItunes, searchDeezer, searchArtists, fetchArt, albumTracks, artistCatalog, artistTop, artistRelated, jsonp, deezerSimilarTracks } from './covers.js';
 import { Engine, EQ_BANDS, EQ_PRESETS } from './engine.js';
 import { findLyrics } from './lyrics.js';
+import { lyricScroller } from './lyscroll.js';
 import { withTimeout, withStall, netError } from './net.js';
 import { identify, cleanName, cleanTag, sameName, findOriginal, scoreCandidate, IDENT_VER } from './identify.js';
 import { buildTaste, nextWave, artistParts, creditsOf, soloArtists, sameTrack, analyzeAudio, normKey, artistAliases } from './wave.js';
@@ -1253,7 +1254,7 @@ async function playId(id, fade = 0, quiet = false) {
   const t = getT(id); if (!t) return false;
   stopPreview();
   try { await engine.play(t, { fade }); return true; }
-  catch (e) { if (quiet) { console.warn('skip', t.title, e.message); return false; } engine.settle(); toast(t.source === 'preview' ? 'Превью не загрузилось, проверь интернет' : t.downloaded ? 'Не получилось открыть этот файл' : 'Трек ещё не скачан, а Telegram сейчас недоступен'); console.error(e); return false; }
+  catch (e) { if (quiet) { console.warn('skip', t.title, e?.message || e); return false; } engine.settle(); toast(t.source === 'preview' ? 'Превью не загрузилось, проверь интернет' : t.downloaded ? 'Не получилось открыть этот файл' : 'Трек ещё не скачан, а Telegram сейчас недоступен'); console.error(e); return false; }
 }
 const SKIP_MAX = 300; // без связи недоступные треки отсеиваются мгновенно, поэтому можно дойти до скачанного далеко по списку
 async function playFromView(id) {
@@ -2688,7 +2689,8 @@ async function chanQueue() {
 }
 
 // ---------- текст песни ----------
-let lyricsOn = false, lyr = null, lyrFor = null, lyrLine = -1, lyrTouched = 0;
+let lyricsOn = false, lyr = null, lyrFor = null, lyrLine = -1, lyLines = [], lySpans = null;
+const lyView = lyricScroller($('#lyrics'), $('#lyBack'), { busy: () => !!layer.firstElementChild || !!String(getSelection()) });
 async function loadLyrics(force) {
   const t = engine.track; if (!t) return;
   if (!force && lyrFor === t.id) return;
@@ -2706,7 +2708,7 @@ async function loadLyrics(force) {
 }
 function paintLyrics(state) {
   const el = $('#lyrics'), msg = s => `<div class="msg">${s}</div>`;
-  el.classList.remove('plain'); lyrLine = -1;
+  el.classList.remove('plain'); lyrLine = -1; lySpans = null;
   if (state === 'loading') el.innerHTML = msg('Ищу текст…');
   else if (state === 'offline') el.innerHTML = msg('Текст загрузится, когда появится интернет.');
   else if (state === 'error') el.innerHTML = msg('Сервис текстов сейчас не отвечает. Попробуй чуть позже.');
@@ -2714,7 +2716,8 @@ function paintLyrics(state) {
   else if (lyr.instrumental) el.innerHTML = msg('Это инструментальный трек, слов нет.');
   else if (lyr.synced) el.innerHTML = lyr.synced.map((l, i) => `<p data-t="${l.t}"${l.text ? '' : ' class="gap"'}>${l.text ? esc(l.text) : '•••'}</p>`).join('') + '<div class="src">Удерживай строчку, чтобы добавить её в профиль. Текст: LRCLIB</div>';
   else { el.classList.add('plain'); el.innerHTML = lyr.plain.split('\n').map(s => `<p>${esc(s) || '&nbsp;'}</p>`).join('') + '<div class="src">Текст без привязки ко времени. Источник: LRCLIB</div>'; }
-  el.scrollTop = 0;
+  lyLines = [...el.querySelectorAll('p')];
+  lyView.reset();
   addTranslation();
 }
 // перевод под каждой строкой, если включён в настройках
@@ -2731,12 +2734,14 @@ async function addTranslation() {
   if (!tr) { try { tr = await translateLines(need, to); await db.put('kv', key, tr); } catch (e) { if (trFor === key) toast(e.message === 'limit' ? 'Лимит бесплатного перевода на сегодня исчерпан' : 'Перевод сейчас недоступен'); return; } }
   if (trFor !== key || engine.track?.id !== t.id) return;
   ps.forEach((p, i) => { if (tr[i] && tr[i] !== src[i]) p.insertAdjacentHTML('beforeend', `<small class="tr">${esc(tr[i])}</small>`); });
+  lyView.refresh();
 }
 // сдвиг текста у конкретного трека (кнопки «раньше / позже» в тексте)
 const lyOff = () => engine.track?.lyrOff || 0;
 // время каждого слова: из расширенного LRC, иначе равномерно по длине слов между строками
 function wordTimes(lines, i) {
   const l = lines[i]; if (l.words) return l.words;
+  if (!l.text) { const end = lines[i + 1]?.t ?? l.t + 3; return [0, 1, 2].map(k => ({ t: l.t + (end - l.t) * k / 3, w: '•' })); }
   const ws = l.text.split(/\s+/).filter(Boolean), end = Math.min(lines[i + 1]?.t ?? l.t + 4, l.t + Math.max(2, ws.length * .55));
   const tot = ws.reduce((a, w) => a + w.length + 2, 0); let acc = 0;
   return ws.map(w => { const t = l.t + (end - l.t) * acc / tot; acc += w.length + 2; return { t, w }; });
@@ -2747,13 +2752,14 @@ function tickLyrics(pos) {
   if (!lyricsOn || !lyr?.synced) return;
   const lines = lyr.synced;
   let i = -1; for (let k = 0; k < lines.length && lines[k].t <= pos + .25; k++) i = k;
-  if (i >= 0 && i === lyrLine) { const sp = $('#lyrics p.now')?.querySelectorAll('i[data-w]'); if (sp) for (const x of sp) x.classList.toggle('sung', +x.dataset.w <= pos + .1); return; }
-  if (i === lyrLine) return;
+  const sing = () => { if (lySpans) for (const x of lySpans) x.classList.toggle('sung', +x.dataset.w <= pos + .1); };
+  if (i === lyrLine) { sing(); return; }
   lyrLine = i;
-  const el = $('#lyrics'), ps = el.querySelectorAll('p');
+  const ps = lyLines;
   ps.forEach((p, k) => { p.classList.toggle('now', k === i); p.classList.toggle('past', k < i); });
-  if (i >= 0 && lines[i].text && ps[i] && !ps[i].querySelector('i[data-w]') && !whoSings(lines[i].text)) ps[i].innerHTML = wordTimes(lines, i).map(x => `<i data-w="${x.t}">${esc(x.w)}</i>`).join(' ') + (ps[i].querySelector('small.tr')?.outerHTML || '');
-  if (i >= 0 && Date.now() - lyrTouched > 3500) el.scrollTo({ top: ps[i].offsetTop - el.clientHeight * .38, behavior: 'smooth' });
+  if (i >= 0 && ps[i] && !ps[i].querySelector('i[data-w]') && !whoSings(lines[i].text)) ps[i].innerHTML = wordTimes(lines, i).map(x => `<i data-w="${x.t}">${esc(x.w)}</i>`).join(' ') + (ps[i].querySelector('small.tr')?.outerHTML || '');
+  lySpans = ps[i]?.querySelectorAll('i[data-w]'); sing();
+  lyView.advance();
 }
 let peekLine = -2;
 const lySyncHTML = () => { const o = lyOff(); return `<div class="lysync"><button type="button" data-lyoff="-0.5">Текст позже</button><span>${o ? (o > 0 ? '+' : '') + o.toFixed(1) + ' с' : 'Текст в такт'}</span><button type="button" data-lyoff="0.5">Текст раньше</button></div>`; };
@@ -2792,10 +2798,9 @@ function setLyrics(on) {
   for (const b of $$('[data-act=lyrics]')) b.classList.toggle('on', on);
   if (on) { $('#full').classList.add('open'); loadLyrics(); }
 }
-$('#lyrics').addEventListener('click', e => { if (String(getSelection())) return; const p = e.target.closest('p[data-t]'); if (p) { engine.seek(Math.max(0, +p.dataset.t - lyOff())); lyrTouched = 0; } });
+$('#lyrics').addEventListener('click', e => { if (String(getSelection())) return; const p = e.target.closest('p[data-t]'); if (p) { engine.seek(Math.max(0, +p.dataset.t - lyOff())); lyView.follow(); } });
 $('#lyPeek').addEventListener('click', e => { e.stopPropagation(); setLyrics(true); });
 $('#full').addEventListener('click', e => { if (String(getSelection())) return; if (lyricsOn && !e.target.closest('button, a, input, select, #lyrics, #lyPeek, [data-seek], .prog, .dialog')) setLyrics(false); });
-for (const ev of ['wheel', 'touchmove']) $('#lyrics').addEventListener(ev, () => lyrTouched = Date.now(), { passive: true });
 
 // ---------- профиль: цитаты, тир-листы, друзья ----------
 // Профиль лежит в mix-library.json в канале. Друг, у которого есть доступ к твоему каналу, читает этот же файл.
@@ -4470,29 +4475,3 @@ new MutationObserver(() => { const open = $('#full').classList.contains('open'),
 
 // без сети нескачанные треки сыграть нельзя — показываем их бледными заранее
 { const net = () => document.body.classList.toggle('offline', !navigator.onLine); addEventListener('online', net); addEventListener('offline', net); net(); }
-
-// Текст песни «цилиндром»: строки в середине ровные, к верху и низу загибаются от зрителя
-{
-  const box = document.getElementById('lyrics');
-  const calm = matchMedia('(prefers-reduced-motion: reduce)');
-  let raf = 0;
-  const bend = () => {
-    raf = 0;
-    if (!box || box.hidden || calm.matches || box.classList.contains('plain')) return;
-    // центр изгиба — сама текущая строка, чтобы верх и низ загибались одинаково
-    const h = box.clientHeight, now = box.querySelector('p.now'), mid = now ? now.offsetTop + now.offsetHeight / 2 : box.scrollTop + h * .4;
-    for (const p of box.children) {
-      if (p.tagName !== 'P') continue;
-      const c = p.offsetTop + p.offsetHeight / 2, raw = (c - mid) / (h * .45);
-      if (Math.abs(raw) > 1.4) { if (p.style.transform) p.style.transform = ''; continue; }
-      const a = Math.max(0, Math.abs(raw) - .25) / .75, d = Math.sign(raw) * Math.min(1.2, a);
-      // без 3D-перспективы: строка сжимается по высоте (как на барабане) и чуть по ширине от левого края — ровно, без перекоса
-      const k = Math.abs(d), sy = Math.cos(k * 1.05), sx = 1 - k * .1;
-      p.style.transform = d ? `translateY(${(-Math.sign(d) * k * k * 14).toFixed(1)}px) scale(${sx.toFixed(3)}, ${sy.toFixed(3)})` : '';
-    }
-  };
-  const ask = () => { if (!raf) raf = requestAnimationFrame(bend); };
-  box?.addEventListener('scroll', ask, { passive: true });
-  addEventListener('resize', ask);
-  new MutationObserver(ask).observe(box, { childList: true, attributes: true, attributeFilter: ['hidden', 'class'] });
-}

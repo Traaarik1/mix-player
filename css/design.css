@@ -755,8 +755,6 @@ span.cov { background: hsl(var(--ch) 18% 14%) !important; color: hsl(var(--ch) 5
 @media (prefers-reduced-motion: reduce) { .orb.vinyl.spin, .orb.vinyl.spin svg, .main.vin .shelf > *, .main.vin .shelfrow > *, .main.vin .albums > * { animation: none; } }
 
 /* текст песни можно выделять: слова, строки, копировать */
-#lyrics, #lyrics p { -webkit-user-select: text !important; user-select: text !important; -webkit-touch-callout: default; touch-action: pan-y; }
-#lyrics ::selection { background: hsl(var(--h) var(--s) 70% / .45); color: #fff; }
 
 /* большой плеер: редакционная иерархия */
 .ftitle { font-size: clamp(34px, 4.4vw, 68px) !important; line-height: .95 !important; letter-spacing: -.035em !important; text-wrap: balance; }
@@ -806,22 +804,14 @@ body.hasart .fullbg > :not(.fxart), body.hasart #fx > :not(.fxart) { display: no
 @media (max-width: 760px) and (max-height: 900px) { .full .fart, .full .np-cover { max-height: 38vh; } }
 
 /* текст по словам: спетые слова горят, остальные строки приглушены */
-#lyrics p.now i { font-style: normal; color: rgb(255 255 255 / .38); transition: color .18s var(--ease-out); }
-#lyrics p.now i.sung { color: #fff; }
 /* сдвиг текста у трека, если он идёт не в такт */
 .lysync { position: sticky; bottom: 0; display: flex; align-items: center; justify-content: center; gap: 10px; padding: 12px 0 6px; font-size: 12px; color: var(--mist); background: rgb(10 10 12 / .55); backdrop-filter: blur(12px); border-radius: 14px; }
 .lysync button { font: inherit; color: var(--ink, #fff); background: rgb(255 255 255 / .08); border: 1px solid rgb(255 255 255 / .1); border-radius: 999px; padding: 6px 12px; cursor: pointer; }
 .lysync button:active { transform: scale(.96); }
 .lysync span { min-width: 84px; text-align: center; font-variant-numeric: tabular-nums; }
-@media (prefers-reduced-motion: reduce) { #lyrics p.now i { transition: none; } }
-#lyrics p small.tr { display: block; margin-top: 4px; font-size: .62em; font-weight: 400; line-height: 1.35; color: rgb(255 255 255 / .5); letter-spacing: 0; }
-#lyrics p.now small.tr { color: rgb(255 255 255 / .75); }
 .lysync { display: none !important; }
 /* фон не двигается: дрейф выглядел как тряска */
 .fxart canvas, .fxart.in canvas { animation: artin 1.2s var(--ease-out) both !important; inset: 0 !important; width: 100% !important; height: 100% !important; }
-/* цилиндр: перспектива у контейнера, строки поворачиваются вокруг своей середины */
-#lyrics:not(.plain) { perspective: none; }
-#lyrics:not(.plain) p { transform-origin: 0 50%; will-change: transform; }
 
 /* тема «Солнце» */
 .fxsun { position: absolute; inset: 0; pointer-events: none; overflow: hidden; z-index: 3; }
@@ -895,3 +885,54 @@ body.noplay .full.open #stack, body.noplay .full.open #stack > :first-child { an
 .stack > .emptyplayer { box-shadow: none !important; transform: none !important; }
 body.noplay #fLike, body.noplay #fAdd { visibility: hidden; }
 body.pmode.noplay #fTitle { font-size: 28px !important; line-height: 1.2; -webkit-line-clamp: unset !important; white-space: normal !important; overflow-wrap: normal; word-break: normal; hyphens: none; }
+
+/* ---------- текст песни: всё в одном месте (логика — js/lyscroll.js) ---------- */
+.lyrics { position: relative; height: min(76vh, 720px); overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none; justify-self: stretch; touch-action: pan-y; container-type: inline-size;
+  -webkit-mask-image: linear-gradient(transparent, #000 13%, #000 85%, transparent); mask-image: linear-gradient(transparent, #000 13%, #000 85%, transparent); }
+.lyrics::-webkit-scrollbar { display: none; }
+/* поля сверху и снизу — чтобы первая и последняя строки тоже вставали на место поющейся */
+.lyrics::before { content: ""; display: block; height: 38%; }
+.lyrics::after { content: ""; display: block; height: 56%; }
+.lyrics.plain::before, .lyrics:not(:has(p))::before { height: 12%; }
+.lyrics.plain::after { height: 18%; }
+.lyrics p { margin: 0 0 .6em; font: 700 clamp(23px, 8.2cqi, 42px)/1.22 var(--ui); letter-spacing: -.02em; color: rgb(255 255 255 / .36); cursor: pointer; transform-origin: 0 50%; overflow-wrap: break-word;
+  -webkit-user-select: text; user-select: text; transition: color .3s var(--ease-out); }
+.lyrics i { font-style: normal; transition: color .2s var(--ease-out); }
+.lyrics p.now { color: #fff; }
+.lyrics p.now i:not(.sung) { color: rgb(255 255 255 / .56); }
+.lyrics p.gap { letter-spacing: .2em; }
+@media (hover: hover) { .lyrics p[data-t]:hover { color: rgb(255 255 255 / .78); } .lyrics p.now:hover { color: #fff; } }
+/* листаешь сам — все строки читаются, а не только текущая */
+.lyrics.free p { color: rgb(255 255 255 / .74); }
+.lyrics.free p.now, .lyrics.free p.now i { color: #fff; }
+.lyrics.plain p { font-size: clamp(18px, 1.8vw, 24px); font-weight: 600; line-height: 1.45; margin-bottom: .1em; color: rgb(255 255 255 / .84); cursor: default; }
+.lyrics p small.tr { display: block; margin-top: 4px; font-size: .62em; font-weight: 400; line-height: 1.35; color: rgb(255 255 255 / .5); letter-spacing: 0; }
+.lyrics p.now small.tr, .lyrics.free small.tr { color: rgb(255 255 255 / .75); }
+.lyrics .msg { color: var(--mist); font: 600 18px var(--ui); }
+.lyrics .src { margin-top: 2em; font: 500 12px var(--ui); color: var(--mist); }
+.lyrics ::selection { background: hsl(var(--h) var(--s) 70% / .45); color: #fff; }
+/* заворот у краёв: зависит только от места на экране, поэтому посередине строки всегда ровные */
+@supports (animation-timeline: view()) {
+  @media (prefers-reduced-motion: no-preference) {
+    .lyrics p[data-t] { animation: lycurl 1ms linear both; animation-timeline: view(); }
+  }
+}
+@keyframes lycurl {
+  0% { transform: translateY(-12px) scale(.92, .56); animation-timing-function: ease-out; }
+  26%, 74% { transform: none; }
+  74% { animation-timing-function: ease-in; }
+  100% { transform: translateY(12px) scale(.92, .56); }
+}
+@media (min-width: 761px) { .full.ly { grid-template-columns: minmax(0, 1.4fr) minmax(280px, 1fr); gap: 48px; } .full.ly .lyrics { grid-area: 1 / 1; } .full.ly .fmeta { grid-area: 1 / 2; } }
+.lyback { grid-area: 1 / 1; align-self: end; justify-self: center; z-index: 2; display: inline-flex; align-items: center; gap: 8px; height: 40px; margin: 0 0 14px; padding: 0 18px 0 14px; border: 0; border-radius: 999px;
+  background: #fff; color: #0c0b10; font: 600 14px var(--ui); cursor: pointer; box-shadow: 0 8px 24px rgb(0 0 0 / .4); animation: lyback .24s var(--ease-out); }
+.lyback[hidden] { display: none; }
+.lyback svg { width: 18px; height: 18px; fill: currentColor; transition: transform .2s var(--ease-out); }
+.lyback.up svg { transform: rotate(180deg); }
+@keyframes lyback { from { opacity: 0; transform: translateY(10px); } }
+@media (max-width: 760px) {
+  .full.ly { overflow: hidden; }
+  .full.ly .lyrics { flex: 1 1 0; min-height: 0; height: auto; }
+  .full.ly .fmeta { flex: 0 0 auto; }
+  .lyback { align-self: center; margin: -74px 0 14px; flex: none; }
+}

@@ -246,19 +246,6 @@ input[type=range]::-moz-range-thumb { width: 12px; height: 12px; border: 0; bord
 
 /* ---------- текст песни ---------- */
 .full.ly .stack { display: none; }
-.lyrics { position: relative; height: min(76vh, 720px); overflow-y: auto; scrollbar-width: none; justify-self: stretch;
-  -webkit-mask-image: linear-gradient(transparent, #000 14%, #000 80%, transparent); mask-image: linear-gradient(transparent, #000 14%, #000 80%, transparent);
-  padding: 30vh 0; }
-.lyrics::-webkit-scrollbar { display: none; }
-.lyrics p { margin: 0 0 .55em; font: 800 clamp(22px, 2.5vw, 36px)/1.22 var(--ui); letter-spacing: -.5px; color: rgb(255 255 255 / .34);
-  cursor: pointer; transition: color .35s, transform .35s var(--ease), filter .35s; transform-origin: left center; }
-.lyrics p:hover { color: rgb(255 255 255 / .7); }
-.lyrics p.past { color: rgb(255 255 255 / .55); }
-.lyrics p.now { color: var(--paper); transform: scale(1.03); text-shadow: 0 0 30px hsl(var(--h) var(--s) 70% / .45); }
-.lyrics p.gap { font-size: 22px; letter-spacing: 6px; }
-.lyrics.plain p { cursor: default; color: rgb(255 255 255 / .8); font-size: clamp(18px, 1.8vw, 24px); font-weight: 700; }
-.lyrics .msg { color: var(--mist); font: 600 18px var(--ui); }
-.lyrics .src { margin-top: 2em; font: 500 12px var(--ui); color: var(--mist); }
 .ib[data-act=lyrics].on { color: var(--accent); }
 
 /* ---------- авторы и сортировка ---------- */
@@ -359,8 +346,6 @@ body.playing .orb.live i:nth-child(2) { animation: orbB 2.6s infinite ease-in-ou
 
 @media (max-width: 900px) {
   .full.ly { grid-template-rows: minmax(0, 1fr) auto; }
-  .lyrics { height: 100%; min-height: 40vh; padding: 16vh 0; }
-  .lyrics p { font-size: 24px; }
   .full.ly .fartist { margin-bottom: 14px; }
   .full.ly .ftitle { font-size: 24px; letter-spacing: -.6px; }
   .full.ly .fnext, .full.ly .label { display: none; }
@@ -478,7 +463,6 @@ body.playing .orb.live i:nth-child(2) { animation: orbB 2.6s infinite ease-in-ou
   background: conic-gradient(from 0deg, hsl(var(--h) 90% 70%), transparent 30%, hsl(calc(var(--h) + 70) 90% 60%), transparent 70%, hsl(var(--h) 90% 70%)); animation: spin 38s linear infinite; }
 body:not(.playing) .full::before { animation-play-state: paused; }
 .full { touch-action: none; }
-.lyrics { touch-action: pan-y; }
 .fextra { display: none; }
 .grab { display: none; }
 
@@ -593,7 +577,6 @@ body.playing .orb.live::after { animation: orbRing 2.6s 1.3s infinite ease-out; 
   .fnext .cov { width: 36px; height: 36px; }
   .vizfull { height: 26%; opacity: .7; }
   .full.ly .fmeta .label, .full.ly .fadd, .full.ly .fextra, .full.ly .fnext { display: none; }
-  .full.ly .lyrics { flex: 1; min-height: 0; height: auto; padding: 14dvh 0; }
 
   /* всё всплывающее выезжает снизу */
   #layer:has(.menu)::before, #layer:has(.pop)::before { content: ""; position: fixed; inset: 0; z-index: 24; background: rgb(8 5 16 / .5); animation: fade .2s; }
@@ -696,9 +679,6 @@ body:not(.playing) .stack { transform: none; }
 .artist .cov { box-shadow: none; }
 .fix .new { box-shadow: none; }
 .sug .art-wrap img { transition: none; }
-.lyrics { -webkit-mask-image: none; mask-image: none; }
-.lyrics p { transition: color .2s; }
-.lyrics p.now { transform: none; text-shadow: none; }
 .mic.on::before, .mic.on::after { display: none; }
 
 @media (max-width: 900px) {
@@ -767,7 +747,6 @@ body:not(.playing) .stack { transform: none; }
 .row:active, .sug:active { transform: scale(.985); }
 .tabs button svg { transition: transform .25s cubic-bezier(.3, 1.5, .5, 1); }
 .like.on svg { animation: popIn .2s ease-out; }
-.lyrics p { transition: color .25s ease-out, opacity .25s; }
 @media (max-width: 900px) {
   .menu, .addmenu, .pop { animation: sheetIn .28s cubic-bezier(.22, 1, .36, 1); }
   .dialog { animation: sheetIn .3s cubic-bezier(.22, 1, .36, 1); }
@@ -1259,9 +1238,6 @@ body::after { content: ""; position: fixed; inset: 0; pointer-events: none; z-in
 .fyshelf .shelf { display: flex; gap: 12px; overflow-x: auto; scrollbar-width: none; scroll-snap-type: x mandatory; }
 .fyshelf .tile { flex: 0 0 132px; scroll-snap-align: start; }
 /* 9: текст песни на весь экран — крупнее, мягкие края */
-.full.ly .lyrics { -webkit-mask: linear-gradient(transparent, #000 14%, #000 86%, transparent); mask: linear-gradient(transparent, #000 14%, #000 86%, transparent); }
-@media (min-width: 901px) { .full.ly .lyrics p { font-size: clamp(28px, 3.2vw, 46px); } }
-.lyrics p.now { color: #fff; text-shadow: 0 0 24px color-mix(in srgb, var(--c1) 70%, transparent); }
 /* боковая панель */
 @media (min-width: 901px) {
   .rail { background: linear-gradient(180deg, color-mix(in srgb, var(--c1) 12%, rgb(255 255 255 / .03)), rgb(255 255 255 / .02)); border-right: 1px solid rgb(255 255 255 / .06); backdrop-filter: blur(18px); }
@@ -1462,9 +1438,6 @@ input[type=search], .search input, select { border-radius: 12px !important; back
 input[type=search]:focus, .search input:focus, select:focus { border-color: color-mix(in srgb, var(--c1) 55%, transparent) !important; outline: none; }
 
 /* текст песни: контрастный, но не слепящий */
-.lyrics p { color: rgb(233 228 238 / .3); text-shadow: 0 2px 8px rgb(0 0 0 / .35); }
-.lyrics p.past { color: rgb(233 228 238 / .45); }
-.lyrics p.now { color: #F3EFF6 !important; text-shadow: 0 2px 10px rgb(0 0 0 / .45) !important; }
 .head h1, .head h1 * { text-shadow: none !important; }
 /* телефон: мини-плеер — ровные кнопки с промежутком, play отдельной шайбой, без залипшего hover */
 @media (max-width: 900px) {

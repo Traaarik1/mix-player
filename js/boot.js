@@ -46,6 +46,7 @@
     show(e.message + (e.filename ? ' (' + e.filename.split('/').pop() + ':' + e.lineno + ')' : ''));
   }, true);
   addEventListener('unhandledrejection', function (e) {
+    if (e.reason == null) { log('warn', 'Операция оборвалась без объяснения (обычно iPhone усыпил приложение)'); return; } // пустая ошибка Safari: показывать человеку нечего
     var n = e.reason && e.reason.name;
     if (n === 'AbortError' || n === 'NotAllowedError' || n === 'NotSupportedError') return; // браузер прервал звук — это не поломка
     // фоновый модуль (распознавание по звуку, перевод, обои) не подгрузился — плеер работает, просто пишем в журнал

@@ -255,13 +255,25 @@ export class Engine extends EventTarget {
     let target = this.ctx;
     if (rate !== this.ctx.sampleRate) try { target = new OfflineAudioContext(2, 1, rate); } catch {}
     // По одному: параллельное декодирование роняет вкладку на iOS (webkit.org/b/227636)
-    const run = this.decodeQ.then(() => new Promise((res, rej) => {
-      if (!this.wanted(track)) { ab = null; rej(this.stale()); return; }
-      const t = setTimeout(() => rej(new Error('декодирование зависло')), DECODE_TIMEOUT);
-      target.decodeAudioData(ab).then(res, rej).finally(() => clearTimeout(t));
-    }));
-    this.decodeQ = run.catch(noop);
-    const buf = await run;
+    const unpack = () => {
+      const run = this.decodeQ.then(() => new Promise((res, rej) => {
+        if (!this.wanted(track)) { ab = null; rej(this.stale()); return; }
+        const t = setTimeout(() => rej(new Error('декодирование зависло')), DECODE_TIMEOUT);
+        // Safari при неудаче отдаёт пустую ошибку (null): дальше все ждут настоящую
+        target.decodeAudioData(ab).then(res, e => rej(e || Object.assign(new Error('телефон не смог распаковать файл'), { code: 'decode' }))).finally(() => clearTimeout(t));
+      }));
+      this.decodeQ = run.catch(noop);
+      return run;
+    };
+    let buf;
+    try { buf = await unpack(); }
+    catch (e) {
+      if (e.code === 'stale' || !this.wanted(track)) throw e;
+      // чаще всего это нехватка памяти на телефоне: отпускаем лишнее, читаем файл заново и пробуем ещё раз
+      this.spare(track.id);
+      ab = await (await this.load(track)).arrayBuffer();
+      buf = await unpack();
+    }
     this.sizes.set(track.id, buf.length * buf.numberOfChannels * 4);
     if (!track.bounds || track.bpm === undefined || !track.loud || track.peaks?.length !== WAVE_N) {
       if (track.peaks?.length !== WAVE_N) try { track.peaks = peaksOf(buf); } catch {}
@@ -283,6 +295,11 @@ export class Engine extends EventTarget {
       this.cache.delete(id);
       total -= this.sizes.get(id) || 0; this.sizes.delete(id);
     }
+  }
+
+  // Отпустить из памяти всё, кроме того, что звучит и что нужно прямо сейчас
+  spare(keepId) {
+    for (const id of [...this.cache.keys()]) if (id !== this.cur?.track.id && id !== this.nxt?.deck.track.id && id !== keepId) { this.cache.delete(id); this.sizes.delete(id); }
   }
 
   deck(track, buf) {
@@ -311,6 +328,8 @@ export class Engine extends EventTarget {
 
   // Очередь кончилась. Контекст ставим на паузу, чтобы перемотка не запустила звук при кнопке «пауза» на экране.
   finish() {
+    // Дальше есть что играть, просто оно не успело подготовиться: поток не гасим — с погашенным экраном iPhone не даст включить его снова
+    if (this.cur && this.getNext(this.cur.track)) { this.emit('ended'); return; }
     this.paused = true; this.hold = true;
     this.outEl?.pause();
     this.ctx.suspend().catch(noop);
@@ -321,7 +340,11 @@ export class Engine extends EventTarget {
   settle() {
     if (this.paused || (this.cur && !this.cur.ended)) return;
     if (this.nxt) { if (this.ctx.currentTime >= this.nxt.at) return; this.cancelNext(); } // иначе он внезапно заиграл бы по старому расписанию
-    this.paused = true; this.emit('state');
+    this.paused = true;
+    this.outEl?.pause();
+    if (this.softMode() && this.cur) { this.softPos = 0; this.hold = false; this.sleepLater(); } // как на паузе: с погашенным экраном выключенный поток уже не включить
+    else { this.hold = true; this.ctx.suspend().catch(noop); }
+    this.emit('state');
   }
 
   // iOS пускает звук только внутри жеста, а до resume() в play() идёт долгий await: будим контекст сразу.
@@ -353,7 +376,7 @@ export class Engine extends EventTarget {
       }
     }, fade > 0 ? 250 : 0); // скип (без перехода) — старый глушим сразу, даже при очень быстром перелистывании
     try { buf = await this.decode(track); }
-    catch (e) { clearTimeout(hush); if (my !== this.token || e.code === 'stale') return; this.pending = null; throw e; }
+    catch (e) { clearTimeout(hush); if (my !== this.token || e?.code === 'stale') return; this.pending = null; throw e; }
     clearTimeout(hush); // пока грузилось, уже переключили дальше
     if (my !== this.token) return;
     this.pending = null;
@@ -431,7 +454,7 @@ export class Engine extends EventTarget {
       catch (e) {
         if (my !== this.nextToken) return;
         // «уже не нужен» пришло от прежнего запроса, а трек нужен снова: просим ещё раз, иначе очередь встанет
-        if (e.code === 'stale') buf = await this.decode(next).catch(noop) || null;
+        if (e?.code === 'stale') buf = await this.decode(next).catch(noop) || null;
         else console.warn('next track', next.title, e);
       }
       if (my !== this.nextToken) return;
@@ -540,8 +563,9 @@ export class Engine extends EventTarget {
       const p = this.pending;
       return this.play(p.track, { offset: p.offset }).catch(e => { console.warn('resume', e); this.settle(); this.emit('ended'); });
     }
+    if (!this.cur) { this.emit('state'); return; } // играть нечего: кнопка не должна показывать «играет»
     this.hold = false; this.resumeAfter = 0;
-    if (this.softPos != null && this.cur) { // трек сняли при паузе: ставим с того же места
+    if (this.softPos != null) { // трек сняли при паузе: ставим с того же места
       const pos = this.softPos; this.softPos = null; clearTimeout(this.softTimer);
       return this.play(this.cur.track, { offset: pos });
     }
@@ -580,12 +604,16 @@ export class Engine extends EventTarget {
       for (const t of new Set([this.cur, ...this.tails, ...this.live])) { if (!t) continue; this.live.delete(t); t.src.onended = null; try { t.src.stop(); } catch {} }
       this.tails.clear(); this.fade = null;
       this.outEl?.pause();
-      clearTimeout(this.softTimer);
-      this.softTimer = setTimeout(() => { if (this.paused && this.softPos != null) { this.hold = true; this.ctx.suspend().catch(noop); } }, 600000);
+      this.sleepLater();
       return;
     }
     this.outEl?.pause();
     try { await this.ctx.suspend(); } catch {}
+  }
+  // долгая пауза на iPhone: через 10 минут поток всё же выключаем ради батареи
+  sleepLater() {
+    clearTimeout(this.softTimer);
+    this.softTimer = setTimeout(() => { if (this.paused && this.softPos != null) { this.hold = true; this.ctx.suspend().catch(noop); } }, 600000);
   }
   toggle() { return this.paused ? this.resume() : this.pause(); }
 
