@@ -1,15 +1,17 @@
-// Сверка по звуку без ключей: отпечаток своего файла сравниваем с 30-секундным превью из каталога iTunes.
-// Совпало — значит, это действительно та песня, и можно брать её название и оригинальную обложку.
-import { searchItunes, searchDeezer, norm } from './covers.js';
-import { scoreCandidate, cleanName, toCyrillic } from './identify.js';
+// Сверка по звуку без ключей: отпечаток своего файла сравниваем с 30-секундными фрагментами из каталогов iTunes и Deezer.
+// Совпало — значит, это действительно та запись, и можно брать её название.
+import { searchItunes, searchDeezer } from './covers.js';
+import { fit, readings } from './identify.js';
+import { officialName, sameArtist, splitVersion } from './names.js';
 
-export const SOUND_V = 2; // 2: сверка ещё и с Deezer
-export const MATCH = .7; // доля совпавших бит; у разных песен около .5
-export const SURE = .9;  // почти полное совпадение — дальше можно не искать
+export const SOUND_V = 3; // 3: переименовать может только та же запись; похожий бит и концертная версия — больше нет
+// Доля совпавших бит. Замер на 98 фрагментах из двух каталогов: та же запись — .90–1, другая версия той же песни — .55–.80, чужая песня — до .60
+export const SAME = .88;
+export const LIKE = .64; // та же песня в другой записи: хватает, только чтобы подтвердить то, что и так написано
 
 const pop = x => { x -= (x >>> 1) & 0x55555555; x = (x & 0x33333333) + ((x >>> 2) & 0x33333333); return (((x + (x >>> 4)) & 0x0f0f0f0f) * 0x01010101) >>> 24; };
 
-// Превью — кусок из середины песни: двигаем его по всему треку и берём лучшее наложение
+// Фрагмент — кусок из середины песни: двигаем его по всему треку и берём лучшее наложение
 export function similarity(track, part) {
   if (!track?.length || !part?.length) return 0;
   const need = Math.min(part.length, 80); // хотя бы ~10 секунд общего звука
@@ -22,55 +24,56 @@ export function similarity(track, part) {
   return best;
 }
 
-// t — трек, blob — его файл. Возвращает { st: 'ok', cand, s } | { st: 'mismatch' } | { st: 'unknown' }
+// Что решить по сверенным фрагментам: hits — [{ c, s, ok }], где ok — «в каталоге написано то же, что и у нас»
+export function verdict(hits, known) {
+  const top = l => l.sort((x, y) => y.s - x.s)[0], best = top([...hits]), mine = top(hits.filter(h => h.ok));
+  if (mine?.s >= SAME) return { st: 'ok', cand: mine.c, s: mine.s, same: true };
+  if (best?.s >= SAME) return { st: 'ok', cand: best.c, s: best.s, same: true }; // запись узнали точно, а подписана она иначе
+  if (mine?.s >= LIKE) return { st: 'ok', cand: mine.c, s: mine.s, same: false };
+  // в каталоге есть ровно такая песня, но звучит она иначе — название у файла, скорее всего, неверное
+  return { st: known ? 'mismatch' : 'unknown' };
+}
+
+// Как подписать трек после сверки: запись та же — как в каталоге (вместе с «Live» или без него), другая запись той же песни — оставляем, как было
+export const soundName = (t, r) => r.same ? officialName({ title: splitVersion(t.title).base, artist: t.artist }, r.cand) : { title: t.title, artist: t.artist };
+
+// t — трек, blob — его файл. Возвращает { st: 'ok', cand, s, same } | { st: 'mismatch' } | { st: 'unknown' }
 export async function checkSound(t, blob, { rawPrint, maxPreviews = 30 } = {}) {
   const mine = await rawPrint(blob, 420);
   if (!mine?.length) return { st: 'unknown' };
-  const tried = new Set();
-  let catalogKnows = false, best = null;
-  const hits = [];
-  // Одна запись бывает подписана в каталогах по-разному («Платина — Генг» и «ДРЕЙНЕР — Генг»): из совпавших по звуку берём ту, что ближе к исходному названию
-  const own = t.orig ? `${t.orig.artist} - ${t.orig.title}` : `${t.artist} - ${t.title}`;
-  const agree = c => (t.artist || t.orig?.artist) ? scoreCandidate(own, c, 0) >= .78 : false;
-  // Похожие песни (тот же бит, тот же продюсер) тоже набирают .7+, поэтому берём не первую подходящую, а самую похожую
-  async function tryList(query, list, take) {
-    const ranked = list.filter(c => c.preview).map(c => ({ c, n: scoreCandidate(query, c, t.duration || 0) })).sort((a, b) => b.n - a.n);
-    for (const { c, n } of ranked.slice(0, take)) {
+  const src = t.orig ? { ...t, title: t.orig.title, artist: t.orig.artist } : t; // сверяем с тем, что было написано у файла
+  const rs = readings(src), now = t.orig ? readings({ title: t.title, artist: t.artist, duration: t.duration }) : [], own = [...rs, ...now].filter(r => r.artist);
+  const tried = new Set(), hits = [];
+  let known = false;
+  // Одна запись бывает подписана в каталогах по-разному («Платина — Генг» и «ДРЕЙНЕР — Генг»): из совпавших берём ту, что ближе к исходному названию
+  async function tryList(r, list, take) {
+    const ranked = list.filter(c => c.preview).map(c => ({ c, f: fit(r, c) })).sort((a, b) => b.f.score - a.f.score);
+    for (const { c } of ranked.slice(0, take)) {
       if (tried.has(c.preview) || tried.size >= maxPreviews) continue;
       tried.add(c.preview);
-      if (n >= .78) catalogKnows = true;
       const pb = await fetch(c.preview).then(r => r.ok ? r.blob() : null).catch(() => null);
       const pf = pb ? await rawPrint(pb, 40).catch(() => null) : null;
-      const s = pf ? similarity(mine, pf) : 0;
-      if (s >= MATCH) { hits.push({ c, s, ok: agree(c) }); if (!best || s > best.s) best = { c, s }; }
-      if (s >= SURE && agree(c)) return { c, s };
+      if (!pf?.length) continue;
+      const s = similarity(mine, pf), fits = own.map(o => fit(o, c)), ok = fits.some(f => f.text);
+      // студийная песня той же длины обязана совпасть; концертных записей, ремиксов и каверов у одной песни много — по ним ничего не решаем
+      if (fits.some(f => f.sure) && !splitVersion(c.title).kinds.length && Math.abs((t.duration || 0) - c.duration) <= 4) known = true;
+      hits.push({ c, s, ok });
+      if (ok && s >= SAME) return true;
     }
-    return null;
+    return false;
   }
-  // «Ispoved'» в базе AcoustID — это «Исповедь»: ищем и кириллицей
-  const latin = s => /[a-z]/i.test(s) && !/[а-яё]/i.test(s);
-  const cyr = t.title && latin(t.title) ? `${t.artist || ''} ${toCyrillic(t.title.replace(/['’]/g, 'ь'))}`.trim() : '';
-  const cap = String(t.caption || '').split('\n').map(x => cleanName(x)).find(x => /\S\s+[-–—]\s+\S/.test(x) && x.length < 120) || '';
-  const queries = [t.artist && t.title ? `${t.artist} ${t.title}` : '', cyr, cap, cleanName(t.fileName || ''), t.title, t.artist].filter(Boolean);
-  for (const q of [...new Set(queries)]) {
-    // по названию хватит пары лучших версий; по одному артисту перебираем больше его песен
-    const take = q === t.artist ? 12 : 3;
-    // три каталога по очереди: iTunes (Россия), Deezer (там больше русского рэпа), iTunes (США)
-    for (const src of ['RU', 'DZ', 'US']) {
-      let list = src === 'DZ'
-        ? await searchDeezer(q, q === t.artist ? 50 : 10).catch(() => [])
-        : await searchItunes(q, q === t.artist ? 50 : 10, src).catch(() => []);
-      if (q === t.artist) list = list.filter(c => norm(c.artist).includes(norm(t.artist))); // только песни этого артиста
-      const hit = await tryList(q, list, take);
-      if (hit) return { st: 'ok', cand: hit.c, s: hit.s };
-      if (tried.size >= maxPreviews) break;
-      if (src === 'DZ' && list.length) break; // в Deezer нашлось — американский iTunes не нужен
+  const lone = t.artist ? [{ artist: '', title: t.artist, duration: t.duration || 0, all: true }] : []; // напоследок — просто песни этого артиста
+  for (const r of [...rs, ...lone]) {
+    if (r.all && hits.some(h => h.s >= SAME)) break;
+    const q = `${r.artist} ${r.title}`.trim(), take = r.all ? 12 : 3;
+    // три каталога по очереди: Deezer (быстрый, много русского рэпа), iTunes (Россия), iTunes (США)
+    for (const from of ['DZ', 'RU', 'US']) {
+      let list = from === 'DZ' ? await searchDeezer(q, r.all ? 50 : 10).catch(() => []) : await searchItunes(q, r.all ? 50 : 10, from).catch(() => []);
+      if (r.all) list = list.filter(c => sameArtist(c.artist, t.artist));
+      if (await tryList(r, list, take)) return verdict(hits, known);
+      if (tried.size >= maxPreviews || hits.some(h => h.s >= SAME)) break; // запись уже узнали, осталось найти её под своим именем
     }
     if (tried.size >= maxPreviews) break;
   }
-  const mineName = hits.filter(h => h.ok && h.s >= best?.s - .1).sort((x, y) => y.s - x.s)[0];
-  if (mineName) return { st: 'ok', cand: mineName.c, s: mineName.s };
-  if (best) return { st: 'ok', cand: best.c, s: best.s };
-  // В каталоге есть песня с таким названием, но звучит она иначе — название у файла, скорее всего, неверное
-  return { st: catalogKnows ? 'mismatch' : 'unknown' };
+  return verdict(hits, known);
 }

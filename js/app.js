@@ -1,11 +1,14 @@
 import * as db from './db.js';
-import { readTags, parseFileName } from './id3.js';
+import { readTags } from './id3.js';
 import { searchItunes, searchDeezer, searchArtists, fetchArt, albumTracks, artistCatalog, artistTop, artistRelated, jsonp, deezerSimilarTracks } from './covers.js';
 import { Engine, EQ_BANDS, EQ_PRESETS } from './engine.js';
 import { findLyrics } from './lyrics.js';
 import { lyricScroller } from './lyscroll.js';
 import { withTimeout, withStall, netError } from './net.js';
-import { identify, cleanName, cleanTag, sameName, findOriginal, scoreCandidate, IDENT_VER } from './identify.js';
+import { identify, findCover, fit, readings, scoreCandidate, sameName, IDENT_VER } from './identify.js';
+import { albumKeyOf, albumName, cleanName, cleanTag, officialName, parseFileName, sameSong, trashAlbum } from './names.js';
+import { findRelease } from './release.js';
+import { applyRelease, clearAlbum, findAlbum, genreOf, groupAlbums, needsAlbum, tagAlbumOf } from './albums.js';
 import { buildTaste, nextWave, artistParts, creditsOf, soloArtists, sameTrack, analyzeAudio, normKey, artistAliases } from './wave.js';
 import { fetchSuggestions } from './similar.js';
 import { buildDayMix, weave, mixDay, dayRng, DAY_MIX } from './daymix.js';
@@ -15,7 +18,7 @@ import { openMini, canMini } from './mini.js';
 import { setupGestures, setupRowSwipe, setupEdgeBack } from './gestures.js';
 import { setLang, defaultLang } from './i18n.js';
 import { count, countOf, dashboard, GC } from './counter.js';
-import { checkSound, SOUND_V } from './soundcheck.js';
+import { checkSound, soundName, SAME, SOUND_V } from './soundcheck.js';
 
 const $ = (s, el = document) => el.querySelector(s);
 const $$ = (s, el = document) => [...el.querySelectorAll(s)];
@@ -45,8 +48,8 @@ let curId = null;
 
 let cloud = null;           // синхронизация через Telegram, создаётся после входа
 // после любого изменения трека перерисовываем его строку, чтобы название было одинаковым везде
-const rowDirty = new Set(); let rowFlush = 0;
-const saveTrack = t => { if (t.source === 'preview') return Promise.resolve(); const { dlp, ...rest } = t; cloud?.schedule();
+const rowDirty = new Set(); let rowFlush = 0, albumMemo = null; // albumMemo — собранные альбомы, живут до первого изменения библиотеки
+const saveTrack = t => { if (t.source === 'preview') return Promise.resolve(); const { dlp, ...rest } = t; cloud?.schedule(); albumMemo = null;
   rowDirty.add(t.id); if (!rowFlush) rowFlush = requestAnimationFrame(() => { rowFlush = 0; for (const id of rowDirty) updateRow(id); rowDirty.clear(); });
   return db.put('tracks', t.id, rest); };
 let libTimer;
@@ -128,7 +131,7 @@ async function pullLibFile() {
     }
     let gotListens = false; for (const [d, v] of Object.entries(doc.listens || {})) if (d !== deviceId && Array.isArray(v) && JSON.stringify(waveFx['listens:' + d]) !== JSON.stringify(v)) { waveFx['listens:' + d] = v; gotListens = true; }
     const mine = (doc.listens || {})[deviceId] || [], myLast = lib.listens.at(-1)?.at || 0, needPush = myLast > (mine.at(-1)?.at || 0) || (lib.profile?.at || 0) > (doc.profile?.at || 0);
-    if (takeProfile(doc.profile) && (view === 'profile')) setTimeout(render);
+    if (takeProfile(doc.profile)) { renewTierKeys(); if (view === 'profile') setTimeout(render); }
     libMeta = { likes: lm, pls: pm }; db.put('kv', 'libMeta', libMeta);
     lib.likes = likes; lib.playlists = pls; libPrev = libState(); libHash = libSnap(); libEditAt = Math.max(libEditAt, at); db.put('kv', 'libEditAt', libEditAt);
     await writeLib(); rebuildOrder?.(); render(); renderNav(); paintLike();
@@ -287,7 +290,7 @@ async function hydrate(img, big) {
 function hydrateIn(el, big = false) { for (const img of $$(big ? 'img[data-cid]' : 'img[data-cid]:not([src])', el)) hydrate(img, big); }
 
 // ---------- библиотека ----------
-function rebuildOrder() { creditCache = null; order = [...tracks.values()].sort((a, b) => b.addedAt - a.addedAt).map(t => t.id); }
+function rebuildOrder() { creditCache = albumMemo = null; order = [...tracks.values()].sort((a, b) => b.addedAt - a.addedAt).map(t => t.id); }
 
 let libFilter = '', artStyles = [];
 const LIB_FILTERS = [['', 'Всё'], ['dl', 'Скачано'], ['new', 'Добавлено недавно'], ['old', 'Давно не слушал'], ['liked', 'Любимое']];
@@ -307,7 +310,7 @@ function viewIds() {
   else if (view === 'recent') ids = [...new Set(lib.history.map(h => h.id))].filter(id => tracks.has(id)).slice(0, 500); // не больше 500, чтобы список не тормозил
   else if (view.startsWith('artist:')) { const k = view.slice(7), idx = creditIndex(); ids = order.filter(id => idx.get(id).some(p => p.key === k)); }
   else if (view === 'artists' || view === 'albums') ids = order;
-  else if (view.startsWith('album:')) { const k = view.slice(6); ids = order.filter(id => albumKey(tracks.get(id)) === k).sort((x, y) => (tracks.get(x).trackNo || 99) - (tracks.get(y).trackNo || 99)); return ids; }
+  else if (view.startsWith('album:')) return (albumByKey(view.slice(6))?.ids || []).slice().sort((x, y) => (tracks.get(x).trackNo || 99) - (tracks.get(y).trackNo || 99));
   else if (view.startsWith('webartist:')) ids = [];
   else if (smartName(view)) ids = smartIds(view);
   else if (view.startsWith('collab:')) ids = order.filter(id => tracks.get(id)?.collab === view.slice(7));
@@ -404,31 +407,34 @@ function renderArtists() {
   hydrateIn(rows);
 }
 const norm2 = s => normKey(String(s || '').replace(/\s*[-–—]\s*(single|ep)$/i, ''));
-// Альбом: по номеру в каталоге, а если его нет — по автору и названию альбома
-const albumKey = t => t.album ? (t.albumId ? 'i' + t.albumId : 'n' + (artistParts(t.artist)[0]?.key || '') + '|' + norm2(t.album)) : null;
+// Все альбомы библиотеки, даже из одной песни. Какие треки складываются в один альбом — в albums.js
+function allAlbums() {
+  if (albumMemo) return albumMemo;
+  albumMemo = groupAlbums(order.map(id => tracks.get(id)));
+  for (const g of albumMemo) g.cover = g.list.find(t => t.cover) || null;
+  return albumMemo;
+}
+const albumByKey = k => findAlbum(allAlbums(), k);
 function albumGroups() {
-  const m = new Map();
-  for (const id of order) {
-    const t = tracks.get(id), k = albumKey(t);
-    if (!k || t.previewOnly) continue;
-    const g = m.get(k) || m.set(k, { key: k, name: t.album, artist: t.artist, ids: [], total: 0, cover: null, albumId: t.albumId }).get(k);
-    g.ids.push(id); g.total = Math.max(g.total, t.albumTotal || 0);
-    if (!g.cover && t.cover) g.cover = t;
-    if (t.verified && t.artist.length < g.artist.length) g.artist = t.artist; // без гостей в названии
-  }
   const q = query.toLowerCase();
-  return [...m.values()].filter(g => g.ids.length > 1 || g.total > 1).filter(g => !q || (g.name + ' ' + g.artist).toLowerCase().includes(q))
+  return allAlbums().filter(g => g.ids.length > 1 || g.total > 1).filter(g => !q || (g.name + ' ' + g.artist).toLowerCase().includes(q))
     .sort((x, y) => y.ids.length - x.ids.length || ru(x.artist, y.artist));
 }
+const albumsLeft = () => { let n = 0; if (hunting) for (const t of tracks.values()) if (t.renew || wantsAlbum(t)) n++; return n; };
 function renderAlbums() {
   const groups = albumGroups(), empty = $('#empty');
   $('#viewTitle').firstChild.textContent = 'Альбомы';
-  $('#viewSub').textContent = groups.length ? plural(groups.length, 'альбом', 'альбома', 'альбомов') : '';
+  albumsN = groups.length; paintAlbumsSub();
   empty.hidden = !!groups.length;
   if (!groups.length) empty.innerHTML = '<h2>Альбомов пока нет</h2><p>Они соберутся сами, когда Mix распознает треки и узнает, с каких они альбомов.</p>';
   const rows = $('#rows');
   rows.innerHTML = groups.length ? `<li class="artists albums">${groups.map(g => `<button class="artist album" data-view="album:${esc(g.key)}">${coverHTML(g.cover || tracks.get(g.ids[0]))}<b>${esc(g.name)}</b><small>${esc(g.artist)}</small><em>${g.total > g.ids.length ? `есть ${g.ids.length} из ${g.total}` : g.total && g.total <= g.ids.length ? 'весь альбом' : tracksWord(g.ids.length)}</em></button>`).join('')}</li>` : '';
   hydrateIn(rows);
+}
+let albumsN = 0;
+function paintAlbumsSub() {
+  const left = albumsLeft();
+  $('#viewSub').textContent = [albumsN ? plural(albumsN, 'альбом', 'альбома', 'альбомов') : '', left ? `Уточняю альбомы: осталось ${left}` : ''].filter(Boolean).join('. ');
 }
 // Чего не хватает в альбоме: трек-лист из каталога минус то, что есть
 async function paintAlbumMissing(g) {
@@ -511,13 +517,14 @@ async function paintArtistCatalog() {
   if (view !== v || catFor !== v) return;
   if (!cat?.albums.length) { box.innerHTML = '<div class="sechead"><div><b>Дискография</b><small>Не нашлась в каталоге или он сейчас недоступен — открой артиста чуть позже</small></div></div>'; return; }
   const idx = creditIndex(), gk = g.web ? normKey(g.name) : g.key, mine = order.map(id => tracks.get(id)).filter(t => idx.get(t.id)?.some(p => p.key === gk));
+  const own = allAlbums();
   const tile = al => {
-    const key = 'i' + al.id;
+    const key = 'i' + al.id, k = albumKeyOf(al.name);
     webAlbums.set(key, { id: al.id, name: al.name, artist: al.artist, total: al.total });
-    const have = mine.filter(t => t.albumId === al.id || (t.album && norm2(t.album) === norm2(al.name))).length;
+    const have = mine.filter(t => t.album && albumKeyOf(t.album) === k).length;
     const tag = al.total && have >= al.total ? 'весь альбом' : have ? (al.total ? `есть ${have} из ${al.total}` : `есть ${have}`) : al.total ? `${al.total} ${al.total === 1 ? 'трек' : al.total < 5 ? 'трека' : 'треков'}` : 'нет в библиотеке';
-    const lib = mine.find(t => t.albumId === al.id && albumKey(t));
-    return `<button class="artist album${have ? '' : ' ghost'}" data-view="album:${esc(lib ? albumKey(lib) : key)}">${al.art ? `<img class="cov" src="${esc(al.art)}" alt="" loading="lazy">` : '<span class="cov">?</span>'}<b>${esc(al.name)}</b><small>${al.year}${al.single ? ' · сингл' : al.ep ? ' · EP' : ''}</small><em>${tag}</em></button>`;
+    const lib = have ? own.find(g => g.base === k && g.list.some(t => mine.includes(t))) : null;
+    return `<button class="artist album${have ? '' : ' ghost'}" data-view="album:${esc(lib ? lib.key : key)}">${al.art ? `<img class="cov" src="${esc(al.art)}" alt="" loading="lazy">` : '<span class="cov">?</span>'}<b>${esc(al.name)}</b><small>${al.year}${al.single ? ' · сингл' : al.ep ? ' · EP' : ''}</small><em>${tag}</em></button>`;
   };
   const albums = cat.albums.filter(x => !x.single), singles = cat.albums.filter(x => x.single);
   document.body.classList.add('artview');
@@ -1036,7 +1043,7 @@ async function shareYearCard() {
   await shareCanvas(c, 'Мой год в Mix');
 }
 
-const viewName = () => (smartName(view) || (view.startsWith('collab:') ? (settings.collabs || []).find(c => c.id === view.slice(7))?.title : null)) || ({ ...SMART, news: 'Новинки', stats: 'Итоги', dups: 'Дубликаты', settings: 'Настройки', all: 'Вся музыка', liked: 'Любимое', recent: 'Недавние', fix: 'Проверка названий', wave: 'Волна', wish: 'Хочу скачать', albums: 'Альбомы' })[view] || (view.startsWith('webartist:') ? decodeURIComponent(view.slice(10)) : view.startsWith('album:') ? (albumGroups().find(g => g.key === view.slice(6)) || webAlbum(view.slice(6)))?.name : view.startsWith('artist:') ? artistGroups().find(g => g.key === view.slice(7))?.name : lib.playlists.find(p => p.id === view)?.name) || 'Плейлист';
+const viewName = () => (smartName(view) || (view.startsWith('collab:') ? (settings.collabs || []).find(c => c.id === view.slice(7))?.title : null)) || ({ ...SMART, news: 'Новинки', stats: 'Итоги', dups: 'Дубликаты', settings: 'Настройки', all: 'Вся музыка', liked: 'Любимое', recent: 'Недавние', fix: 'Проверка названий', wave: 'Волна', wish: 'Хочу скачать', albums: 'Альбомы' })[view] || (view.startsWith('webartist:') ? decodeURIComponent(view.slice(10)) : view.startsWith('album:') ? (albumByKey(view.slice(6)) || webAlbum(view.slice(6)))?.name : view.startsWith('artist:') ? artistGroups().find(g => g.key === view.slice(7))?.name : lib.playlists.find(p => p.id === view)?.name) || 'Плейлист';
 
 function rowHTML(t, n) {
   const liked = lib.likes.has(libIdOf(t));
@@ -1102,7 +1109,7 @@ function render() {
   if (view.startsWith('collab:') && navigator.onLine) { const c = (settings.collabs || []).find(x => x.id === view.slice(7)); if (c && Date.now() - (c.scanned || 0) > 60e3) { c.scanned = Date.now(); scanCollab(c).catch(() => {}); } }
   if (view.startsWith('webartist:')) { paintArtistCatalog(); $('#empty').hidden = true; $('#playAll').hidden = true; }
   if (view.startsWith('artist:')) { paintArtistCatalog(); if (cut) $('#extra').innerHTML = `<button class="btn showall" data-act="artistAll">Показать все треки (${ids.length})</button>`; }
-  if (view.startsWith('album:')) { const g = albumGroups().find(x => x.key === view.slice(6)) || webAlbum(view.slice(6)); if (g) { if (g.total > ids.length) { listSub = `есть ${ids.length} из ${g.total}`; paintSub(); } paintAlbumMissing(g); } }
+  if (view.startsWith('album:')) { const g = albumByKey(view.slice(6)) || webAlbum(view.slice(6)); if (g) { if (g.total > ids.length) { listSub = `есть ${ids.length} из ${g.total}`; paintSub(); } paintAlbumMissing(g); } }
   renderShelf();
   paintList();
   renderNav();
@@ -1858,13 +1865,27 @@ function applyMerged(p, ch) {
     const t = tracks.get(id), m = p.tracks[id];
     if (!t || !m || !m.conf) continue;
     if (t.fixedBy === 'manual' && m.fixedBy !== 'manual') continue;
-    Object.assign(t, { conf: true, title: m.title, artist: m.artist, album: m.album, verified: m.verified }, m.verified ? { ident: { status: 'done' } } : {}, m.fixedBy === 'manual' ? { fixedBy: 'manual', ident: { status: 'kept' } } : {});
+    takeMeta(t, m);
     saveTrack(t);
     if (id === curId) { paintNow(); mediaMeta(t); }
   }
+  if (ch.tracks?.length) coverHunt();
   render(); paintLike();
   // sync.js запишет свою копию только после этого: иначе при закрытии страницы старые данные выглядели бы как удаление
   return Promise.all([writeLib(), saveSettings()]);
+}
+// Название и альбом, подтверждённые на другом устройстве
+function takeMeta(t, m) {
+  if (t.title && !sameName(m, t)) { clearAlbum(t); t.coverOriginal = false; t.artChecked = false; } // там выяснили, что это другая песня
+  const album = m.album ?? t.album ?? '';
+  if (albumKeyOf(album) !== albumKeyOf(t.album)) {
+    const known = t.albumV;
+    clearAlbum(t);
+    if (m.fixedBy === 'manual') t.albumBy = 'sync'; // альбом мог вписать человек: сами его не переправляем
+    else t[known ? 'albumHint' : 'albumNear'] = album; // у нас вышло иначе — присланный проверим первым, чтобы устройства не спорили; ещё не искали — он запасной
+  }
+  Object.assign(t, { conf: true, title: m.title, artist: m.artist, album, verified: m.verified }, m.verified ? { ident: { status: 'done' } } : {}, m.fixedBy === 'manual' ? { fixedBy: 'manual', ident: { status: 'kept' } } : {});
+  delete t.renew;
 }
 let cloudStatus = null;
 async function initCloud() {
@@ -2165,9 +2186,9 @@ function openMenu(id, x, y) {
     else if (a === 'orig') {
       // Mix ошибся: возвращаем как было и больше этот трек сам не трогаем
       t.title = t.orig.title; t.artist = t.orig.artist || ''; delete t.orig;
-      for (const k of ['album', 'albumId', 'albumTotal', 'trackNo', 'genre', 'released']) delete t[k];
+      clearAlbum(t);
       if (t.coverOriginal) { t.coverOriginal = false; t.cover = false; db.del('covers', t.id); db.del('covers', 'th:' + t.id); coverUrls.delete(t.id); thumbUrls.delete(t.id); thumbReady.delete(t.id); }
-      t.verified = true; t.conf = true; t.fixedBy = 'manual'; t.ident = { status: 'kept' }; t.album = '';
+      t.verified = true; t.conf = true; t.fixedBy = 'manual'; t.ident = { status: 'kept' };
       if (settings.writeChannel && inCurrentChat(t)) { t.chanPending = true; t.artChecked = true; }
       await saveTrack(t); updateRow(t.id); if (t.id === curId) { paintNow(); mediaMeta(t); }
       if (t.chanPending) chanQueue();
@@ -2283,9 +2304,11 @@ async function enrich(t, blob, tgItem) {
   if (!t.verified) {
     if (tags.title && (!t.title || t.title === t.fileTitle || cleanTag(t.fileTitle) === t.title)) t.title = cleanTag(tags.title) || t.title;
     if (tags.artist && !t.artist) t.artist = cleanTag(tags.artist);
-    if (tags.album && !t.album) t.album = tags.album;
+    if (!t.album) t.album = tagAlbumOf(tags, t);
   }
+  t.tagAlbum = tagAlbumOf(tags, t);
   if (tags.released && !t.released) t.released = tags.released;
+  if (t.coverOriginal && t.cover) return saveTrack(t); // оригинальную обложку маленькой картинкой из поста не заменяем
   // у проверенного трека верна обложка из поста, а в самом файле мог остаться старый тег
   const thumb = tgItem?.hasThumb && (t.verified || !tags.cover) ? await (await import('./tg.js')).downloadThumb(tgItem) : null;
   const cover = t.verified ? thumb || tags.cover : tags.cover || thumb;
@@ -2320,49 +2343,57 @@ async function addFiles(files) {
   identHunt();
 }
 
-// ---------- обложки из интернета ----------
-let hunting = false;
+// ---------- альбом, год, жанр и обложка: ищет release.js, записывает albums.js ----------
+let hunting = false, huntAgain = 0;
+const artHint = new Map(); // картинка от распознавания по звуку: пригодится, если в каталогах песни нет
+// artChecked — «обложку уже искали»: до этого пост в канале не правим
+const wantsAlbum = t => !!t && t.verified && !!t.title && !t.previewOnly && !t.renew && (t.ident?.status !== 'kept' || t.fixedBy === 'manual') && (!t.artChecked || needsAlbum(t));
+async function albumFor(t) {
+  const want = { artist: t.artist, title: t.title, duration: t.duration || t.bounds?.d || 0 };
+  if (!t.verified) {
+    // Название ещё не подтверждено: берём только картинку, и то при точном совпадении артиста и названия.
+    // Название и альбом не трогаем, в канал не пишем; после проверки обложка заменится оригинальной
+    t.artGuess = true;
+    const rel = await findRelease(want), b = rel?.art && !t.cover ? await fetchArt(rel.art).catch(() => null) : null;
+    return b ? setCover(t, b) : saveTrack(t);
+  }
+  if (t.tagAlbum === undefined && t.downloaded) { const blob = await db.get('blobs', t.id); if (blob) t.tagAlbum = tagAlbumOf(await readTags(blob).catch(() => ({})), t); }
+  const rel = await findRelease({ ...want, album: t.albumBy ? t.album : t.albumHint || t.tagAlbum });
+  if (t.title !== want.title || t.artist !== want.artist) return; // пока искали, трек переименовали — поищем уже под новым именем
+  const key = tierAlbums() ? allAlbums().find(g => g.ids.includes(t.id))?.key : '', first = !t.coverOriginal;
+  const moved = applyRelease(t, rel);
+  const art = rel?.art || (first && (artHint.get(t.id) || await findCover(t.artist, t.title).catch(() => null))) || null;
+  t.artChecked = true; artHint.delete(t.id);
+  const b = art && (first || moved) ? await fetchArt(art).catch(() => null) : null;
+  if (b) {
+    t.coverOriginal = true;
+    // ради уточнённого альбома посты в канале заново не перезаливаем — только когда оригинальной обложки ещё не было
+    if (first && settings.writeChannel && inCurrentChat(t) && t.conf) t.chanPending = true;
+    await setCover(t, b);
+  } else await saveTrack(t);
+  if (moved && key) keepTierAlbum(key, t);
+  if (moved && t.id === curId) { paintNow(); mediaMeta(t); }
+  if (t.chanPending) chanQueue();
+}
 async function coverHunt() {
   if (hunting || !navigator.onLine) return;
   hunting = true;
   try {
     for (;;) {
-      // оригинальную обложку ищем только для проверенных названий
-      const t = order.map(id => tracks.get(id)).find(x => x && !x.artChecked && x.title && x.verified && x.ident?.status !== 'kept')
-        || order.map(id => tracks.get(id)).find(x => x && !x.verified && !x.cover && !x.artGuess && x.title && !x.previewOnly);
-      if (!t || !navigator.onLine) break;
-      if (!t.verified) {
-        // ещё не проверен по звуку: обложку ищем в интернете по названию, но только при точном совпадении названия и артиста.
-        // Название и альбом не трогаем, в канал не пишем; после проверки по звуку обложка заменится оригинальной.
-        t.artGuess = true;
-        try {
-          const it = await findOriginal(t.artist, t.title, t.duration);
-          const b = it?.art && !t.cover && scoreCandidate(`${t.artist} - ${t.title}`, it) >= .9 ? await fetchArt(it.art).catch(() => null) : null;
-          if (b) await setCover(t, b); else await saveTrack(t);
-        } catch { await saveTrack(t); }
-        continue;
-      }
-      try {
-        const it = await findOriginal(t.artist, t.title, t.duration);
-        t.artChecked = true;
-        // название из LRCLIB заменяем оригинальным написанием из каталога
-        if (it?.album && t.nameFrom === 'lrclib' && scoreCandidate(`${t.artist} - ${t.title}`, it) >= .9) { t.title = it.title; t.artist = it.artist; delete t.nameFrom; updateRow(t.id); if (t.id === curId) { paintNow(); mediaMeta(t); } }
-        t.metaV = 2;
-        if (it?.genre) t.genre = it.genre;
-        if (it?.albumId && (!t.album || norm2(it.album) === norm2(t.album))) { t.albumId = it.albumId; t.albumTotal = it.albumTotal; t.trackNo = it.trackNo; if (!t.album) t.album = it.album; }
-        if (it?.released && !t.released) t.released = it.released;
-        if (it?.album && !t.album) t.album = it.album;
-        // уже стоящую оригинальную обложку не трогаем: пост в канале второй раз не перезаливаем
-        const b = it?.art && !t.coverOriginal ? await fetchArt(it.art).catch(() => null) : null;
-        if (b) {
-          t.coverOriginal = true;
-          if (settings.writeChannel && inCurrentChat(t) && t.conf) t.chanPending = true;
-          await setCover(t, b);
-        } else await saveTrack(t);
-        if (t.chanPending) chanQueue();
-      } catch { break; }
+      if (!navigator.onLine) break;
+      // сначала треки совсем без обложки, потом перепроверка альбомов у остальных
+      const list = order.map(id => tracks.get(id));
+      const t = list.find(x => wantsAlbum(x) && !x.artChecked) || list.find(x => x && !x.verified && !x.cover && !x.artGuess && x.title && !x.previewOnly) || list.find(wantsAlbum);
+      if (!t) break;
+      try { await albumFor(t); }
+      catch (e) { console.warn('release', t.title, e); clearTimeout(huntAgain); huntAgain = setTimeout(coverHunt, 120000); break; } // каталоги не отвечают — продолжим позже
+      if (['albums', 'fix'].includes(view) && Date.now() - identPaint > 1500) { identPaint = Date.now(); view === 'fix' ? renderFix() : paintAlbumsSub(); }
+      await new Promise(r => setTimeout(r, engine.paused ? 50 : 400)); // пока играет музыка — потише
     }
-  } finally { hunting = false; }
+  } finally {
+    hunting = false;
+    if (view === 'albums' || view.startsWith('album:')) render(); else if (view === 'fix') renderFix();
+  }
 }
 
 // ---------- распознавание по звуку через AudD: без ключа всего несколько раз в день, часть оставляем микрофону ----------
@@ -2418,9 +2449,10 @@ async function identHunt() {
     for (;;) {
       while (sugFetching) await new Promise(r => setTimeout(r, 1000)); // у iTunes общий лимит запросов с подборкой Волны
       await new Promise(r => setTimeout(r, engine.paused ? 50 : 250)); // пока играет музыка, чуть медленнее
-      const todo = order.map(id => tracks.get(id)).filter(t => t && !t.verified && !t.ident && !t.resetName); // старое название вернётся из канала — тогда и распознаем
-      identState.total = identState.done + todo.length;
-      if (!todo.length) {
+      const all = order.map(id => tracks.get(id)).filter(t => t && !t.resetName); // старое название вернётся из канала — тогда и распознаем
+      const fresh = all.filter(t => !t.verified && !t.ident), redo = all.filter(t => t.renew); // сначала новые, потом названия, угаданные старым поиском
+      identState.total = identState.done + fresh.length + redo.length;
+      if (!fresh.length && !redo.length) {
         // Что не узнали раньше, пробуем по звуку, когда снова доступен дневной лимит AudD
         for (const t of order.map(id => tracks.get(id))) {
           if (!auddAllowed()) break;
@@ -2428,13 +2460,14 @@ async function identHunt() {
           const blob = await db.get('blobs', t.id);
           const r = blob ? await auddFor(blob) : null;
           t.ident.auddTried = true;
-          if (r) { await acceptFix(t, { title: r.title, artist: r.artist, album: r.album || '', art: r.art || null, source: 'sound', score: .95 }); identState.fixed = (identState.fixed || 0) + 1; }
+          if (r) { await acceptFix(t, { ...officialName(t, r), art: r.art || null, source: 'sound', score: .95 }); identState.fixed = (identState.fixed || 0) + 1; }
           else await saveTrack(t);
         }
         break;
       }
-      const t = todo[0];
+      const t = fresh[0] || redo[0], again = !fresh.length;
       try {
+        if (again) { await recheckName(t); await saveTrack(t); coverHunt(); identState.done++; if (view === 'fix') renderFix(); else if (Date.now() - identPaint > 1500) { identPaint = Date.now(); paintSub(); } continue; }
         // на телефоне распознавание по звуку ждёт паузы: раскодировать трек во время игры — риск, что iOS выгрузит плеер
         const blob = t.downloaded && heavyOk() ? await db.get('blobs', t.id) : null; // на телефоне — только по названию
         const used = auddCalls();
@@ -2442,9 +2475,9 @@ async function identHunt() {
         if (cand && t.soundBad && sameName(cand, t.soundBad) && cand.source !== 'sound') cand = null; // по звуку уже выяснили, что это не она
         if (cand?.from === 'acoustid' && blob) {
           const { rawPrint } = await loadMod('./audiokey.js');
-          const r = await checkSound({ ...t, artist: cand.artist, title: cand.title, fileName: '' }, blob, { rawPrint, maxPreviews: 6 }).catch(() => ({ st: 'unknown' }));
+          const r = await checkSound({ ...t, orig: null, caption: '', artist: cand.artist, title: cand.title, fileName: '' }, blob, { rawPrint, maxPreviews: 6 }).catch(() => ({ st: 'unknown' }));
           t.sound = { v: SOUND_V, st: r.st === 'ok' ? 'ok' : 'unknown', s: r.s ? +r.s.toFixed(2) : undefined };
-          if (r.st === 'ok') cand = { ...r.cand, source: 'sound', score: r.s, auto: true }; // каталог подтвердил звук — берём его точное название и обложку
+          if (r.st === 'ok') cand = { ...soundName(cand, r), art: r.cand.art, source: 'sound', score: r.s, auto: true }; // каталог подтвердил звук — берём его точное название
           else cand = { ...cand, auto: false }; // не подтвердилось — только подсказка в «Проверке названий»
         }
         if (!cand) t.ident = { status: 'none', v: IDENT_VER, auddTried: auddCalls() > used, at: Date.now() };
@@ -2456,7 +2489,7 @@ async function identHunt() {
         // сбой сервиса — не приговор треку: ничего не сохраняем и продолжим через минуту. Три сбоя подряд — идём дальше, чтобы не застрять
         console.warn('identify', t.title, e);
         const n = (identFails.get(t.id) || 0) + 1; identFails.set(t.id, n);
-        if (n >= 3 && navigator.onLine) { t.ident = { status: 'none', v: IDENT_VER, at: Date.now() }; await saveTrack(t); }
+        if (n >= 3 && navigator.onLine) { if (t.renew) delete t.renew; else t.ident = { status: 'none', v: IDENT_VER, at: Date.now() }; await saveTrack(t); }
         setTimeout(identHunt, 60000);
         break;
       }
@@ -2473,6 +2506,23 @@ async function identHunt() {
   }
 }
 
+// Название, которое старый поиск угадал по тексту, сверяем новым: он отличает live, slowed и ремиксы от оригинала
+async function recheckName(t) {
+  const src = t.orig ? { ...t, title: t.orig.title, artist: t.orig.artist || '' } : t; // ищем по тому, что было написано у файла
+  const cand = await identify(src, null, '');
+  delete t.renew; // только теперь: если каталоги не ответили, проверим в другой раз
+  if (cand?.auto) {
+    if (cand.title === t.title && cand.artist === t.artist) { t.ident = { status: 'done', v: IDENT_VER }; return; }
+    await acceptFix(t, cand); identState.fixed = (identState.fixed || 0) + 1; return;
+  }
+  // Подтвердить не вышло. Песня та же, что написана у файла, — оставляем, только возвращаем потерянных тогда участников
+  const mine = t.orig ? readings(src).find(r => fit(r, t).text) : null, n = mine && officialName(mine, t);
+  if (n && (n.title !== t.title || n.artist !== t.artist)) { await acceptFix(t, { ...n, source: 'name' }); return; }
+  // Если тогда поставили другую песню — возвращаем, что было, а найденное только предлагаем
+  if (!t.orig || mine || !undoGuess(t)) { t.ident = { status: 'done', v: IDENT_VER }; return; }
+  t.ident = cand ? { status: 'found', cand, v: IDENT_VER } : { status: 'none', v: IDENT_VER, at: Date.now() };
+}
+
 // Название, угаданное только по похожему тексту, откатываем: возвращаем то, что в канале или в файле
 function undoGuess(t) {
   if (t.fixedBy === 'manual') return false;
@@ -2483,8 +2533,9 @@ function undoGuess(t) {
   else if (t.fileName) { const p = parseFileName(t.fileName); t.title = cleanTag(p.title) || p.title || t.title; t.artist = cleanTag(p.artist) || ''; } // настоящее название возьмём из поста при следующем просмотре канала
   else if (t.fileTitle) { const p = parseFileName(t.fileName || ''); t.title = cleanTag(t.fileTitle) || t.fileTitle; t.artist = cleanTag(p.artist) || t.artist; }
   if (t.coverOriginal) { t.coverOriginal = false; t.cover = false; db.del('covers', t.id); db.del('covers', 'th:' + t.id); }
-  for (const k of ['album', 'albumId', 'albumTotal', 'trackNo', 'genre', 'released', 'nameFrom', 'metaV', 'sound', 'soundBad', 'chanWait']) delete t[k];
-  t.album = ''; t.verified = false; t.artChecked = false; t.chanPending = false; delete t.ident;
+  clearAlbum(t);
+  for (const k of ['nameFrom', 'metaV', 'sound', 'soundBad', 'chanWait', 'renew', 'ident']) delete t[k];
+  t.verified = false; t.artChecked = false; t.chanPending = false;
   saveTrack(t);
   return true;
 }
@@ -2521,19 +2572,19 @@ async function soundHunt() {
       { try { r = await checkSound(t, blob, { rawPrint }); } catch (e) { console.warn('sound', t.title, e); r = { st: 'unknown' }; } }
       t.sound = { v: SOUND_V, st: r.st, s: r.s ? +r.s.toFixed(2) : undefined };
       if (r.st === 'ok') {
-        const c = { ...r.cand, source: 'sound', score: r.s };
-        const renamed = !sameName(c, t);
-        if (renamed || !t.coverOriginal) { await acceptFix(t, c); if (renamed) soundState.renamed++; }
-        else { t.verified = true; t.conf = true; t.ident = { status: 'done', v: IDENT_VER }; delete t.soundBad; updateRow(t.id); }
+        const c = { ...soundName(t, r), art: r.cand.art, source: 'sound', score: r.s };
+        if (c.title !== t.title || c.artist !== t.artist) { if (!sameName(c, t)) soundState.renamed++; await acceptFix(t, c); }
+        else { t.verified = true; t.conf = true; t.ident = { status: 'done', v: IDENT_VER }; delete t.soundBad; delete t.renew; updateRow(t.id); }
+        coverHunt();
         if (t.chanWait) { delete t.chanWait; if (settings.writeChannel && inCurrentChat(t)) { t.chanPending = true; chanQueue(); } }
         await saveTrack(t);
       } else if (r.st === 'mismatch') {
         // название не подтвердилось: пробуем «Шазам», иначе — в «Проверку названий»
-        const ac = settings.acoustKey ? await identify({ ...t, title: '', artist: '', fileName: '' }, blob, settings.acoustKey).catch(() => null) : null;
-        const ok = ac?.source === 'sound' && ac.auto ? await checkSound({ ...t, artist: ac.artist, title: ac.title, fileName: '' }, blob, { rawPrint, maxPreviews: 6 }).catch(() => null) : null;
-        if (ok?.st === 'ok') { await acceptFix(t, { ...ok.cand, source: 'sound', score: ok.s }); t.sound.st = 'ok'; await saveTrack(t); soundState.renamed++; } // AcoustID и каталог сошлись
+        const ac = settings.acoustKey ? await identify({ ...t, title: '', artist: '', fileName: '', caption: '' }, blob, settings.acoustKey).catch(() => null) : null;
+        const ok = ac?.source === 'sound' && ac.auto ? await checkSound({ ...t, orig: null, caption: '', artist: ac.artist, title: ac.title, fileName: '' }, blob, { rawPrint, maxPreviews: 6 }).catch(() => null) : null;
+        if (ok?.st === 'ok') { await acceptFix(t, { ...soundName(ac, ok), art: ok.cand.art, source: 'sound', score: ok.s }); t.sound.st = 'ok'; await saveTrack(t); soundState.renamed++; } // AcoustID и каталог сошлись
         else { const au = auddAllowed() ? await auddFor(blob).catch(() => null) : null;
-        if (au) { await acceptFix(t, { title: au.title, artist: au.artist, album: au.album || '', art: au.art || null, source: 'sound', score: .95 }); t.sound.st = 'audd'; await saveTrack(t); soundState.renamed++; }
+        if (au) { await acceptFix(t, { ...officialName(t, au), art: au.art || null, source: 'sound', score: .95 }); t.sound.st = 'audd'; await saveTrack(t); soundState.renamed++; }
         else { delete t.chanWait; t.soundBad = { title: t.title, artist: t.artist }; t.verified = false; t.ident = { status: 'none', v: IDENT_VER, at: Date.now(), soundBad: true }; soundState.bad++; await saveTrack(t); updateRow(t.id); } }
       } else await saveTrack(t);
       soundState.done++;
@@ -2569,8 +2620,9 @@ function renderFix() {
   const found = list.filter(t => t.ident?.status === 'found'), none = list.filter(t => t.ident?.status === 'none');
   const auto = identState.fixed ? `Исправлено само: ${identState.fixed}. ` : '';
   const snd = [...tracks.values()], sLeft = snd.filter(needsSound).length, sOk = snd.filter(t => t.sound?.st === 'ok').length, notDl = snd.filter(t => !t.downloaded && !t.previewOnly).length;
+  const albLeft = albumsLeft();
   $('#viewSub').textContent = auto + (identRunning ? `Распознаю треки: ${identState.done} из ${identState.total}` : found.length ? `Проверь сомнительные: ${found.length}` : '')
-    + ` Сверено по звуку: ${sOk}${sLeft ? `, осталось ${sLeft}` : ''}${notDl ? `. Не скачано: ${notDl}, проверятся после скачивания` : ''}.`;
+    + ` Сверено по звуку: ${sOk}${sLeft ? `, осталось ${sLeft}` : ''}${notDl ? `. Не скачано: ${notDl}, проверятся после скачивания` : ''}.${albLeft ? ` Уточняю альбомы: осталось ${albLeft}.` : ''}`;
   $('#playAll').hidden = true;
   let bar = $('.fixbar');
   if (!bar) { bar = document.createElement('div'); bar.className = 'fixbar'; $('#rows').before(bar); }
@@ -2592,18 +2644,22 @@ function renderFix() {
 
 async function acceptFix(t, c) {
   if (t.fixedBy === 'manual' && c.source !== 'manual') return; // переименовал сам — Mix это больше не трогает
-  const renamed = t.title !== c.title || t.artist !== c.artist;
+  const renamed = t.title !== c.title || t.artist !== c.artist, other = !sameName(c, t), picked = c.source === 'manual';
   if (renamed && !t.orig) t.orig = { title: t.title, artist: t.artist }; // чтобы можно было вернуть
-  if (c.source === 'sound' || c.source === 'manual') t.conf = true; else delete t.conf;
-  if (c.source === 'manual') t.fixedBy = 'manual'; else delete t.fixedBy;
-  t.title = c.title; t.artist = c.artist; if (c.album) t.album = c.album; if (c.released) t.released = c.released; if (c.genre) t.genre = c.genre;
-  if (c.albumId) { t.albumId = c.albumId; t.albumTotal = c.albumTotal; t.trackNo = c.trackNo; t.metaV = 2; }
+  if (c.source === 'sound' || picked) t.conf = true; else delete t.conf;
+  if (picked) t.fixedBy = 'manual'; else delete t.fixedBy;
+  if (other) { clearAlbum(t); t.coverOriginal = false; t.artChecked = false; } // альбом, год и обложка были от другой песни
+  t.title = c.title; t.artist = c.artist;
   t.verified = true; t.ident = { status: 'done', v: IDENT_VER };
-  if (c.from === 'lrclib') t.nameFrom = 'lrclib'; else delete t.nameFrom;
-  // обложка всегда оригинальная, даже если в файле уже была какая-то картинка
-  // оригинальную обложку того же трека повторно не меняем — иначе она «прыгает» при каждой проверке
-  const b = c.art && (renamed || !t.coverOriginal) ? await fetchArt(c.art).catch(() => null) : null;
-  if (b) { t.coverOriginal = true; t.artChecked = true; await setCover(t, b); }
+  for (const k of ['nameFrom', 'renew', 'soundBad']) delete t[k];
+  // Альбом сам не вписываем: у найденной записи он часто от сборника. Верный найдёт albumFor.
+  // Но если человек выбрал запись из списка или вписал альбом сам — слушаемся его
+  if (c.typed) { clearAlbum(t); t.album = c.album; t.albumBy = 'manual'; }
+  else if (picked && c.album && c.typed === undefined) { clearAlbum(t); t.album = albumName(c.album); t.albumHint = c.album; }
+  if (renamed) delete t.albumV;
+  // обложку, выбранную человеком, ставим сразу; остальным оригинальную найдёт albumFor
+  const b = picked && c.art ? await fetchArt(c.art).catch(() => null) : null;
+  if (b) { t.coverOriginal = true; t.artChecked = true; await setCover(t, b); } else if (c.art) artHint.set(t.id, c.art);
   // В канал пишем только то, что подтверждено по звуку: название в посте может быть чужим
   if ((renamed || b) && settings.writeChannel && inCurrentChat(t)) { if (c.source === 'sound' || c.source === 'manual') { t.chanPending = true; delete t.chanWait; } else t.chanWait = true; }
   await saveTrack(t);
@@ -2611,6 +2667,7 @@ async function acceptFix(t, c) {
   if (t.id === curId) { paintNow(); mediaMeta(t); if (lyricsOn) loadLyrics(true); }
   if (t.chanPending) chanQueue();
   fulfilWish(t);
+  if (picked) coverHunt();
 }
 
 function openAcoust() {
@@ -2634,20 +2691,30 @@ function openFind(t) {
   const d = modal(`<h2>Какой это трек?</h2><p>Сейчас: <b>${esc(t.title)}</b>${t.artist ? ' — ' + esc(t.artist) : ''}</p>
     <form id="fq"><input class="inp" name="q" value="${esc(cleanName(t.fileName || '') || cleanName(t.artist + ' ' + t.title))}" placeholder="Артист и название"></form>
     <ul class="results" id="fr"><li style="color:var(--mist)">Ищу…</li></ul>
-    <label>Или впиши сам</label><form id="fm" style="display:flex;gap:8px;flex-wrap:wrap"><input class="inp" name="a" placeholder="Артист" style="flex:1 1 140px" value="${esc(t.artist)}">
-    <input class="inp" name="t" placeholder="Название" style="flex:1 1 160px" value="${esc(t.title)}" required><button class="btn">Сохранить</button></form>`);
-  let res = [];
+    <label>Или впиши сам</label><form id="fm" class="fixform"><input class="inp" name="a" placeholder="Артист" aria-label="Артист" value="${esc(t.artist)}">
+    <input class="inp" name="t" placeholder="Название" aria-label="Название" value="${esc(t.title)}" required><input class="inp" name="al" placeholder="Альбом" aria-label="Альбом" value="${esc(t.album || '')}"><button class="btn">Сохранить</button></form>`);
+  let res = [], asked = 0;
   const search = async q => {
     $('#fr', d).innerHTML = '<li style="color:var(--mist)">Ищу…</li>';
-    try { res = await searchItunes(q, 15); } catch { $('#fr', d).innerHTML = '<li class="err">Поиск не ответил. Проверь интернет.</li>'; return; }
-    $('#fr', d).innerHTML = res.length ? res.map((r, i) => `<li><img src="${esc(r.art || '')}" alt=""><span><b>${esc(r.title)}</b><small>${esc(r.artist)}${r.album ? ' — ' + esc(r.album) : ''}, ${fmt(r.duration)}</small></span>
-      ${r.preview ? `<button class="ib" data-pv="${i}" title="Послушать 30 секунд"><svg><use href="#i-play"/></svg></button>` : '<span></span>'}<button class="btn" data-pick="${i}">Это он</button></li>`).join('')
-      : '<li style="color:var(--mist)">Ничего не нашлось. Попробуй короче: только артист или только название.</li>';
+    // Deezer отвечает сразу, iTunes медленнее: его находки дописываем снизу, чтобы список не прыгал под пальцем
+    const n = ++asked, seen = new Set(), dur = t.duration || t.bounds?.d || 0; let left = 2, failed = 0;
+    res = [];
+    const add = list => {
+      if (n !== asked || !d.isConnected) return;
+      left--; if (!list) failed++;
+      const more = (list || []).map(c => ({ c, s: scoreCandidate(q, c, dur) })).sort((x, y) => y.s - x.s).map(x => x.c).filter(c => { const k = [normKey(c.artist), c.title.toLowerCase(), albumKeyOf(c.album)].join('|'); return !seen.has(k) && seen.add(k); }), box = $('#fr', d);
+      if (more.length) { if (!res.length) box.innerHTML = ''; box.insertAdjacentHTML('beforeend', found(more, res.length)); res.push(...more); }
+      else if (!left && !res.length) box.innerHTML = failed === 2 ? '<li class="err">Поиск не ответил. Проверь интернет.</li>' : '<li style="color:var(--mist)">Ничего не нашлось. Попробуй короче: только артист или только название.</li>';
+    };
+    searchDeezer(q, 20).then(add, () => add(null)); searchItunes(q, 15).then(add, () => add(null));
   };
+  const found = (list, from) => list.map((r, i) => `<li><img src="${esc(r.art || '')}" alt=""><span><b>${esc(r.title)}</b><small>${esc(r.artist)}${r.album ? ' — ' + esc(r.album) : ''}, ${fmt(r.duration)}</small></span>
+      ${r.preview ? `<button class="ib" data-pv="${from + i}" title="Послушать 30 секунд"><svg><use href="#i-play"/></svg></button>` : '<span></span>'}<button class="btn" data-pick="${from + i}">Это он</button></li>`).join('');
   $('#fq', d).onsubmit = e => { e.preventDefault(); search(e.target.q.value.trim()); };
   $('#fm', d).onsubmit = async e => {
     e.preventDefault(); stopPreview(); closeLayer();
-    await acceptFix(t, { title: e.target.t.value.trim(), artist: e.target.a.value.trim(), album: '', art: null, source: 'manual', score: 1 });
+    const album = e.target.al.value.trim(); // поле альбома не тронули — он мог остаться от прежней, неверной песни: пусть Mix найдёт сам
+    await acceptFix(t, { title: e.target.t.value.trim(), artist: e.target.a.value.trim(), album, typed: album !== (t.album || ''), source: 'manual', score: 1 });
     libChanged(); render(); toast('Сохранено');
   };
   $('#fr', d).onclick = async e => {
@@ -2853,9 +2920,23 @@ function prof() {
 const saveProfile = () => { prof().at = Date.now(); saveLib(); };
 const trackName = t => t ? `${t.artist || '?'} — ${t.title || '?'}` : '';
 const normName = s => norm2(String(s || '')).replace(/\s+/g, ' ');
+// Альбомы в тир-листе записаны ключами. Ключ меняется вместе с названием альбома, поэтому место в ряду переносим за ним
+const tierAlbums = () => { const a = lib.profile?.tiers?.albums; return a && TIERS.some(k => a[k]?.length) ? a : null; };
+function swapTierAlbum(from, to) {
+  const a = tierAlbums(); let hit = false; if (!a || from === to) return false;
+  for (const k of TIERS) { const i = (a[k] || []).indexOf(from); if (i < 0) continue; hit = true; if (to && !TIERS.some(q => a[q]?.includes(to))) a[k][i] = to; else a[k].splice(i, 1); }
+  return hit;
+}
+function keepTierAlbum(key, t) { // альбом трека t сменил имя; если старого больше нет, его место занимает новый
+  if (!albumByKey(key) && swapTierAlbum(key, allAlbums().find(g => g.ids.includes(t.id))?.key)) saveProfile();
+}
+function renewTierKeys() { // ключи старого вида («i123», «nкино|группа крови») → нынешние
+  const a = tierAlbums(), groups = allAlbums(); let hit = false;
+  if (a) for (const key of TIERS.flatMap(k => a[k] || [])) { const g = findAlbum(groups, key); if (g && g.key !== key) hit = swapTierAlbum(key, g.key) || hit; }
+  if (hit) saveLib();
+}
 // Трек друга ищем у себя по «Исполнитель — Название»
 function localByName(name) { const n = normName(name); if (!n) return null; for (const t of tracks.values()) if (normName(trackName(t)) === n) return t; return null; }
-const albumByKey = k => albumGroups().find(g => g.key === k);
 function profileDoc() {
   const p = prof(), names = {};
   const code = id => { const c = codeOf(id); const t = tracks.get(id); if (t) names[c] = trackName(t); return c; };
@@ -3563,7 +3644,7 @@ async function startSync() {
         duration: it.duration, size: it.size, mime: it.mime, downloaded: false, addedAt: it.date * 1000 + (it.msgId % 1000) };
       // другое устройство уже могло исправить название этого трека
       const meta = cloud?.trackMeta(id);
-      if (meta?.conf && (meta.fixedBy === 'manual' || t.fixedBy !== 'manual')) Object.assign(t, { conf: true, title: meta.title, artist: meta.artist, album: meta.album, verified: meta.verified }, meta.verified ? { ident: { status: 'done' } } : {}, meta.fixedBy === 'manual' ? { fixedBy: 'manual', ident: { status: 'kept' } } : {});
+      if (meta?.conf && (meta.fixedBy === 'manual' || t.fixedBy !== 'manual')) takeMeta(t, meta);
       tracks.set(id, t); await saveTrack(t);
       if (Date.now() - lastPaint > 4000) { lastPaint = Date.now(); rebuildOrder(); if (view === 'all') render(); renderTgCard(); }
     }
@@ -3918,10 +3999,11 @@ document.addEventListener('click', async e => {
     for (const t of tracks.values()) {
       if (t.previewOnly || t.conf || t.fixedBy === 'manual' || t.ident?.status === 'kept') continue;
       if (t.verified && ['ok', 'audd'].includes(t.sound?.st)) continue;
-      delete t.ident; delete t.sound; t.verified = false; n++; saveTrack(t);
+      delete t.ident; delete t.sound; delete t.renew; t.verified = false; n++; saveTrack(t);
     }
+    for (const t of tracks.values()) if (!t.previewOnly && t.albumV) { delete t.albumV; delete t.albumNext; saveTrack(t); } // альбомы тоже ищем заново
     soundSkip.clear(); identState.done = 0; identState.total = n;
-    toast(n ? `Ищу заново: ${tracksWord(n)}. Это идёт в фоне` : 'Все треки уже подтверждены');
+    toast(n ? `Ищу заново: ${tracksWord(n)}. Это идёт в фоне` : 'Все названия уже подтверждены. Уточняю альбомы');
     renderFix(); identHunt(); setTimeout(soundHunt, 2000);
   }
   else if (a === 'acceptAll') {
@@ -4017,7 +4099,7 @@ $('#rows').addEventListener('click', async e => {
       try {
         const { recognizeTrack } = await import('./listen.js');
         const r = await recognizeTrack(await loadAudio(t), { token: settings.auddToken });
-        if (r) { t.ident = { status: 'found', cand: { title: r.title, artist: r.artist, album: r.album || '', art: r.art || null, source: 'sound', score: .9 } }; await saveTrack(t); }
+        if (r) { t.ident = { status: 'found', cand: { ...officialName(t, r), album: r.album || '', art: r.art || null, source: 'sound', score: .9 } }; await saveTrack(t); }
         else toast('Сервис тоже не узнал этот трек');
       } catch (err) { toast(err.message || 'Не получилось распознать'); }
       renderFix();
@@ -4226,6 +4308,8 @@ async function boot() {
     const resetFix = settings.fixReset !== 1;
     // AcoustID иногда подписывает отпечаток чужой песней: то, что подтвердил только он, сверим ещё раз с фрагментами каталогов
     const recheck = settings.acoustRecheck !== 3;
+    // поиск поумнел: один раз сверяем всё, что старый угадал сам
+    const redo = settings.identRedo !== IDENT_VER;
     for (const t of await db.all('tracks')) {
       if (resetFix) undoGuess(t);
       // слабое «совпало» старой сверки (меньше 0,9) тоже под сомнением: похожий бит у разных песен давал 0,75
@@ -4236,18 +4320,28 @@ async function boot() {
       if (!t.verified && t.ident && t.ident.v !== IDENT_VER) delete t.ident;
       // каталоги пополняются: не найденное пробуем снова раз в две недели
       else if (!t.verified && t.ident?.status === 'none' && Date.now() - (t.ident.at || 0) > 14 * 864e5) delete t.ident;
-      if (t.verified && t.artChecked && t.metaV !== 2 && !t.previewOnly && t.ident?.status !== 'kept') t.artChecked = false; // дозаполним жанр и альбом
+      if (redo && t.fixedBy !== 'manual' && t.ident?.status !== 'kept' && !t.previewOnly) {
+        // раньше хватало похожего звука (тот же бит, концертная запись), чтобы сменить песню. Такие возвращаем и ищем заново
+        if (t.orig && t.sound?.st === 'ok' && !(t.sound.s >= SAME) && !sameSong(t.orig, t, 999)) { delete t.conf; delete t.sound; undoGuess(t); }
+        else if (t.verified && !t.conf) { t.renew = true; saveTrack(t); }
+      }
+      // «YouTube Search», «[Flac]» и адреса сайтов. У проверенных треков их заменит albumFor — вместе с местом альбома в тир-листе
+      if (t.album && !wantsAlbum(t) && !t.albumBy && trashAlbum(t.album, t.artist)) { clearAlbum(t); saveTrack(t); }
+      if (t.genre && genreOf(t.genre) !== t.genre) { t.genre = genreOf(t.genre); saveTrack(t); }
+      // рекламу каналов убираем только из непроверенных названий: проверенные записаны так, как в каталоге
       const title = cleanTag(t.title) || t.title, artist = cleanTag(t.artist);
-      if (t.fixedBy !== 'manual' && (title !== t.title || artist !== t.artist)) { t.title = title; t.artist = artist; saveTrack(t); }
+      if (!t.verified && t.fixedBy !== 'manual' && (title !== t.title || artist !== t.artist)) { t.title = title; t.artist = artist; saveTrack(t); }
       tracks.set(t.id, t);
     }
     if (resetFix) { settings.fixReset = 1; saveSettings(); }
     if (recheck) { settings.acoustRecheck = 3; saveSettings(); }
+    if (redo) { settings.identRedo = IDENT_VER; saveSettings(); }
   } catch (e) {
     window.__mixErr?.('Не открывается хранилище: ' + e.message + '. Без него плеер не сможет сохранять музыку.');
       return;
   }
   rebuildOrder();
+  renewTierKeys();
   handlePairLink();
   engine.cf = settings.cf; engine.trim = settings.trim; engine.norm = settings.norm !== false; engine.eqGains = settings.eq.slice(); engine.volume = settings.vol / 100;
   $('#vol').value = settings.vol; $('#vol').style.setProperty('--p', settings.vol + '%');

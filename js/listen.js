@@ -1,6 +1,7 @@
 // «Шазам» через микрофон: запись 8–12 с и распознавание в AudD (CORS открыт, работает прямо из браузера).
 // Без токена AudD даёт небольшой лимит запросов; бесплатный токен — ещё 300 разовых. Подробности: docs/sync-and-listen.md
 import { norm } from './covers.js';
+import { joinArtists } from './names.js';
 
 const AUDD = 'https://api.audd.io/', ITUNES = 'https://itunes.apple.com/search';
 const MIMES = ['audio/webm;codecs=opus', 'audio/mp4;codecs=mp4a.40.2', 'audio/mp4', 'audio/ogg;codecs=opus', 'audio/webm', 'audio/ogg', 'audio/aac'];
@@ -88,7 +89,7 @@ export function parseAudd(j, httpStatus = 200) {
     const r = Array.isArray(j.result) ? j.result[0] : j.result;
     if (!r || !r.title) return null;
     const am = r.apple_music, art = am?.artwork?.url?.replace('{w}x{h}', '600x600') || r.spotify?.album?.images?.[0]?.url || null;
-    return { title: r.title, artist: r.artist || '', album: r.album || am?.albumName || '', art, preview: am?.previews?.[0]?.url || null, link: r.song_link || null, timecode: r.timecode || null };
+    return { title: r.title, artist: joinArtists(r.artist), album: r.album || am?.albumName || '', art, preview: am?.previews?.[0]?.url || null, link: r.song_link || null, timecode: r.timecode || null };
   }
   const code = j?.error?.error_code, msg = j?.error?.error_message || '';
   if (code === 901) throw new ListenError('no-token', msg);

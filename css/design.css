@@ -336,6 +336,9 @@ body .chats button { border-radius: 12px; transition: background-color .15s var(
 @media (hover: hover) { body .tile .cov, body .artist .cov { transition: transform .25s var(--ease); } body .tile:hover .cov, body .artist:hover .cov { transform: translateY(-3px); } }
 @media (prefers-reduced-motion: reduce) { body .btn:active, body .chip:active, body .pp:hover, body .pp:active { transform: none !important; } .orbs { scale: none; } }
 body .dialog form .inp + .inp { margin-top: 10px; }
+body .dialog .fixform { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; } /* «Какой это трек?»: артист и название рядом, под ними альбом и кнопка */
+body .dialog .fixform .inp + .inp { margin-top: 0; }
+body .dialog .fixform .btn { height: auto; justify-content: center; }
 
 /* ================= дизайн v5: «афиша» =================
    Крупные заголовки Unbounded, акцент берётся из обложки (--c1), квадратные обложки с мягким радиусом,

@@ -1,12 +1,14 @@
 // Чтение ID3v2-тегов (название, артист, альбом, обложка) прямо из mp3-файла.
+import { joinArtists } from './names.js';
 const be32 = (b, o) => (b[o] << 24 | b[o + 1] << 16 | b[o + 2] << 8 | b[o + 3]) >>> 0;
 const syncsafe = (b, o) => (b[o] & 127) << 21 | (b[o + 1] & 127) << 14 | (b[o + 2] & 127) << 7 | (b[o + 3] & 127);
 
-function text(b, enc) {
+function text(b, enc, all = false) {
   // кодировка 0 по стандарту latin1, но в русских файлах там почти всегда cp1251
   let label = ['windows-1251', 'utf-16le', 'utf-16be', 'utf-8'][enc] || 'utf-8';
   if (enc === 1 && b[0] === 0xFE && b[1] === 0xFF) label = 'utf-16be';
-  return new TextDecoder(label).decode(b).replace(/^﻿/, '').split('\0')[0].trim();
+  const s = new TextDecoder(label).decode(b).replace(/^﻿/, '');
+  return all ? joinArtists(s.replace(/\0+$/, '').replace(/﻿/g, '')) : s.split('\0')[0].trim();
 }
 
 function picture(b) {
@@ -38,7 +40,7 @@ export async function readTags(blob) {
     p += 10 + fs;
     try {
       if (id === 'TIT2') out.title = text(body.subarray(1), body[0]);
-      else if (id === 'TPE1') out.artist = text(body.subarray(1), body[0]);
+      else if (id === 'TPE1') out.artist = text(body.subarray(1), body[0], true);
       else if (id === 'TALB') out.album = text(body.subarray(1), body[0]);
       else if ((id === 'TDRC' || id === 'TYER') && !out.released) out.released = text(body.subarray(1), body[0]).slice(0, 10);
       else if (id === 'APIC' && !out.cover) out.cover = picture(body);

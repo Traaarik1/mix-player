@@ -1,5 +1,10 @@
 [
   {
+    "added": "2026-12-24",
+    "ru": "<b>Названия и альбомы</b> определяются точнее: live, slowed и ремиксы не путаются с оригиналом, вместо сборника — настоящий альбом. Старые ошибки Mix исправит сам, а альбом теперь можно вписать вручную.",
+    "en": "<b>Titles and albums</b> are recognised more accurately: live, slowed and remixed versions no longer get mixed up with the original, and you see the real album instead of a compilation. Mix fixes old mistakes by itself, and you can now type an album in by hand."
+  },
+  {
     "added": "2026-12-23",
     "ru": "<b>Микс дня</b>: каждое утро 25 треков — забытое любимое, привычное и до пяти новых песен от похожих артистов (новые — по 30 секунд).",
     "en": "<b>Daily mix</b>: 25 tracks every morning — forgotten favourites, regulars and up to five new songs from similar artists (30-second previews)."
