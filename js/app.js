@@ -8,6 +8,8 @@ import { withTimeout, withStall, netError } from './net.js';
 import { identify, cleanName, cleanTag, sameName, findOriginal, scoreCandidate, IDENT_VER } from './identify.js';
 import { buildTaste, nextWave, artistParts, creditsOf, soloArtists, sameTrack, analyzeAudio, normKey, artistAliases } from './wave.js';
 import { fetchSuggestions } from './similar.js';
+import { buildDayMix, weave, mixDay, dayRng, DAY_MIX } from './daymix.js';
+import { artistWeights, matchTaste } from './taste.js';
 import { registerSW, artworkFor, keepAwake, needsIosInstallHint } from './pwa.js';
 import { openMini, canMini } from './mini.js';
 import { setupGestures, setupRowSwipe, setupEdgeBack } from './gestures.js';
@@ -313,13 +315,14 @@ function viewIds() {
   else ids = (lib.playlists.find(p => p.id === view)?.ids || []).filter(id => tracks.has(id));
   if (query) {
     const q = query.toLowerCase();
-    ids = ids.filter(id => { const t = tracks.get(id); return (t.title + ' ' + t.artist + ' ' + (t.album || '')).toLowerCase().includes(q); });
+    ids = ids.filter(id => { const t = getT(id); return (t.title + ' ' + t.artist + ' ' + (t.album || '')).toLowerCase().includes(q); });
   }
   if (view === 'all') ids = libFilterIds(ids);
   return view === 'recent' ? ids : sortIds(ids);
 }
 const ru = (a, b) => String(a || '').localeCompare(String(b || ''), 'ru', { sensitivity: 'base', numeric: true });
 function sortIds(ids) {
+  if (smartName(view)) return ids; // у подборок свой порядок: «Часто слушаю» — по числу прослушиваний, «Микс дня» — как собран
   const key = settings.sort;
   // «по дате добавления» в плейлисте значит «как сложено в плейлисте»
   if (key === 'added-desc' && lib.playlists.some(p => p.id === view)) return ids;
@@ -529,6 +532,7 @@ async function paintArtistCatalog() {
 }
 // ---------- умные плейлисты: собираются сами из прослушиваний ----------
 const SMART = {
+  'smart:day': 'Микс дня',
   'smart:month': 'Любимое за месяц',
   'smart:often': 'Часто слушаю',
   'smart:forgot': 'Давно не слушал',
@@ -547,7 +551,37 @@ function topGenres(n = 4) {
 }
 const smartEntries = () => [...Object.entries(SMART), ...Object.entries(MOODS), ...topGenres().map(g => ['genre:' + g, g])];
 const smartName = v => SMART[v] || MOODS[v] || (v.startsWith('genre:') ? v.slice(6) : null);
+// Микс дня: собирается один раз в сутки (новый день с 5 утра) и до следующего утра не меняется
+let dayMix = null; // { day, ids, last, fresh }
+function dayIds() {
+  if (!libReady) return [];
+  const day = mixDay(), had = dayMix?.day === day, live = had ? dayMix.ids.filter(id => tracks.has(id)) : [];
+  // пересобираем и посреди дня, если микс собрался, пока музыки почти не было
+  if (!had || (live.length < DAY_MIX.SIZE && tracks.size > live.length + 5)) {
+    const last = had ? dayMix.last : dayMix?.ids || [];
+    const ids = buildDayMix({ library: [...tracks.values()], listens: everyListen(), likes: lib.likes, taste: currentTaste(), last });
+    if (!had || ids.length > live.length) { dayMix = { day, ids, last, fresh: had ? dayMix.fresh : [] }; db.put('kv', 'dayMix', dayMix).catch(() => {}); fillDayFresh(); }
+  }
+  const own = dayMix.ids.filter(id => tracks.has(id)); if (!own.length) return [];
+  const mine = [...tracks.values()], fresh = settings.waveSimilar && navigator.onLine ? dayMix.fresh.filter(x => !waveFx['d:' + fxKey(x.artist, x.title)] && !mine.some(t => !t.previewOnly && sameTrack(x, t))) : [];
+  return weave(own, fresh.map(x => previewTrack(x).id));
+}
+// Пять новых от похожих артистов берём из подборки Волны, когда она готова
+function fillDayFresh() {
+  if (!dayMix || dayMix.fresh.length || !sug.items.length) return;
+  const who = new Set(), out = [], mine = new Set([...creditIndex().values()].flat().map(p => p.key)), known = x => creditsOf(x.artist).some(c => mine.has(c.key));
+  for (const x of [...sug.items].sort((a, b) => known(a) - known(b))) { // сначала артисты, которых у тебя ещё нет; ссылки Deezer живут недолго, до вечера не дотянут
+    const k = normKey(x.artist); if (!x.preview || /dzcdn/.test(x.preview) || who.has(k)) continue;
+    who.add(k); out.push({ artist: x.artist, title: x.title, album: x.album, art: x.art, preview: x.preview, released: x.released, because: x.because, seed: x.seed });
+    if (out.length === DAY_MIX.FRESH) break;
+  }
+  if (!out.length) return;
+  dayMix.fresh = out; db.put('kv', 'dayMix', dayMix).catch(() => {});
+  if (view === 'smart:day') render();
+}
+const mosaicHTML = ids => { const ts = ids.map(getT).filter(t => t && (t.cover || t.art)).slice(0, 4), t = getT(ids[0]); return ts.length === 4 ? `<span class="mosaic">${ts.map(x => coverHTML(x)).join('')}</span>` : t ? coverHTML(t) : '<span class="cov"></span>'; };
 function smartIds(kind) {
+  if (kind === 'smart:day') return dayIds();
   if (kind === 'mood:calm') return order.filter(id => { const t = tracks.get(id); return t.bpm && (t.bpm < 100 || (t.rms != null && t.rms < -16)) && !(t.bpm > 125); });
   if (kind === 'mood:energy') return order.filter(id => { const t = tracks.get(id); return t.bpm && t.bpm >= 118 && (t.rms == null || t.rms > -14); });
   if (kind.startsWith('genre:')) { const g = kind.slice(6); return order.filter(id => tracks.get(id).genre === g); }
@@ -569,7 +603,7 @@ function smartIds(kind) {
     const m = new Map(); for (const l of lib.listens) { const h = new Date(l.at).getHours(); if ((h >= 22 || h < 4) && tracks.has(l.id) && l.played >= 30) m.set(l.id, (m.get(l.id) || 0) + 1); }
     return top(m).slice(0, 50);
   }
-  if (kind === 'smart:unheard') { const heard = new Set(lib.listens.map(l => l.id)); const a = order.filter(id => !heard.has(id) && !tracks.get(id).previewOnly); return shuffled(a).slice(0, 50); }
+  if (kind === 'smart:unheard') { const heard = new Set(lib.listens.map(l => l.id)); const a = order.filter(id => !heard.has(id) && !tracks.get(id).previewOnly); const rng = dayRng(mixDay() + kind), w = new Map(a.map(id => [id, rng()])); return a.sort((x, y) => w.get(x) - w.get(y)).slice(0, 50); }
   if (kind === 'smart:forgot') {
     const all = count(), recent = count(now - 45 * DAY);
     return top(all).filter(id => all.get(id) >= 3 && !recent.has(id)).concat(order.filter(id => lib.likes.has(id) && !recent.has(id) && !all.has(id))).slice(0, 50);
@@ -1005,12 +1039,12 @@ async function shareYearCard() {
 const viewName = () => (smartName(view) || (view.startsWith('collab:') ? (settings.collabs || []).find(c => c.id === view.slice(7))?.title : null)) || ({ ...SMART, news: 'Новинки', stats: 'Итоги', dups: 'Дубликаты', settings: 'Настройки', all: 'Вся музыка', liked: 'Любимое', recent: 'Недавние', fix: 'Проверка названий', wave: 'Волна', wish: 'Хочу скачать', albums: 'Альбомы' })[view] || (view.startsWith('webartist:') ? decodeURIComponent(view.slice(10)) : view.startsWith('album:') ? (albumGroups().find(g => g.key === view.slice(6)) || webAlbum(view.slice(6)))?.name : view.startsWith('artist:') ? artistGroups().find(g => g.key === view.slice(7))?.name : lib.playlists.find(p => p.id === view)?.name) || 'Плейлист';
 
 function rowHTML(t, n) {
-  const liked = lib.likes.has(t.id);
+  const liked = lib.likes.has(libIdOf(t));
   const dot = t.downloaded ? '' : `<span class="dl${t.dlp != null ? ' ing' : ''}" title="${t.dlp != null ? 'Скачивается' : 'Ещё не скачан'}"></span>`;
   return `<li class="row${t.id === curId ? ' on' : ''}" data-id="${esc(t.id)}">
     <span class="idx"><span class="num">${n}</span><span class="eqi"><i></i><i></i><i></i></span></span>
     ${coverHTML(t)}
-    <span class="ttl"><span class="t">${dot}${esc(t.title)}${t.previewOnly ? '<em class="pvtag">30 с</em>' : ''}</span><span class="a">${esc(t.artist || 'Неизвестный артист')}</span></span>
+    <span class="ttl"><span class="t">${dot}${esc(t.title)}${t.previewOnly || t.source === 'preview' ? '<em class="pvtag">30 с</em>' : ''}</span><span class="a">${esc(t.artist || 'Неизвестный артист')}</span></span>
     <span class="alb">${esc(t.album || '')}</span>
     <button class="like${liked ? ' on' : ''}" data-like title="${liked ? 'Убрать из любимого' : 'В любимое'}"><svg><use href="#i-heart${liked ? '' : '-o'}"/></svg></button>
     <button class="add" data-add title="Добавить в плейлист или альбом"><svg><use href="#i-plus"/></svg></button>
@@ -1027,9 +1061,9 @@ function render() {
   document.body.classList.toggle('calm', !(view === 'all' || view === 'liked' || lib.playlists.some(p => p.id === view))); // эффекты фона только во «Вся музыка», «Любимое» и плейлистах
   if (lastView !== view) { lastView = view; const m = $('#main'); m.classList.remove('vin'); void m.offsetWidth; m.classList.add('vin'); }
   // шапка плейлиста: мозаика из обложек его треков
-  { const pl = lib.playlists.find(p => p.id === view), head = $('.head'); let hc = $('#hcover');
+  { const pl = view === 'smart:day' ? { ids: dayIds() } : lib.playlists.find(p => p.id === view), head = $('.head'); let hc = $('#hcover');
     if (pl) { if (!hc) { hc = document.createElement('div'); hc.id = 'hcover'; head.prepend(hc); }
-      const ts = pl.ids.map(id => tracks.get(id)).filter(Boolean).slice(0, 4);
+      const ts = pl.ids.map(getT).filter(Boolean).slice(0, 4);
       hc.className = 'hcover n' + ts.length; hc.innerHTML = ts.map(t => coverHTML(t)).join(''); }
     else hc?.remove();
     head.classList.toggle('plview', !!pl); }
@@ -1048,10 +1082,10 @@ function render() {
   if (view === 'albums') { clearList(); $('#playAll').hidden = true; $('#extra').innerHTML = ''; renderAlbums(); renderNav(); paintWebSearch(); return; }
   const ids = viewIds();
   $('#viewTitle').firstChild.textContent = viewName();
-  const total = ids.reduce((s, id) => s + (tracks.get(id).duration || 0), 0);
+  const total = ids.reduce((s, id) => s + (getT(id).duration || 0), 0);
   listSub = ids.length ? tracksWord(ids.length) + (total > 7200 ? ', ' + Math.round(total / 3600) + ' ч' : total > 60 ? ', ' + Math.round(total / 60) + ' мин' : '') : '';
   paintSub();
-  $('#playAll').hidden = !ids.length;
+  $('#playAll').hidden = !ids.length; $('#playAll').lastChild.textContent = view === 'smart:day' ? 'Слушать' : 'Слушать вперемешку'; $('#playAll use').setAttribute('href', view === 'smart:day' ? '#i-play' : '#i-shuffle');
   const empty = $('#empty');
   empty.hidden = !!ids.length;
   if (!ids.length) empty.innerHTML = emptyHTML();
@@ -1079,8 +1113,10 @@ function renderShelf() {
   const recent = [...new Set(lib.history.map(h => h.id))].filter(id => tracks.has(id)).slice(0, 10);
   el.hidden = view !== 'all' || !!query || !tracks.size;
   if (el.hidden) { el.innerHTML = ''; return; }
+  const day = dayIds();
   const chips = `<div class="libchips">${LIB_FILTERS.map(([k, n]) => `<button class="chip${libFilter === k ? ' on' : ''}" data-libf="${k}">${n}</button>`).join('')}</div>`;
   el.innerHTML = chips + `<div class="shelfrow"><button class="tile wavetile" data-view="wave"><span class="tileorb"><svg><use href="#i-wave"/></svg></span><b>Моя волна</b><small>Твоё и похожее</small></button>`
+    + (day.length ? `<button class="tile pltile" data-view="smart:day">${mosaicHTML(day)}<b>Микс дня</b><small>${tracksWord(day.length)}</small></button>` : '')
     + recent.map(id => { const t = tracks.get(id); return `<button class="tile" data-play="${esc(id)}">${coverHTML(t)}<b>${esc(t.title)}</b><small>${esc(t.artist || 'Неизвестный артист')}</small></button>`; }).join('') + '</div>';
   hydrateIn(el);
 }
@@ -1103,7 +1139,7 @@ function paintList() {
   for (let i = from; i < to; i++) {
     const id = listIds[i];
     let el = had.get(id);
-    if (!el) { box.innerHTML = rowHTML(tracks.get(id), i + 1); el = box.content.firstElementChild; }
+    if (!el) { box.innerHTML = rowHTML(getT(id), i + 1); el = box.content.firstElementChild; }
     frag.append(el);
   }
   listFrom = from; listTo = to;
@@ -1140,7 +1176,7 @@ function updateRow(id) {
   const el = $(`.row[data-id="${CSS.escape(id)}"]`);
   if (!el) return;
   const n = el.querySelector('.num').textContent;
-  el.outerHTML = rowHTML(tracks.get(id), n);
+  el.outerHTML = rowHTML(getT(id), n);
   hydrateIn($(`.row[data-id="${CSS.escape(id)}"]`));
 }
 function markCurrent() {
@@ -1531,7 +1567,8 @@ function previewTrack(s) {
   const key = fxKey(s.artist, s.title), id = 'pv:' + key;
   waveUsed.add(key);
   if (!virtual.has(id)) virtual.set(id, { id, source: 'preview', title: s.title, artist: s.artist, album: s.album || '', art: s.art, previewUrl: s.preview, released: s.released || '', duration: 30, downloaded: true, because: s.because, seed: s.seed, addedAt: Date.now() });
-  return virtual.get(id);
+  const v = virtual.get(id); if (!v.libId && tracks.has('f:' + id)) v.libId = 'f:' + id; // уже сохранён раньше
+  return v;
 }
 // Превью понравилось: сохраняем его в библиотеку, чтобы можно было лайкать и класть в плейлисты
 async function keepPreview(v) {
@@ -1685,6 +1722,7 @@ async function loadSuggestions() {
     for (let i = items.length - 1; i > 0; i--) { const j = Math.random() * (i + 1) | 0; if (i >= 6) [items[i], items[j < 6 ? i : j]] = [items[j < 6 ? i : j], items[i]]; } // первые 6 лучших оставляем, остальное перемешиваем
     sug.items = items; sug.at = Date.now();
     if (waveMode) { injectPreviews(); engine.refreshNext(); paintNext(); }
+    fillDayFresh();
   } finally { sug.loading = false; sugFetching = false; renderIfWave(); }
 }
 const renderIfWave = () => { if (view === 'wave') renderWave(); };
@@ -1718,9 +1756,10 @@ function forYouHTML() {
   const rec = [...new Set(lib.history.map(h => h.id))].filter(id => tracks.has(id)).slice(0, 12);
   const tile = id => { const t = tracks.get(id); return `<button class="tile" data-play="${esc(id)}">${coverHTML(t)}<b>${esc(t.title)}</b><small>${esc(t.artist || 'Неизвестный артист')}</small></button>`; };
   const pls = lib.playlists.map(p => { const ts = p.ids.map(id => tracks.get(id)).filter(x => x && (x.cover || x.art)).slice(0, 4), t = tracks.get(p.ids[0]); return `<button class="tile pltile" data-view="${esc(p.id)}">${ts.length >= 4 ? `<span class="mosaic">${ts.map(x => coverHTML(x)).join('')}</span>` : t ? coverHTML(t) : '<span class="cov"></span>'}<b>${esc(p.name)}</b><small>${tracksWord(p.ids.length)}</small></button>`; }).join('');
-  const shelves = smartShelves(tile);
-  if (!rec.length && !lib.playlists.length && !shelves) return '';
+  const shelves = smartShelves(tile), day = dayIds();
+  if (!rec.length && !lib.playlists.length && !shelves && !day.length) return '';
   return `<li class="sechead foryou"><div><span class="secno">01</span><b>Для тебя</b></div></li>`
+    + (day.length ? `<li class="contcard daycard" data-view="smart:day">${mosaicHTML(day)}<div><small>Обновляется каждое утро</small><b>Микс дня</b><span>Забытое любимое и немного нового</span></div><button class="dayplay" data-act="dayPlay" title="Слушать микс дня"><svg><use href="#i-play"/></svg></button></li>` : '')
     + (rec[0] ? `<li class="contcard" data-play="${esc(rec[0])}">${coverHTML(tracks.get(rec[0]))}<div><small>Продолжить</small><b>${esc(tracks.get(rec[0]).title)}</b><span>${esc(tracks.get(rec[0]).artist || '')}</span></div><svg><use href="#i-play"/></svg></li>` : '')
     + (rec.length > 1 ? `<li class="fyshelf"><small>Недавние</small><div class="shelf">${rec.slice(1).map(tile).join('')}</div></li>` : '')
     + (pls ? `<li class="fyshelf"><small>Плейлисты</small><div class="shelf">${pls}</div></li>` : '')
@@ -2900,12 +2939,22 @@ function bannerHTML(p, cx) {
   const own = safeAva(p.banner), ts = own ? [] : (cx.mine ? pfTracks(p) : (p.showT || []).map(cx.track)).filter(t => t?.cover || t?.art).slice(0, 6);
   return `<div class="pfban${own ? ' own' : ''}">${own ? `<img src="${own}" alt="">` : ts.map(t => coverHTML(t)).join('')}${cx.mine ? `<button class="btn" data-act="pfBanner">${own ? 'Сменить баннер' : 'Поставить баннер'}</button>` : ''}</div>`;
 }
+// Насколько похожи вкусы. d — файл друга; у профиля по ссылке есть только его любимые артисты, поэтому там без процента
+function matchHTML(p, d) {
+  const nameArt = n => String(n).split(' — ')[0], names = d?.names || {};
+  const me = artistWeights({ listens: everyListen(), likes: [...lib.likes].map(id => tracks.get(id)?.artist).filter(Boolean), shown: d ? prof().favA || [] : pfArtists(prof()).map(a => a.name) });
+  const he = artistWeights({ listens: Object.values(d?.listens || {}).flatMap(v => Array.isArray(v) ? v : []), likes: (d?.likes || []).map(c => names[c]).filter(Boolean).map(nameArt), shown: p.showA || [] });
+  const m = matchTaste(me, he), pct = d ? m.percent : null;
+  if (pct == null && !m.common.length) return '';
+  const st = artistStats(), list = m.common.slice(0, 8).map(c => ({ ...c, t: st.find(a => a.key === c.key)?.t }));
+  return `<section class="pfmatch"><div class="sechead"><div><b>${pct == null ? 'Общие артисты' : `Совпадение ${pct}%`}</b>${pct == null ? '' : `<small>${list.length ? 'Вы оба слушаете' : 'Общих артистов пока нет'}</small>`}</div></div>${pct == null ? '' : `<div class="pfbar"><i style="width:${pct}%"></i></div>`}${list.length ? `<div class="pfarts">${list.map(a => `<button class="pfart" data-view="${st.some(x => x.key === a.key) ? 'artist:' + esc(a.key) : 'webartist:' + esc(encodeURIComponent(a.name))}">${miniCov(a.t, a.name)}<span>${esc(a.name)}</span></button>`).join('')}</div>` : ''}</section>`;
+}
 function profileHTML(p, cx, extra = '') {
   const name = p.name || (cx.mine ? 'Мой профиль' : 'Друг'), hue = safeHue(p.hue), hide = pfHide(p);
   const body = { artists: () => pfArtistsHTML(p, cx), tracks: () => pfTracksHTML(p, cx), quotes: () => quotesHTML(p.quotes || [], cx), tierT: () => tiersHTML('tracks', p.tiers?.tracks || {}, cx), tierA: () => tiersHTML('albums', p.tiers?.albums || {}, cx) };
-  const pick = k => cx.mine && (k === 'artists' || k === 'tracks') ? `<button class="btn" data-act="pfFav:${k}">Выбрать</button>` : '';
+  const pick = k => cx.mine && (k === 'artists' || k === 'tracks') ? `<button class="btn" data-act="pfFav:${k}">Выбрать</button>` : cx.mine && (k === 'tierT' || k === 'tierA') && TIERS.some(r => p.tiers[k === 'tierT' ? 'tracks' : 'albums'][r].length) ? `<button class="btn" data-act="pfTier:${k === 'tierT' ? 'tracks' : 'albums'}">Картинка</button>` : '';
   return `<li class="pf${hue == null ? '' : ' tint'}"${hue == null ? '' : ` style="--pfh:${hue}"`}>${bannerHTML(p, cx)}<div class="pfhead">${cx.mine ? `<button class="pfavabtn" data-act="pfAva" title="Сменить аватарку">${avaHTML(p, name, '')}<span>Фото</span></button>` : avaHTML(p, name, '')}<div class="pfwho"><h2>${esc(name)}</h2>${p.bio ? `<p>${esc(p.bio)}</p>` : ''}</div></div>
-    ${cx.mine ? '<div class="pfacts"><button class="btn primary" data-act="pfShare">Поделиться</button><button class="btn" data-act="pfEdit">Изменить</button><button class="btn" data-act="pfLook">Оформление</button></div>' : ''}
+    ${cx.mine ? '<div class="pfacts"><button class="btn primary" data-act="pfShare">Поделиться</button><button class="btn" data-act="pfEdit">Изменить</button><button class="btn" data-act="pfLook">Оформление</button></div>' : cx.match || ''}
     ${pfOrder(p).filter(k => !hide.includes(k)).map(k => `<section><div class="sechead"><div><b>${PF_BLOCKS[k]}</b></div>${pick(k)}</div>${body[k]()}</section>`).join('')}${extra}</li>`;
 }
 let pfCx = null, pfData = null;
@@ -2933,7 +2982,7 @@ async function renderFriend(fid) {
   if (fid === 'link') { // профиль, открытый по ссылке: всё лежит в самой ссылке
     if (!sharedPf) { view = 'all'; return render(); }
     $('#viewTitle').firstChild.textContent = 'Профиль'; $('#viewSub').textContent = ''; $('#empty').hidden = true; $('#playAll').hidden = true;
-    pfCx = profCtx({ doc: { profile: sharedPf } }); pfData = sharedPf;
+    pfCx = profCtx({ doc: { profile: sharedPf } }); pfData = sharedPf; pfCx.match = matchHTML(sharedPf);
     $('#rows').innerHTML = profileHTML(sharedPf, pfCx, '<p class="pfnote">Это профиль по ссылке. Свой можно собрать в разделе «Профиль».</p><button class="btn" data-view="profile">Мой профиль</button>'); hydrateIn($('#rows')); return;
   }
   const f = (settings.friends || []).find(x => x.id === fid); if (!f) { view = 'profile'; return renderProfile(); }
@@ -2943,7 +2992,7 @@ async function renderFriend(fid) {
   if (!fr) { $('#rows').innerHTML = '<li class="pf"><p class="pfnote">Загружаю профиль друга…</p></li>'; try { fr = await loadFriend(f); } catch (e) { if (view === 'friend:' + fid) $('#rows').innerHTML = `<li class="pf"><p class="pfnote">${esc(e.message || 'Нет связи с Telegram')}</p><button class="btn" data-act="pfUnfriend">Убрать из друзей</button></li>`; return; } }
   else if (Date.now() - fr.at > 5 * 60e3) loadFriend(f, true).then(() => { if (view === 'friend:' + fid) renderFriend(fid); }).catch(() => {});
   if (view !== 'friend:' + fid) return;
-  const d = fr.doc, p = d.profile || {}, cx = profCtx(fr); pfCx = cx; pfData = p;
+  const d = fr.doc, p = d.profile || {}, cx = profCtx(fr); pfCx = cx; pfData = p; cx.match = matchHTML(p, d);
   const names = d.names || {}, likes = (d.likes || []).map(c => names[c]).filter(Boolean).slice(-40).reverse();
   const top = new Map(); for (const v of Object.values(d.listens || {})) for (const l of v || []) if (l.at > Date.now() - 30 * 864e5 && l.artist) top.set(l.artist, (top.get(l.artist) || 0) + (l.played || 0));
   const ta = [...top].sort((a, b) => b[1] - a[1]).slice(0, 8);
@@ -3071,6 +3120,41 @@ function pickFav(kind) {
     b.setAttribute('aria-pressed', sel.includes(id)); count(); };
   const save = v => { p[key] = v; saveProfile(); closeLayer(); render(); };
   $('#pfOk', d).onclick = () => save(sel); $('#pfAuto', d).onclick = () => save([]);
+}
+// Тир-лист картинкой 1080×1920: ряды S–D, обложки уменьшаются, если их много
+async function tierCard(kind) {
+  const p = prof(), cx = profCtx(null), c = document.createElement('canvas'); c.width = 1080; c.height = 1920; const g = c.getContext('2d');
+  await Promise.all([document.fonts.load('700 40px Unbounded', 'Аа'), document.fonts.load('500 40px Onest', 'Аа')]).catch(() => {});
+  const disp = 'Unbounded, system-ui, sans-serif', txt = 'Onest, system-ui, sans-serif', COLORS = { S: '#e8b4b4', A: '#e8cfa6', B: '#e6e2a8', C: '#b7dcb0', D: '#a9c6e0' };
+  const line = (str, x, y, max) => { let v = String(str); if (g.measureText(v).width > max) { while (v && g.measureText(v + '…').width > max) v = v.slice(0, -1); v = v.trimEnd() + '…'; } g.fillText(v, x, y); };
+  g.fillStyle = '#141216'; g.fillRect(0, 0, 1080, 1920);
+  g.fillStyle = '#fff'; g.font = `700 56px ${disp}`; g.fillText(settings.lang === 'en' ? (kind === 'tracks' ? 'Track tier list' : 'Album tier list') : PF_BLOCKS[kind === 'tracks' ? 'tierT' : 'tierA'], 60, 190);
+  if (p.name) { g.fillStyle = 'rgb(255 255 255 / .6)'; g.font = `500 38px ${txt}`; line(p.name, 60, 250, 960); }
+  const rows = TIERS.map(k => [k, p.tiers[kind][k].map(x => kind === 'tracks' ? (tracks.get(x) ? { t: tracks.get(x), name: tracks.get(x).title } : null) : cx.album(x)).filter(Boolean)]).filter(([, l]) => l.length);
+  const top = 310, H = 1770 - top, W = 820, gap = 14, high = s => rows.reduce((h, [, l]) => h + Math.ceil(l.length / Math.floor((W + gap) / (s + gap))) * (s + 44) + 28, 0);
+  let size = 190; while (size > 60 && high(size) > H) size -= 5;
+  const cols = Math.floor((W + gap) / (size + gap)); let y = top;
+  for (const [k, l] of rows) {
+    const h = Math.ceil(l.length / cols) * (size + 44) + 8; if (y + h > 1790) break;
+    g.fillStyle = COLORS[k]; g.beginPath(); g.roundRect(60, y, 110, h, 22); g.fill();
+    g.fillStyle = '#111'; g.font = `700 56px ${disp}`; g.textAlign = 'center'; g.fillText(k, 115, y + h / 2 + 20); g.textAlign = 'left';
+    const ims = await Promise.all(l.map(({ t }) => !t ? null : t.cover ? coverUrl(t.id).then(loadImg).catch(() => null) : loadImg(t.art)));
+    l.forEach((x, i) => { const px = 200 + (i % cols) * (size + gap), py = y + Math.floor(i / cols) * (size + 44), im = ims[i];
+      g.save(); g.beginPath(); g.roundRect(px, py, size, size, 16); g.clip();
+      if (im) { const z = Math.max(size / im.width, size / im.height); g.drawImage(im, px + (size - im.width * z) / 2, py + (size - im.height * z) / 2, im.width * z, im.height * z); }
+      else { g.fillStyle = 'rgb(255 255 255 / .12)'; g.fillRect(px, py, size, size); g.fillStyle = '#fff'; g.font = `700 ${Math.round(size * .4)}px ${disp}`; g.textAlign = 'center'; g.fillText([...(x.name || '?')][0].toUpperCase(), px + size / 2, py + size * .64); g.textAlign = 'left'; }
+      g.restore(); g.fillStyle = 'rgb(255 255 255 / .8)'; g.font = `500 22px ${txt}`; line(x.name, px, py + size + 28, size); });
+    y += h + 20;
+  }
+  g.fillStyle = 'rgb(255 255 255 / .5)'; g.font = `700 36px ${disp}`; g.fillText('Mix', 60, 1850);
+  return c;
+}
+function shareTier(kind) {
+  const d = modal(`<h2>Тир-лист картинкой</h2><div class="pfcard"><span class="spin"></span></div><div class="acts"><button class="btn" data-x>Закрыть</button><button class="btn primary" id="tierImg" disabled>Поделиться</button></div>`);
+  $('[data-x]', d).onclick = closeLayer;
+  // рисуем заранее: на iPhone окно «Поделиться» открывается только сразу после нажатия
+  tierCard(kind).then(c => { const box = $('.pfcard', d); if (!box) return; c.setAttribute('role', 'img'); c.setAttribute('aria-label', 'Тир-лист картинкой'); box.replaceChildren(c); const b = $('#tierImg', d); b.disabled = false; b.onclick = () => shareCanvas(c, 'Тир-лист Mix'); })
+    .catch(e => { console.warn('tier card', e); const box = $('.pfcard', d); if (box) box.textContent = 'Картинка не получилась'; });
 }
 // Картинка профиля 1080×1920 для сторис и чатов
 async function profileCard() {
@@ -3776,6 +3860,7 @@ document.addEventListener('click', async e => {
     engine.refreshNext(); paintState();
   } else if (a === 'repeat') { settings.repeat = !settings.repeat; saveSettings(); engine.refreshNext(); paintState(); }
   else if (a === 'waveStart') startWave();
+  else if (a === 'dayPlay') { const ids = dayIds(); if (ids.length) { waveMode = false; queue = queueBase = ids; playId(ids[0]); paintState(); } }
   else if (a === 'waveMore') {
     waveSeen = [...waveSeen, ...sug.items.map(s => ({ artist: s.artist, title: s.title }))].slice(-400);
     db.put('kv', 'waveSeen', waveSeen);
@@ -3820,6 +3905,7 @@ document.addEventListener('click', async e => {
   else if (a === 'pfBanner') pickBanner();
   else if (a === 'pfLook') editLook();
   else if (a === 'pfShare') shareProfile();
+  else if (a?.startsWith('pfTier:')) shareTier(a.slice(7));
   else if (a?.startsWith('pfFav:')) pickFav(a.slice(6));
   else if (a === 'pfAvaDel') { delete prof().avatar; saveProfile(); closeLayer(); render(); }
   else if (a === 'pfFriend') addFriend();
@@ -3873,7 +3959,8 @@ document.addEventListener('click', async e => {
     artistAll = false;
     view = v; $('#main').scrollTop = 0; render();
     const mainEl = $('#main'); mainEl.classList.remove('fadein'); void mainEl.offsetWidth; mainEl.classList.add('fadein');
-    if (v === 'wave' && !sug.items.length && tracks.size && navigator.onLine) loadSuggestions();
+    if (v === 'smart:day') fillDayFresh();
+    if ((v === 'wave' || (v === 'smart:day' && settings.waveSimilar && dayMix && !dayMix.fresh.length)) && !sug.items.length && tracks.size && navigator.onLine) loadSuggestions();
   }
 });
 $('#disc').addEventListener('click', e => {
@@ -3983,12 +4070,18 @@ $('#rows').addEventListener('click', async e => {
   }
   const row = e.target.closest('.row'); if (!row) return;
   const id = row.dataset.id;
-  if (e.target.closest('[data-like]')) { toggleLike(id); return; }
-  if (e.target.closest('[data-add]')) { openAddMenu(e.target.closest('[data-add]'), tracks.get(id)); return; }
+  const pv = getT(id)?.source === 'preview' && getT(id); // новое в «Миксе дня»: ещё не в библиотеке
+  if (e.target.closest('[data-like]')) { if (pv) { try { await likePreview(pv); } catch { toast('Не получилось, проверь интернет'); } } else toggleLike(id); return; }
+  if (e.target.closest('[data-add]') || (pv && e.target.closest('[data-more]'))) { openAddMenu(e.target.closest('[data-add], [data-more]'), getT(id)); return; }
   if (e.target.closest('[data-more]')) { const r = e.target.closest('[data-more]').getBoundingClientRect(); openMenu(id, r.left - 180, r.bottom + 6); return; }
   playFromView(id);
 });
 $('#rows').addEventListener('contextmenu', e => { const row = e.target.closest('.row'); if (!row) return; e.preventDefault(); openMenu(row.dataset.id, e.clientX, e.clientY); });
+async function likePreview(t) {
+  const real = libIdOf(t) ? tracks.get(libIdOf(t)) : await keepPreview(t), k = 'l:' + fxKey(t.artist, t.title);
+  if (lib.likes.has(real.id)) delete waveFx[k]; else waveFx[k] = { artist: t.artist, title: t.title, at: Date.now(), seed: t.seed };
+  toggleLike(real.id); updateRow(t.id);
+}
 function toggleLike(id) {
   lib.likes.has(id) ? lib.likes.delete(id) : lib.likes.add(id);
   saveLib(); updateRow(id); paintLike(); renderNav();
@@ -3997,9 +4090,7 @@ function toggleLike(id) {
 $('#npLike').onclick = $('#fLike').onclick = async () => {
   const t = engine.track; if (!t) return;
   try {
-    const real = libIdOf(t) ? tracks.get(libIdOf(t)) : await keepPreview(t);
-    if (t.source === 'preview') { const k = 'l:' + fxKey(t.artist, t.title); if (lib.likes.has(real.id)) delete waveFx[k]; else waveFx[k] = { artist: t.artist, title: t.title, at: Date.now(), seed: t.seed }; }
-    toggleLike(real.id);
+    if (t.source === 'preview') await likePreview(t); else toggleLike(t.id);
   } catch { toast('Не получилось, проверь интернет'); }
 };
 $('#miniBtn').hidden = !canMini();
@@ -4015,7 +4106,7 @@ function playAllOf(shuf) {
   queueBase = ids.slice(); queue = shuf ? smartShuffle(first, ids) : ids.slice();
   playId(first); paintState();
 }
-$('#playAll').onclick = () => playAllOf(true);
+$('#playAll').onclick = () => playAllOf(view !== 'smart:day'); // микс дня уже собран по порядку
 $('#addFiles').onclick = () => $('#fileInput').click();
 $('#main').addEventListener('scroll', e => {
   if (listTick) return;
@@ -4127,6 +4218,7 @@ async function boot() {
     libReady = true; libHash = libSnap(); libEditAt = await db.get('kv', 'libEditAt') || 0; libMeta = await db.get('kv', 'libMeta') || libMeta; libPrev = libState();
     setTimeout(pullLibFile, 3000);
     waveSeen = await db.get('kv', 'waveSeen') || [];
+    dayMix = await db.get('kv', 'dayMix') || null;
     userQueue = (await db.get('kv', 'userQueue') || []).filter(id => tracks.has(id) || String(id).startsWith('tg:') || String(id).startsWith('f:'));
     deviceId = await db.get('kv', 'deviceId') || Math.random().toString(36).slice(2, 10);
     db.put('kv', 'deviceId', deviceId);

@@ -1,6 +1,16 @@
 [
   {
     "added": "2026-12-23",
+    "ru": "<b>Микс дня</b>: каждое утро 25 треков — забытое любимое, привычное и до пяти новых песен от похожих артистов (новые — по 30 секунд).",
+    "en": "<b>Daily mix</b>: 25 tracks every morning — forgotten favourites, regulars and up to five new songs from similar artists (30-second previews)."
+  },
+  {
+    "added": "2026-12-23",
+    "ru": "<b>Совпадение вкусов</b> в профиле друга: процент и артисты, которых вы оба слушаете. Тир-лист теперь можно отправить <b>картинкой</b>.",
+    "en": "<b>Taste match</b> in a friend's profile: a percentage and the artists you both listen to. Tier lists can be shared as an <b>image</b>."
+  },
+  {
+    "added": "2026-12-23",
     "ru": "Текст песни больше не ломается при листании: строки ровные, экран не дёргается, а кнопка «К текущей строке» возвращает к песне",
     "en": "Lyrics no longer break while you scroll: lines stay straight, nothing jumps, and a “Back to current line” button returns you to the song"
   },

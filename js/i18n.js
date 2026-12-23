@@ -133,6 +133,8 @@ const EN = {
   'Повторять': 'Repeat', 'Подбираю, первый раз это около 30 секунд': 'Picking tracks, the first time takes about 30 seconds',
   'Подборка соберётся сама, когда ты послушаешь больше музыки': 'The mix will build itself as you listen to more music',
   'Подборка строится по твоей музыке. Добавь треки, и она появится': 'The mix is built from your music. Add tracks and it will appear',
+  'Микс дня': 'Daily mix', 'Обновляется каждое утро': 'New every morning', 'Забытое любимое и немного нового': 'Forgotten favourites and a few new songs', 'Слушать микс дня': 'Play the daily mix',
+  'Вы оба слушаете': 'You both listen to', 'Общие артисты': 'Artists in common', 'Общих артистов пока нет': 'No artists in common yet', 'Тир-лист картинкой': 'Tier list as an image', 'Картинка не получилась': 'Could not make the image',
   'Подборки': 'Mixes', 'Подключаем Telegram': 'Connecting Telegram', 'Подключаюсь…': 'Connecting…',
   'Подключи Telegram-канал, и Mix проверит названия всех треков': 'Connect a Telegram channel and Mix will check all track titles',
   'Подключи свой канал с музыкой': 'Connect your music channel', 'Подключить': 'Connect', 'Подключить Telegram': 'Connect Telegram', 'Подключить телефон': 'Connect phone',
@@ -208,7 +210,7 @@ const PAT = [
   [/Показать все треки \((\d+)\)/g, 'Show all tracks ($1)'], [/Принять все \((\d+)\)/g, 'Accept all ($1)'], [/Не распознаны: (\d+)/g, 'Not recognized: $1'],
   [/Не хватает: (\d+)/g, 'Missing: $1'], [/Проверь сомнительные: (\d+)/g, 'Check doubtful ones: $1'], [/Исправлено само: (\d+)/g, 'Fixed automatically: $1'],
   [/Ищу заново: (.+)\. Это идёт в фоне/g, 'Searching again: $1. Runs in the background'], [/Треки у тебя: (\d+)/g, 'Your tracks: $1'],
-  [/У тебя есть (\d+), нет (\d+)/g, 'You have $1, missing $2'], [/(\d+) песен\./g, '$1 songs.'], [/ · у тебя /g, ' · yours: '], [/ · сингл/g, ' · single'], [/новое · /g, 'new · '],
+  [/У тебя есть (\d+), нет (\d+)/g, 'You have $1, missing $2'], [/(\d+) песен\./g, '$1 songs.'], [/ · у тебя /g, ' · yours: '], [/ · сингл/g, ' · single'], [/Совпадение (\d+)%/g, 'Match $1%'], [/новое · /g, 'new · '],
 ];
 const LONG = Object.keys(EN).filter(k => k.length >= 14).sort((a, b) => b.length - a.length);
 // где лежат названия треков, артистов, альбомов: там переводим только целую строку из словаря

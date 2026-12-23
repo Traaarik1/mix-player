@@ -360,6 +360,8 @@ export class Engine extends EventTarget {
     this.init();
     this.softPos = null; clearTimeout(this.softTimer);
     if (!keepPaused) this.unlock();
+    // продолжаем с паузы: если браузер разрешает автозапуск, звук пошёл бы сам, хотя на экране пауза
+    else if (this.paused && !this.softMode()) { this.hold = true; this.outEl?.pause(); this.ctx.suspend().catch(noop); }
     const my = ++this.token;
     this.pending = keepPaused ? null : { track, offset };
     this.wantCur = track.id;

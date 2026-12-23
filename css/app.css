@@ -1537,3 +1537,16 @@ body:not(.hasglass) .full .fullbg .orbs span:nth-child(n+4) { width: 18vmax !imp
 .fyshelf > small { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .shelfall { font: inherit; font-size: 12px; color: var(--ink-soft); background: none; border: 0; padding: 2px 6px; border-radius: 8px; cursor: pointer; }
 .shelfall:hover { color: var(--paper); background: rgb(255 255 255 / .06); }
+
+/* Микс дня: карточка на главной */
+.daycard > .mosaic, .daycard > .cov { width: 72px; flex: none; border-radius: 12px; }
+.contcard.daycard .mosaic .cov { width: 100% !important; height: 100% !important; }
+.dayplay { flex: none; width: 48px; height: 48px; border-radius: 50%; display: grid; place-items: center; background: var(--paper, #fff); color: #111; border: 0; cursor: pointer; }
+.contcard .dayplay svg { width: 22px; height: 22px; }
+.wavetile + .pltile .mosaic { width: 128px; margin-bottom: 7px; }
+@media (max-width: 900px) { .wavetile + .pltile .mosaic { width: 98px; } }
+/* Совпадение вкусов с другом */
+.pfbar { height: 6px; border-radius: 3px; background: rgb(255 255 255 / .12); overflow: hidden; margin: 2px 0 14px; }
+.pfbar i { display: block; height: 100%; border-radius: inherit; background: var(--accent, #fff); }
+/* Волна на телефоне: описание и настройки под кнопкой, а не узким столбиком справа */
+@media (max-width: 900px) { .wavehero { flex-direction: column; align-items: flex-start; } }
