@@ -1,6 +1,17 @@
 // Ловец ошибок запуска: если плеер не стартовал, показываем причину на странице.
 // Отдельный файл, а не встроенный скрипт, — чтобы CSP могла запретить встроенные скрипты.
 // Если плеер не запустился, показываем причину прямо на странице
+// iPhone, Mix с экрана «Домой»: система отдаёт странице экран без высоты строки состояния, и внизу остаётся полоса,
+// на которой рисовать нельзя (bugs.webkit.org/313800). Отмечаем это, чтобы не терять ещё и запас под полоску «домой»
+(function () {
+  function check() {
+    var app = navigator.standalone || (window.matchMedia && matchMedia('(display-mode: standalone)').matches);
+    var a = Math.max(screen.width, screen.height), b = Math.min(screen.width, screen.height);
+    var gap = (innerWidth > innerHeight ? b : a) - innerHeight;
+    document.documentElement.classList.toggle('cut', !!(app && navigator.maxTouchPoints && Math.abs((innerWidth > innerHeight ? a : b) - innerWidth) < 2 && gap > 15 && gap < 100));
+  }
+  check(); addEventListener('resize', check); addEventListener('pageshow', check);
+})();
 (function () {
   var errs = [];
   function show(msg) {
