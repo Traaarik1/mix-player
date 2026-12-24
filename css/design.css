@@ -976,9 +976,11 @@ body.pmode.noplay #fTitle { font-size: 28px !important; line-height: 1.2; -webki
 @media (max-width: 760px) and (min-height: 601px) {
   body .full { gap: 12px; padding-top: calc(env(safe-area-inset-top) + 64px) !important; padding-bottom: calc(var(--sab) + 14px) !important; }
   body.pmob .full .pmlib { top: calc(env(safe-area-inset-top) + 20px); }
-  body .full .ftitle { padding-bottom: .16em; margin-bottom: -.16em; }
+  
   .fullgrab { top: calc(12px + env(safe-area-inset-top)); }
   .full .fextra { margin: 6px 0 0 !important; padding-top: 0; }
   body .full .fnext { margin-top: 12px; }
   body.pmob:not(.noplay) .full .stack { width: min(86vw, 52vh, max(120px, calc(100dvh - 506px - env(safe-area-inset-top) - var(--sab)))) !important; }
 }
+/* хвосты букв «р», «у», «ф» в названии не обрезаются */
+html:not([data-skin]) body .full .ftitle { padding-bottom: .16em; margin-bottom: -.16em; }

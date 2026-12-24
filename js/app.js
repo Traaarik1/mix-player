@@ -914,8 +914,6 @@ function renderSettings() {
   rows.innerHTML = `<li class="stats settings">
     <div class="sechead"><div><b>Язык</b></div></div>
     <div class="presets"><button class="chip${settings.lang !== 'en' ? ' on' : ''}" data-act="lang:ru">Русский</button><button class="chip${settings.lang === 'en' ? ' on' : ''}" data-act="lang:en">English</button></div>
-    <div class="sechead"><div><b>Вид</b></div></div>
-    <div class="presets"><button class="chip${settings.layout !== 'classic' ? ' on' : ''}" data-act="layout:player">Плеер — главный экран</button><button class="chip${settings.layout === 'classic' ? ' on' : ''}" data-act="layout:classic">Классический</button></div>
     <div class="sechead"><div><b>Виджет iPhone</b></div></div><p class="pfnote">Трек и итоги недели на экране «Домой», как у Spotify. Нужны Telegram, свой бот и приложение Scriptable — инструкция в «Как подключить».</p>
     <div class="presets"><button class="chip${settings.widget ? ' on' : ''}" data-act="widget:toggle">${settings.widget ? 'Включён' : 'Включить'}</button><button class="chip" data-act="widget:copy">Скопировать скрипт</button><button class="chip" data-act="widget:help">Как подключить</button></div>
     <div class="sechead"><div><b>Верхняя панель</b></div></div><p class="pfnote">Нажимай, чтобы добавить или убрать раздел. Порядок — как нажимал. «Ещё» всегда последняя.</p>
@@ -2926,12 +2924,12 @@ let trFor = '';
 async function addTranslation() {
   const to = settings.lyTrans, t = engine.track; if (!to || !t || !lyr || lyr.none || lyr.instrumental) return;
   const ps = [...$('#lyrics').querySelectorAll('p')], src = lyr.synced ? lyr.synced.map(l => l.text) : lyr.plain.split('\n');
-  const { translateLines, alreadyIn } = await import('./translate.js');
+  const { translateLines, alreadyIn, cleanSaved } = await import('./translate.js');
   // переводим построчно: в смешанных песнях (русский рэп с английскими строками) пропускаем только строки на нужном языке
   const need = src.map(l => l && /[a-zа-яё]/i.test(l) && !alreadyIn([l], to) ? l : '');
   if (!need.some(Boolean)) return;
   const key = 'tr2:' + to + ':' + t.id; trFor = key;
-  let tr = await db.get('kv', key).catch(() => null);
+  let tr = await db.get('kv', key).catch(() => null); if (!cleanSaved(tr)) tr = null;
   if (!tr) { try { tr = await translateLines(need, to); await db.put('kv', key, tr); } catch (e) { if (trFor === key) toast(e.message === 'limit' ? 'Лимит бесплатного перевода на сегодня исчерпан' : 'Перевод сейчас недоступен'); return; } }
   if (trFor !== key || engine.track?.id !== t.id) return;
   ps.forEach((p, i) => { if (tr[i] && tr[i] !== src[i]) p.insertAdjacentHTML('beforeend', `<small class="tr">${esc(tr[i])}</small>`); });
@@ -4053,7 +4051,6 @@ document.addEventListener('click', async e => {
   }
   else if (a === 'logClear') { try { localStorage.removeItem('mixLog'); } catch {} render(); toast('Журнал очищен'); }
   else if (a?.startsWith('sleep:')) window.setSleep(+a.slice(6));
-  else if (a?.startsWith('layout:')) { settings.layout = a.slice(7); await saveSettings(); setSkin(); }
   else if (a === 'widget:toggle') { settings.widget = !settings.widget; await saveSettings(); if (settings.widget) { if (!tgCfg?.session) toast('Сначала подключи Telegram'); else { widgetT = 0; widgetLoud = true; settings.widgetMsgId = null; /* при включении — всегда новое сообщение */ queueWidget(); toast('Виджет включён, отправляю файл в канал…'); } } render(); }
   else if (a === 'widget:copy') { try { const txt = await (await fetch('widget/mix-widget.js', { cache: 'no-store' })).text(); await navigator.clipboard.writeText(txt); toast('Скрипт скопирован: открой Scriptable → «+» → вставь'); } catch { window.open('widget/mix-widget.js', '_blank'); } }
   else if (a === 'widget:help') window.open('widget/README.md', '_blank');
@@ -4297,7 +4294,7 @@ setupGestures({ full: $('#full'), stack: $('#stack'), mini: $('#bar'), onClose: 
 $('#vol').oninput = e => { settings.vol = +e.target.value; e.target.style.setProperty('--p', settings.vol + '%'); engine.setVolume(settings.vol / 100); saveSettings(); };
 $('#openFull').onclick = openFull;
 $('#closeFull').onclick = () => { if (pmodeOn()) { document.body.classList.toggle('libshut'); return; } $('#full').classList.remove('open'); setLyrics(false); };
-// Вид «Плеер — главный экран»: на компьютере большой плеер всегда открыт, библиотека — панель справа
+// Во всех темах, кроме «Классической», плеер — главный экран: на компьютере большой плеер всегда открыт, библиотека — панель справа
 const pmodeOn = () => document.body.classList.contains('pmode') && matchMedia('(min-width: 1000px)').matches;
 const pmHome = { vol: $('#vol').parentNode, mini: $('#miniBtn').parentNode, tabs: $('#tabs').parentNode, tabsNext: $('#tabs').nextSibling };
 setSkinCtx({ engine, coverHTML, hydrateIn,
@@ -4307,10 +4304,10 @@ setSkinCtx({ engine, coverHTML, hydrateIn,
   like: box => { if (!engine.track) return; if (!$('#fLike').classList.contains('on')) $('#fLike').click(); const h = document.createElement('div'); h.className = 'bigheart'; h.innerHTML = '<svg><use href="#i-heart"/></svg>'; box.append(h); setTimeout(() => h.remove(), 900); } });
 function setLayout() {
   skinOff(); // тема возвращает кнопки на место, иначе раскладка их не найдёт
-  const on = settings.layout !== 'classic' && matchMedia('(min-width: 1000px)').matches;
+  const classic = settings.skin === 'classic', on = !classic && matchMedia('(min-width: 1000px)').matches;
   document.body.classList.toggle('pmode', on);
   // телефон: плеер — главный экран, библиотека открывается кнопкой «Библиотека» и закрывается, когда выбрал трек
-  const mob = settings.layout !== 'classic' && !on; const was = document.body.classList.contains('pmob');
+  const mob = !classic && !on; const was = document.body.classList.contains('pmob');
   document.body.classList.toggle('pmob', mob); if (mob && !was) $('#full').classList.add('open');
   if (on) { $('#full').classList.add('open'); $('.fextra').append($('#miniBtn'), $('#vol')); $('.app').prepend($('#tabs')); }
   else { pmHome.mini.insertBefore($('#miniBtn'), $('#eqBtn')); pmHome.vol.append($('#vol')); pmHome.tabs.insertBefore($('#tabs'), pmHome.tabsNext); if (!engine.track && !mob) $('#full').classList.remove('open'); }
@@ -4318,7 +4315,7 @@ function setLayout() {
 }
 // Тема оформления: переставить кнопки и перерисовать всё, что от неё зависит
 function setSkin() {
-  setLayout(); try { settings.skin ? localStorage.setItem('mixSkin', settings.skin) : localStorage.removeItem('mixSkin'); } catch {}
+  setLayout(); try { SKINS[settings.skin]?.player ? localStorage.setItem('mixSkin', settings.skin) : localStorage.removeItem('mixSkin'); } catch {}
   nextKey = null; lastIn = ''; if (toneNow) setToneVars(...toneNow);
   listFrom = -1; paintNow(); paintState(); render();
 }
@@ -4390,6 +4387,7 @@ async function boot() {
     // остались только четыре темы: всё прочее (шары, лава, обои…) переключаем на «Стекло»
     if (!['glass', 'sun', 'cover', 'water'].includes(settings.bgTheme)) { settings.bgTheme = 'glass'; settings.glassDefault = true; saveSettings?.(); }
     if (!settings.glassDefault) { settings.glassDefault = true; if (!settings.bgTheme || settings.bgTheme === 'orbs') settings.bgTheme = 'glass'; saveSettings?.(); } // основная тема теперь «Стекло», шары больше не по умолчанию
+    if (settings.layout) { if (settings.layout === 'classic' && !settings.skin) settings.skin = 'classic'; delete settings.layout; saveSettings(); } // раздел «Вид» убран, классический вид стал темой
     if (!settings.lang) { settings.lang = defaultLang(); saveSettings(); }
     document.body.classList.toggle('lite', !!settings.lite);
     if (settings.speed && settings.speed !== 1) engine.baseRate = settings.speed;

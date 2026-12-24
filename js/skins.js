@@ -19,6 +19,7 @@ const THIN = {
 
 export const SKINS = {
   '': { name: 'Основная' },
+  classic: { name: 'Классическая' }, // те же кнопки и стили, но главный экран — библиотека, а плеер открывается по нажатию (setLayout в app.js)
   vinyl: {
     name: 'Вертушка', icons: THIN, mod: vinyl, ownBg: true, rowH: 70, nowExtra: 38, foot: '.vfoot',
     player: `<div class="vdeck" data-sk="deck"></div>
@@ -63,7 +64,7 @@ export function skinOff() {
 }
 export function skinOn(id) {
   skinOff();
-  const s = SKINS[id]; if (!id || !s) { styles(''); return; }
+  const s = SKINS[id]; if (!s?.player) { styles(''); return; }
   on = id; document.documentElement.dataset.skin = id; styles(id);
   const box = document.createElement('template'), pmode = document.body.classList.contains('pmode'); box.innerHTML = s.player;
   frame = [...box.content.children].filter(n => !n.dataset.slot);

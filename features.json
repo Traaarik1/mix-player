@@ -1,5 +1,10 @@
 [
   {
+    "added": "2026-12-25",
+    "ru": "<b>Классическая тема</b>: прежний классический вид теперь выбирается там же, где остальные темы. Настройки → «Тема».",
+    "en": "<b>Classic theme</b>: the old classic layout now sits with the other themes. Settings → Theme."
+  },
+  {
     "added": "2026-12-24",
     "ru": "<b>Итоги года сторисами.</b> 30 декабря открываются сами при первом заходе: минуты, артист и песня года, угадайка, под них играют отрывки. В любой день: «Итоги», кнопка «Итоги года».",
     "en": "<b>Year in review as stories.</b> Opens by itself on December 30: minutes, artist and song of the year, a quiz, with song excerpts playing. Any day: Stats, “Year in review”."
@@ -116,7 +121,7 @@
   },
   {
     "added": "2026-12-05",
-    "ru": "На телефоне плеер — главный экран, как на компьютере: библиотека открывается кнопкой «Библиотека», а выбранный трек сразу возвращает в плеер. Вернуть как было: Настройки → Вид → Классический.",
+    "ru": "На телефоне плеер — главный экран, как на компьютере: библиотека открывается кнопкой «Библиотека», а выбранный трек сразу возвращает в плеер. Вернуть как было: Настройки → Тема → Классическая.",
     "en": "On phones the player is now the main screen; Library button opens your music, picking a track returns to the player."
   },
   {
@@ -151,8 +156,8 @@
   },
   {
     "added": "2026-12-05",
-    "ru": "Новый вид «Плеер — главный экран»: на компьютере большой плеер всегда открыт, библиотека — панель справа, её можно спрятать. Старый вид — в Настройках → Вид.",
-    "en": "New “Player first” layout: on desktop the full player is always open and the library is a side panel you can hide. Classic layout in Settings → Layout."
+    "ru": "Новый вид «Плеер — главный экран»: на компьютере большой плеер всегда открыт, библиотека — панель справа, её можно спрятать. Старый вид: Настройки → Тема → Классическая.",
+    "en": "New “Player first” layout: on desktop the full player is always open and the library is a side panel you can hide. Classic look: Settings → Theme → Classic."
   },
   {
     "added": "2026-12-05",

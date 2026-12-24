@@ -13,7 +13,7 @@ export async function startYear(x, year) {
   const preview = async t => { if (t.previewUrl) return t.previewUrl; const f = await x.excerpt(t).catch(() => null); return f?.preview || null; };
   const src = id => { if (!urls.has(id)) urls.set(id, (async () => { const t = x.getT(id); if (!t) return null; const b = await x.blob(id).catch(() => null); if (b) { const u = URL.createObjectURL(b); own.push(u); return { u, at: .35 }; } const p = await preview(t); return p ? { u: p, at: 0 } : null; })()); return urls.get(id); };
   const vol = v => { try { a.volume = v; } catch {} }, level = () => (x.volume() / 100) ** 2;
-  const swell = (to, ms = 500) => { clearInterval(fade); const v0 = a.volume, t0 = Date.now(); fade = setInterval(() => { const k = Math.min(1, (Date.now() - t0) / ms); vol(v0 + (to - v0) * k); if (k === 1) clearInterval(fade); }, 40); };
+  const swell = (to, ms = 500) => { clearInterval(fade); if (!a) return; const v0 = a.volume, t0 = Date.now(); fade = setInterval(() => { const k = Math.min(1, (Date.now() - t0) / ms); vol(v0 + (to - v0) * k); if (k === 1) clearInterval(fade); }, 40); };
   const ctx = {
     lang: x.lang(), t: id => x.getT(id), cover: id => x.coverHTML(x.getT(id)), hydrate: b => x.hydrateIn(b, b.querySelectorAll('img[data-cid]').length < 20), key: x.coverKey, busy: x.busy,
     face: (k, id) => faces.has(k) ? `<img src="${faces.get(k)}" crossorigin="anonymous" alt="">` : x.coverHTML(x.getT(id)), pic: x.pic,
