@@ -1,6 +1,11 @@
 [
   {
     "added": "2026-12-24",
+    "ru": "<b>Тексты песен</b> чаще идут в такт: Mix сравнивает все найденные варианты и берёт тот, чьё время подтверждают другие. Больше песен с построчным текстом, в том числе slowed и sped up. Старые тексты обновятся сами, когда откроешь песню.",
+    "en": "<b>Lyrics</b> follow the song more closely: Mix compares every version it finds and picks the one whose timing the others confirm. More songs have line-by-line lyrics, including slowed and sped-up versions. Saved lyrics refresh by themselves when you open a song."
+  },
+  {
+    "added": "2026-12-24",
     "ru": "<b>Названия и альбомы</b> определяются точнее: live, slowed и ремиксы не путаются с оригиналом, вместо сборника — настоящий альбом. Старые ошибки Mix исправит сам, а альбом теперь можно вписать вручную.",
     "en": "<b>Titles and albums</b> are recognised more accurately: live, slowed and remixed versions no longer get mixed up with the original, and you see the real album instead of a compilation. Mix fixes old mistakes by itself, and you can now type an album in by hand."
   },

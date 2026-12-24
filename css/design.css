@@ -807,12 +807,6 @@ body.hasart .fullbg > :not(.fxart), body.hasart #fx > :not(.fxart) { display: no
 @media (max-width: 760px) and (max-height: 900px) { .full .fart, .full .np-cover { max-height: 38vh; } }
 
 /* текст по словам: спетые слова горят, остальные строки приглушены */
-/* сдвиг текста у трека, если он идёт не в такт */
-.lysync { position: sticky; bottom: 0; display: flex; align-items: center; justify-content: center; gap: 10px; padding: 12px 0 6px; font-size: 12px; color: var(--mist); background: rgb(10 10 12 / .55); backdrop-filter: blur(12px); border-radius: 14px; }
-.lysync button { font: inherit; color: var(--ink, #fff); background: rgb(255 255 255 / .08); border: 1px solid rgb(255 255 255 / .1); border-radius: 999px; padding: 6px 12px; cursor: pointer; }
-.lysync button:active { transform: scale(.96); }
-.lysync span { min-width: 84px; text-align: center; font-variant-numeric: tabular-nums; }
-.lysync { display: none !important; }
 /* фон не двигается: дрейф выглядел как тряска */
 .fxart canvas, .fxart.in canvas { animation: artin 1.2s var(--ease-out) both !important; inset: 0 !important; width: 100% !important; height: 100% !important; }
 

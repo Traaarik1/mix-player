@@ -811,7 +811,7 @@ async function lyricsHunt() {
       if (!navigator.onLine) break;
       await new Promise(r => setTimeout(r, 2500));
       let text = '';
-      try { const l = await findLyrics({ title: t.title, artist: t.artist, album: t.album, duration: t.duration || t.bounds?.d }); text = l?.plain || (l?.synced || []).map(x => x.text).join('\n'); } catch (e) { if (/429/.test(e.message)) { setTimeout(lyricsHunt, 10 * 60e3); break; } continue; } // LRCLIB просит подождать — пауза 10 минут
+      try { const l = await findLyrics({ title: t.title, artist: t.artist, duration: t.duration || t.bounds?.d }, { textOnly: true }); text = l?.plain || (l?.synced || []).map(x => x.text).join('\n'); } catch (e) { if (/429/.test(e.message)) { setTimeout(lyricsHunt, 10 * 60e3); break; } continue; } // LRCLIB просит подождать — пауза 10 минут
       lyIndex.set(id, lyNorm(text));
       if (++lyDirty >= 20) { lyDirty = 0; db.put('kv', 'lyidx', [...lyIndex]); }
     }
@@ -2798,20 +2798,33 @@ async function chanQueue() {
 // ---------- текст песни ----------
 let lyricsOn = false, lyr = null, lyrFor = null, lyrLine = -1, lyLines = [], lySpans = null;
 const lyView = lyricScroller($('#lyrics'), $('#lyBack'), { busy: () => !!layer.firstElementChild || !!String(getSelection()) });
+const LY_V = 2, lyDur = t => t.duration || t.bounds?.d || 0; // LY_V растёт, когда подбор текста стал точнее: сохранённые тексты Mix подберёт заново
+// Сохранённый текст пора спросить ещё раз: подобран по-старому или под другую длину, либо без таймкодов, а с тех пор их могли добавить
+function lyStale(d, t) {
+  if (d.v !== LY_V || lyDur(t) && Math.abs((d.dur || 0) - lyDur(t)) > 2) return true;
+  return !d.synced && !d.instrumental && Date.now() - (d.at || 0) > (d.partial ? 10 * 60e3 : 4 * 864e5);
+}
+const lyWords = d => d?.synced ? d.synced.map(l => l.text).join('\n') : d?.plain || '';
 async function loadLyrics(force) {
   const t = engine.track; if (!t) return;
   if (!force && lyrFor === t.id) return;
   lyrFor = t.id; lyr = null; paintLyrics('loading');
-  const key = 'ly:' + t.id, sig = t.title + '|' + t.artist;
-  let data = await db.get('kv', key);
-  if (!data || data.sig !== sig) {
-    if (!navigator.onLine) { if (lyrFor === t.id) { paintLyrics('offline'); lyrFor = null; } return; }
-    await new Promise(r => setTimeout(r, 400)); if (lyrFor !== t.id) return; // быстро листают — лишних запросов не шлём
-    try { data = { sig, ...await findLyrics({ title: t.title, artist: t.artist, album: t.album, duration: t.duration || t.bounds?.d }) }; await db.put('kv', key, data); }
-    catch { if (lyrFor === t.id) { paintLyrics('error'); lyrFor = null; } return; } // null: при следующем открытии попробуем ещё раз
-  }
-  if (lyrFor !== t.id) return;
-  lyr = data; paintLyrics();
+  const key = 'ly:' + t.id, sig = t.title + '|' + t.artist, here = () => lyrFor === t.id && t.title + '|' + t.artist === sig;
+  const saved = await db.get('kv', key), old = saved?.sig === sig ? saved : null;
+  if (!here()) return;
+  if (old) { lyr = old; paintLyrics(); if (!navigator.onLine || !lyStale(old, t)) return; } // старый текст виден сразу, новый заменит его, когда найдётся
+  else if (!navigator.onLine) { paintLyrics('offline'); lyrFor = null; return; }
+  await new Promise(r => setTimeout(r, 400)); if (!here()) return; // быстро листают — лишних запросов не шлём
+  let data;
+  try { data = { sig, v: LY_V, at: Date.now(), dur: lyDur(t), ...await findLyrics({ title: t.title, artist: t.artist, duration: lyDur(t) }) }; }
+  catch { if (!old && here()) { paintLyrics('error'); lyrFor = null; } return; } // null: при следующем открытии попробуем ещё раз
+  if (old && data.partial && !data.synced) return; // сервис ответил не полностью: хуже, чем было, не делаем
+  if (old && data.none && lyWords(old)) data = { ...old, v: LY_V, at: data.at, dur: data.dur }; // раньше текст был, а теперь не нашёлся: оставляем прежний
+  const changed = !old || lyWords(old) !== lyWords(data) || JSON.stringify(old.synced) !== JSON.stringify(data.synced);
+  if (saved && lyWords(saved) !== lyWords(data)) for (const to of ['ru', 'en']) await db.del('kv', 'tr2:' + to + ':' + t.id).catch(() => {}); // перевод хранится по номерам строк
+  await db.put('kv', key, data).catch(() => {});
+  if (!here()) return;
+  lyr = data; if (changed || old.none) { peekLine = -4; paintLyrics(); } // -4: строки под обложкой тоже перерисовать
 }
 function paintLyrics(state) {
   const el = $('#lyrics'), msg = s => `<div class="msg">${s}</div>`;
@@ -2843,8 +2856,6 @@ async function addTranslation() {
   ps.forEach((p, i) => { if (tr[i] && tr[i] !== src[i]) p.insertAdjacentHTML('beforeend', `<small class="tr">${esc(tr[i])}</small>`); });
   lyView.refresh();
 }
-// сдвиг текста у конкретного трека (кнопки «раньше / позже» в тексте)
-const lyOff = () => engine.track?.lyrOff || 0;
 // время каждого слова: из расширенного LRC, иначе равномерно по длине слов между строками
 function wordTimes(lines, i) {
   const l = lines[i]; if (l.words) return l.words;
@@ -2854,7 +2865,6 @@ function wordTimes(lines, i) {
   return ws.map(w => { const t = l.t + (end - l.t) * acc / tot; acc += w.length + 2; return { t, w }; });
 }
 function tickLyrics(pos) {
-  pos += lyOff();
   paintPeek(pos);
   if (!lyricsOn || !lyr?.synced) return;
   const lines = lyr.synced;
@@ -2869,14 +2879,6 @@ function tickLyrics(pos) {
   lyView.advance();
 }
 let peekLine = -2;
-const lySyncHTML = () => { const o = lyOff(); return `<div class="lysync"><button type="button" data-lyoff="-0.5">Текст позже</button><span>${o ? (o > 0 ? '+' : '') + o.toFixed(1) + ' с' : 'Текст в такт'}</span><button type="button" data-lyoff="0.5">Текст раньше</button></div>`; };
-document.addEventListener('click', async e => {
-  const b = e.target.closest('[data-lyoff]'); if (!b) return; e.stopPropagation();
-  const t = engine.track; if (!t) return;
-  t.lyrOff = Math.round(((t.lyrOff || 0) + +b.dataset.lyoff) * 10) / 10; if (!t.lyrOff) delete t.lyrOff;
-  await saveTrack(t); lyrLine = -2; peekLine = -2;
-  const box = $('.lysync'); if (box) box.outerHTML = lySyncHTML();
-}, true);
 function whoSings(text) {
   const t = engine.track, m = /^\s*[\[(]?([^\]):]{2,30})[\])]?\s*[:\-\u2014]\s+(.+)$/.exec(text || '');
   if (!t || !m) return null;
@@ -2905,7 +2907,7 @@ function setLyrics(on) {
   for (const b of $$('[data-act=lyrics]')) b.classList.toggle('on', on);
   if (on) { $('#full').classList.add('open'); loadLyrics(); }
 }
-$('#lyrics').addEventListener('click', e => { if (String(getSelection())) return; const p = e.target.closest('p[data-t]'); if (p) { engine.seek(Math.max(0, +p.dataset.t - lyOff())); lyView.follow(); } });
+$('#lyrics').addEventListener('click', e => { if (String(getSelection())) return; const p = e.target.closest('p[data-t]'); if (p) { engine.seek(+p.dataset.t); lyView.follow(); } });
 $('#lyPeek').addEventListener('click', e => { e.stopPropagation(); setLyrics(true); });
 $('#full').addEventListener('click', e => { if (String(getSelection())) return; if (lyricsOn && !e.target.closest('button, a, input, select, #lyrics, #lyPeek, [data-seek], .prog, .dialog')) setLyrics(false); });
 
