@@ -1,6 +1,11 @@
 [
   {
     "added": "2026-12-24",
+    "ru": "<b>Итоги года сторисами.</b> 30 декабря открываются сами при первом заходе: минуты, артист и песня года, угадайка, под них играют отрывки. В любой день: «Итоги», кнопка «Итоги года».",
+    "en": "<b>Year in review as stories.</b> Opens by itself on December 30: minutes, artist and song of the year, a quiz, with song excerpts playing. Any day: Stats, “Year in review”."
+  },
+  {
+    "added": "2026-12-24",
     "ru": "<b>Тема «Вертушка»</b>: песня играет на пластинке, иглу можно двигать, а библиотека стоит конвертами. Включается в Настройках, обычный вид остаётся. Нижнюю полоску плеера в ней можно собрать самому.",
     "en": "<b>Turntable theme</b>: the song plays on a record, you can move the needle, and the library is a stack of sleeves. Turn it on in Settings; the regular look stays. You can choose the buttons of its bottom bar."
   },

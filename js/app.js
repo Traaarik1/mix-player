@@ -1,7 +1,7 @@
 import * as db from './db.js';
 import { SKINS, skin, part, skinOn, skinOff, setSkinCtx, skinCall, FOOT, FOOT_DEF, paintFoot } from './skins.js';
 import { readTags } from './id3.js';
-import { searchItunes, searchDeezer, searchArtists, fetchArt, albumTracks, artistCatalog, artistTop, artistRelated, jsonp, deezerSimilarTracks } from './covers.js';
+import { searchItunes, searchDeezer, searchArtists, fetchArt, albumTracks, artistCatalog, artistTop, artistRelated, jsonp, deezerSimilarTracks, findDeezer } from './covers.js';
 import { Engine, EQ_BANDS, EQ_PRESETS } from './engine.js';
 import { findLyrics } from './lyrics.js';
 import { lyricScroller } from './lyscroll.js';
@@ -701,7 +701,7 @@ function renderStats() {
   const chip = (k, n) => `<button class="chip${statsPeriod === k ? ' on' : ''}" data-act="stats:${k}">${n}</button>`;
   const lib2 = artistGroups();
   rows.innerHTML = `<li class="stats">
-    <div class="presets">${chip('month', 'Месяц')}${chip('year', 'Год')}${chip('all', 'Всё время')}<button class="chip" data-act="yearCard">Итоги года — картинка</button></div>
+    <div class="presets">${chip('month', 'Месяц')}${chip('year', 'Год')}${chip('all', 'Всё время')}<button class="chip" data-act="yearCard">Итоги года</button></div>
     <div class="statnums"><div><b>${Math.round(sec / 60).toLocaleString('ru')}</b><small>минут музыки</small></div><div><b>${ls.length}</b><small>прослушиваний</small></div><div><b>${trs.size}</b><small>разных треков</small></div><div><b>${arts.size}</b><small>артистов</small></div></div>
     ${ta.length ? `<div class="sechead"><div><b>Топ артистов</b></div></div><ol class="toplist">${ta.map((a, i) => `<li${lib2.some(g => g.key === a.key) ? ` data-view="artist:${esc(a.key)}"` : ''}><span class="num">${i + 1}</span>${a.t ? coverHTML(a.t) : '<span class="cov"></span>'}<span class="ttl"><span class="t">${esc(a.name)}</span><span class="a">${Math.round(a.sec / 60)} мин · ${a.n} раз</span></span></li>`).join('')}</ol>` : ''}
     ${tt.length ? `<div class="sechead"><div><b>Топ треков</b></div></div><ol class="toplist">${tt.map((x, i) => `<li data-stat-play="${esc(x.t.id)}"><span class="num">${i + 1}</span>${coverHTML(x.t)}<span class="ttl"><span class="t">${esc(x.t.title)}</span><span class="a">${esc(x.t.artist || '')} · ${x.n} раз</span></span></li>`).join('')}</ol>` : ''}
@@ -1024,6 +1024,30 @@ async function shareCanvas(c, name) {
   const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = file.name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 4000);
   toast('Картинка сохранена');
 }
+// ---------- «Поделиться»: карточка и ссылка ----------
+// o: { title, note, extra: html, card: Promise<canvas>, name, text, url: () => адрес }; возвращает окно и функцию смены карточки
+function shareSheet(o) {
+  const d = modal(`<h2>${esc(o.title)}</h2><div class="pfcard shcard"><span class="spin"></span></div>${o.extra || ''}${o.note ? `<p class="pfnote">${esc(o.note)}</p>` : ''}<div class="shacts"><button class="btn primary" id="shGo" disabled>Отправить</button><button class="btn" id="shLink">Только ссылка</button><button class="btn" id="shPic" disabled>Картинка</button><button class="btn" data-x>Закрыть</button></div>`);
+  $('[data-x]', d).onclick = closeLayer;
+  let file = null, cv = null, turn = 0; const go = $('#shGo', d), pic = $('#shPic', d);
+  const copy = async () => { try { await navigator.clipboard.writeText(o.url()); toast('Ссылка скопирована'); } catch { toast(o.url()); } };
+  // готовим заранее: на iPhone окно «Поделиться» открывается только сразу после нажатия
+  const set = async card => {
+    const my = ++turn; go.disabled = pic.disabled = true;
+    try {
+      const c = await card, b = await new Promise(r => c.toBlob(r, 'image/jpeg', .92)); if (my !== turn || !d.isConnected) return;
+      cv = c; file = new File([b], o.name + '.jpg', { type: 'image/jpeg' }); c.setAttribute('role', 'img'); c.setAttribute('aria-label', o.text); $('.shcard', d).replaceChildren(c); pic.disabled = false;
+      if (navigator.canShare?.({ files: [file] })) go.disabled = false; else go.hidden = true;
+    } catch (e) { console.warn('share card', e); if (my === turn && d.isConnected) go.hidden = pic.hidden = $('.shcard', d).hidden = true; }
+  };
+  go.onclick = async () => { try { await navigator.share({ files: [file], text: o.text + '\n' + o.url() }); closeLayer(); } catch (e) { if (e.name !== 'AbortError') copy(); } };
+  $('#shLink', d).onclick = async () => { if (navigator.share) { try { await navigator.share({ title: o.text, url: o.url() }); closeLayer(); return; } catch (e) { if (e.name === 'AbortError') return; } } copy(); };
+  pic.onclick = () => shareCanvas(cv, o.name);
+  if (o.card) set(o.card); return { d, set };
+}
+const picOf = async t => !t ? null : t.cover ? coverUrl(t.id).catch(() => null) : t.art || null;
+// та же песня в Deezer: сначала точный поиск, потом обычный
+async function dzFind(t) { const same = l => l.find(s => sameTrack(s, t)); return same(await findDeezer(t.artist, t.title, 5).catch(() => [])) || same(await searchDeezer(cleanTag(t.artist) + ' ' + t.title.replace(/[([].*?[)\]]/g, ''), 5).catch(() => [])) || null; }
 async function shareNowCard() {
   const t = engine.track; if (!t) { toast('Сначала включи трек'); return; }
   const { c, g } = cardBase();
@@ -1037,31 +1061,25 @@ async function shareNowCard() {
   g.fillStyle = 'rgba(255,255,255,.8)'; g.font = '600 50px system-ui, sans-serif'; wrapText(g, t.artist || '', 140, y + 10, 800, 60, 1);
   await shareCanvas(c, 'Сейчас слушаю');
 }
-async function shareYearCard() {
-  const from = Date.now() - 365 * 864e5, ls = allListens().filter(l => l.at >= from);
-  if (!ls.length) { toast('Пока нечего считать'); return; }
-  const idx = creditIndex(), arts = new Map(), trs = new Map(); let sec = 0;
-  for (const l of ls) {
-    sec += l.played || 0; const t = tracks.get(l.id), p = (t && idx.get(t.id)?.[0]) || { key: l.artist, name: l.artist || '—' };
-    arts.set(p.key, { name: p.name, sec: (arts.get(p.key)?.sec || 0) + (l.played || 0), t: t || arts.get(p.key)?.t });
-    if (t) trs.set(t.id, { t, n: (trs.get(t.id)?.n || 0) + 1 });
-  }
-  const ta = [...arts.values()].sort((a, b) => b.sec - a.sec), tt = [...trs.values()].sort((a, b) => b.n - a.n).slice(0, 5);
-  const { c, g } = cardBase();
-  g.fillStyle = '#fff'; g.font = '800 84px system-ui, sans-serif'; g.fillText('Мой год в Mix', 90, 220);
-  g.font = '800 200px system-ui, sans-serif'; g.fillText(Math.round(sec / 60).toLocaleString('ru'), 90, 470);
-  g.fillStyle = 'rgba(255,255,255,.8)'; g.font = '600 50px system-ui, sans-serif'; g.fillText('минут музыки', 90, 540);
-  if (ta[0]) {
-    const img = await loadImg(ta[0].t ? (ta[0].t.cover ? await coverUrl(ta[0].t.id).catch(() => null) : ta[0].t.art) : null);
-    if (img) { g.save(); g.beginPath(); g.arc(250, 790, 160, 0, Math.PI * 2); g.clip(); g.drawImage(img, 90, 630, 320, 320); g.restore(); }
-    g.fillStyle = 'rgba(255,255,255,.75)'; g.font = '600 40px system-ui, sans-serif'; g.fillText('Главный артист', 460, 740);
-    g.fillStyle = '#fff'; g.font = '800 64px system-ui, sans-serif'; wrapText(g, ta[0].name, 460, 820, 560, 72, 2);
-  }
-  g.fillStyle = 'rgba(255,255,255,.75)'; g.font = '600 44px system-ui, sans-serif'; g.fillText('Топ треков', 90, 1080);
-  let y = 1170;
-  tt.forEach((x, i) => { g.fillStyle = '#fff'; g.font = '800 48px system-ui, sans-serif'; g.fillText(`${i + 1}.`, 90, y); g.font = '700 46px system-ui, sans-serif'; wrapText(g, `${x.t.title} — ${x.t.artist || ''}`, 160, y, 830, 54, 1); y += 110; });
-  await shareCanvas(c, 'Мой год в Mix');
+// ---------- итоги года сторисами ----------
+const yearCtx = {
+  lang: () => settings.lang, listens: allListens, getT: id => { const t = tracks.get(id); return t && !t.previewOnly ? t : null; },
+  artistOf: l => { const t = tracks.get(l.id); return (t && creditIndex().get(t.id)?.[0]) || (l.artist ? { key: normKey(l.artist), name: l.artist } : null); },
+  coverHTML: t => coverHTML(t), hydrateIn, blob: id => db.get('blobs', id), get engine() { return engine; }, volume: () => settings.vol, loadImg, searchArtists, excerpt: dzFind,
+  coverKey: id => { const t = tracks.get(id); return !t || !(t.cover || t.art) ? null : t.album ? normKey(t.album) + '|' + normKey(t.artist || '') : t.art || t.id; },
+  pic: id => picOf(tracks.get(id)), busy: () => !!layer.firstElementChild,
+  shareYear: (y, card) => shareSheet({ title: 'Поделиться итогами', note: 'Уйдут карточка и ссылка на Mix.', name: 'Мой ' + y + ' в Mix', text: settings.lang === 'en' ? 'My ' + y + ' in Mix' : 'Мой ' + y + ' в Mix', url: () => SITE, card }),
+  savePlaylist: (y, ids) => { const id = 'year' + y, name = settings.lang === 'en' ? 'My ' + y : 'Мой ' + y; let p = lib.playlists.find(q => q.id === id); if (p) p.ids = ids; else lib.playlists.push(p = { id, name, ids }); saveLib(); renderNav(); toast('Плейлист сохранён'); },
+};
+async function openYear(y = new Date().getFullYear()) { const m = await import('./year.js'); if (!await m.startYear(yearCtx, y) && !await m.startYear(yearCtx, y - 1)) toast('Пока мало прослушиваний для итогов'); }
+// 30 декабря (или 31-го, если 30-го Mix не открывали) итоги показываются сами, один раз
+async function yearAuto() {
+  const d = new Date(), y = d.getFullYear();
+  if (d.getMonth() !== 11 || d.getDate() < 30 || settings.yearSeen === y || document.hidden || !libReady || !engine.paused || layer.firstElementChild || document.querySelector('.recap')) return;
+  const m = await import('./year.js'); if (!m.enough(m.recapFor(yearCtx, y))) return;
+  settings.yearSeen = y; saveSettings(); await m.startYear(yearCtx, y);
 }
+document.addEventListener('visibilitychange', () => { if (!document.hidden) setTimeout(yearAuto, 800); });
 
 const viewName = () => (smartName(view) || (view.startsWith('collab:') ? (settings.collabs || []).find(c => c.id === view.slice(7))?.title : null)) || ({ ...SMART, news: 'Новинки', stats: 'Итоги', dups: 'Дубликаты', settings: 'Настройки', all: 'Вся музыка', liked: 'Любимое', recent: 'Недавние', fix: 'Проверка названий', wave: 'Волна', wish: 'Хочу скачать', albums: 'Альбомы' })[view] || (view.startsWith('webartist:') ? decodeURIComponent(view.slice(10)) : view.startsWith('album:') ? (albumByKey(view.slice(6)) || webAlbum(view.slice(6)))?.name : view.startsWith('artist:') ? artistGroups().find(g => g.key === view.slice(7))?.name : lib.playlists.find(p => p.id === view)?.name) || 'Плейлист';
 
@@ -4017,7 +4035,7 @@ document.addEventListener('click', async e => {
   else if (a === 'setMix') openMix();
   else if (a === 'offline') downloadAll(viewIds());
   else if (a === 'nowCard') shareNowCard();
-  else if (a === 'yearCard') shareYearCard();
+  else if (a === 'yearCard') openYear();
   else if (a?.startsWith('speed:')) { settings.speed = +a.slice(6); engine.setSpeed(settings.speed); saveSettings(); toast(settings.speed === 1 ? 'Обычная скорость' : settings.speed > 1 ? 'Speed up' : 'Slowed'); layer.querySelectorAll('[data-act^="speed:"]').forEach(b => b.classList.toggle('on', +b.dataset.act.slice(6) === settings.speed)); paintMixChip?.(); }
   else if (a === 'syncNow') { cloud ? cloud.push().then(r => { toast(r?.ok === false ? 'Синхронизация не удалась: ' + (r.error || 'нет связи') : 'Синхронизировано'); if (view === 'settings') render(); }) : (initCloud().then(() => cloud?.push()).catch(() => toast('Сначала подключи Telegram'))); }
   else if (a === 'collab') openCollab();
@@ -4434,6 +4452,7 @@ async function boot() {
   render(); renderTgCard(); paintState(); paintNow(); updateUsage();
   db.persist();
   if (tgCfg?.session && tgCfg.chatId && navigator.onLine) { startSync(); if ([...tracks.values()].some(t => t.chanPending)) chanQueue(); }
+  setTimeout(yearAuto, 1200);
   identHunt();
   tempoHunt();
 }
