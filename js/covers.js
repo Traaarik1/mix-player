@@ -63,8 +63,34 @@ export async function searchDeezer(term, limit = 10) {
   if (!j || j.error) throw new Error('deezer не ответил'); // «нет связи», «слишком часто» и «ничего не нашлось» — разные вещи
   return (j.data || []).filter(x => x.title && x.artist?.name).map(x => ({
     title: x.title, artist: x.artist.name, album: x.album?.title || '', dzId: x.id, rank: x.rank || 0,
-    art: x.album?.cover_xl || x.album?.cover_big || null, duration: x.duration || 0, preview: x.preview || null, released: '', genre: '', albumId: x.album?.id ? 'dz' + x.album.id : null, albumTotal: 0, trackNo: 0, from: 'deezer',
+    art: dzArt(x.album), duration: x.duration || 0, preview: x.preview || null, released: '', genre: '', albumId: x.album?.id ? 'dz' + x.album.id : null, albumTotal: 0, trackNo: 0, from: 'deezer',
   }));
+}
+// У только что вышедших альбомов ссылки на обложку ещё пустые, а сама картинка уже есть: собираем адрес из её номера
+export const dzArt = a => a?.cover_xl || a?.cover_big || (/^[0-9a-f]{32}$/.test(a?.md5_image || '') ? `https://cdn-images.dzcdn.net/images/cover/${a.md5_image}/1000x1000-000000-80-0-0.jpg` : null);
+// Песни с новых релизов артиста. Поиск Deezer показывает свежий альбом только через несколько дней, а в списке альбомов артиста он есть сразу
+const freshMemo = new Map();
+export function freshTracks(artist, days = 120) {
+  const k = nk(artist), old = freshMemo.get(k);
+  if (!k) return Promise.resolve([]);
+  if (old && Date.now() - old.at < 36e5) return old.p;
+  const p = loadFresh(artist, k, days);
+  freshMemo.set(k, { at: Date.now(), p }); p.catch(() => freshMemo.delete(k));
+  if (freshMemo.size > 200) freshMemo.delete(freshMemo.keys().next().value);
+  return p;
+}
+async function loadFresh(artist, k, days) {
+  const need = j => { if (!j || j.error) throw new Error('deezer не ответил'); return j.data || []; };
+  const who = need(await jsonp(`https://api.deezer.com/search/artist?q=${encodeURIComponent(artist)}&limit=10`)).filter(x => nk(x.name) === k).sort((a, b) => (b.nb_fan || 0) - (a.nb_fan || 0)).slice(0, 2);
+  const from = new Date(Date.now() - days * 864e5).toISOString().slice(0, 10), out = [];
+  for (const a of who) {
+    // сначала альбомы, потом синглы, новые раньше: песню ищем на альбоме, а не на сингле с него
+    const fresh = need(await jsonp(`https://api.deezer.com/artist/${a.id}/albums?limit=100`)).filter(x => x.release_date >= from).sort((x, y) => (x.record_type === 'single') - (y.record_type === 'single') || (x.release_date < y.release_date ? 1 : -1)).slice(0, 6);
+    for (const al of fresh) for (const x of need(await jsonp(`https://api.deezer.com/album/${al.id}/tracks?limit=100`))) out.push({
+      title: x.title, artist: x.artist?.name || a.name, album: al.title, dzId: x.id, rank: x.rank || 0, art: dzArt(al), duration: x.duration || 0, preview: x.preview || null, released: al.release_date, genre: '', albumId: 'dz' + al.id, albumTotal: 0, trackNo: 0, from: 'deezer',
+    });
+  }
+  return out;
 }
 // Точный поиск: артист и название по отдельности
 export const findDeezer = (artist, title, limit = 25) => searchDeezer(`artist:"${String(artist).replace(/"/g, ' ')}" track:"${String(title).replace(/"/g, ' ')}"`, limit);
@@ -74,7 +100,7 @@ async function deezerAlbum(id) {
   const a = await jsonp(`https://api.deezer.com/album/${id}?x=1`);
   return (a?.tracks?.data || []).map((x, i) => ({
     title: x.title, artist: x.artist?.name || a.artist?.name || '', album: a.title || '', trackNo: i + 1,
-    art: a.cover_xl || a.cover_big || null, preview: x.preview || null, duration: x.duration || 0,
+    art: dzArt(a), preview: x.preview || null, duration: x.duration || 0,
   }));
 }
 export async function albumTracks(albumId) {
@@ -98,7 +124,7 @@ const nk = s => soundKey(normKey(s)); // Кизару = kizaru = KIZARU
 // Самые популярные песни артиста (Deezer)
 export async function artistTop(dzId, limit = 10) {
   const j = await jsonp(`https://api.deezer.com/artist/${dzId}/top?limit=${limit}`);
-  return (j?.data || []).map(x => ({ title: x.title, artist: x.artist?.name || '', album: x.album?.title || '', art: x.album?.cover_xl || x.album?.cover_big || null, preview: x.preview || null, duration: x.duration || 0 }));
+  return (j?.data || []).map(x => ({ title: x.title, artist: x.artist?.name || '', album: x.album?.title || '', art: dzArt(x.album), preview: x.preview || null, duration: x.duration || 0 }));
 }
 // Похожие артисты (Deezer)
 export async function artistRelated(dzId, limit = 12) {

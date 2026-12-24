@@ -76,7 +76,9 @@ export function applyRelease(t, rel, now = Date.now()) {
   const told = [t.albumHint, t.tagAlbum, t.albumNear].find(a => a && !trashAlbum(a, t.artist) && albumKind({ album: a }) !== 'compile' && !own.includes(albumKeyOf(a))) || '';
   t.albumV = ALBUM_V; for (const k of ['albumNext', 'albumHint', 'albumNear']) delete t[k];
   if (rel?.unsure) t.albumNext = now + DAY / 4; // спорный случай, а справочник был занят
-  if (!rel) t.albumNext = now + 14 * DAY; // каталоги пополняются
+  const young = now - (t.addedAt || 0) < 45 * DAY; // недавно добавленное часто только что вышло
+  if (!rel) t.albumNext = now + (young ? 1 : 14) * DAY; // каталоги пополняются
+  else if (young && !rel.unsure && rel.kind === 'single' && now - Date.parse(rel.released || 0) < 60 * DAY) t.albumNext = now + 3 * DAY; // пока сингл, а скоро может выйти альбом
   if (rel?.genre) t.genre = genreOf(rel.genre);
   if (rel?.released) t.released = earliest(t.released, rel.released) || rel.released;
   let name = rel?.album || '';

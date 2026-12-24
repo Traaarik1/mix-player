@@ -138,6 +138,9 @@ export function officialName(own, c) {
   const same = x => x.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim(), mineT = cleanTag(own.title);
   if (isCyr(v.base) && !isCyr(cv.base) && sameTitle(own.title, c.title) || same(mineT) === same(title) && /\p{Lu}/u.test(mineT) && /\p{Ll}/u.test(mineT)) title = mineT;
   else if (v.kinds.length && !cv.kinds.length) title = `${cv.base} (${v.tag})`;
+  // гость, подписанный в файле, а в каталоге пропущенный: «На мазе (feat. kizaru)»
+  const guest = mineT.match(/[([]\s*(?:feat|ft)\.?\s+([^)\]]+)[)\]]/i);
+  if (guest && !/\b(?:feat|ft)\b/i.test(title) && !artistParts(guest[1]).every(p => sameArtist(p.name, c.artist))) title += ' ' + guest[0];
   const mine = own.artist ? cleanTag(own.artist) : '';
   if (!mine || !sameArtist(mine, c.artist)) return { title, artist: c.artist };
   const theirs = [...namesOf(c.artist).keys()], lost = [...namesOf(mine).keys()].some(k => !theirs.some(q => q === k || near(q, k)));

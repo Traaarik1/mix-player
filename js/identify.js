@@ -1,6 +1,6 @@
 // Определяем, что это за трек: как песня называется и кто её поёт. По звуку (AcoustID, AudD) и по написанному (каталоги).
 // С какого она альбома, решает release.js; сравнение имён и чистка мусора — в names.js.
-import { searchItunes, searchDeezer, findDeezer } from './covers.js';
+import { freshTracks, searchItunes, searchDeezer, findDeezer } from './covers.js';
 import { normKey } from './wave.js';
 import { askNames, cleanName, cleanTag, parseFileName, isJunkName, splitVersion, sameTitle, sameArtist, sameVersion, sameSong, officialName, near } from './names.js';
 import { mb } from './release.js';
@@ -117,7 +117,7 @@ export function readings(t) {
 }
 
 // t — трек, blob — его аудио, key — ключ AcoustID (может быть пустым), audd — необязательное распознавание по куску звука
-export async function identify(t, blob, key, { audd } = {}) {
+export async function identify(t, blob, key, { audd, around = [] } = {}) {
   if (key && blob) {
     // отдельный файл: сбой отпечатка не должен ронять плеер; файл, который не декодируется, ищем по имени
     let fp = null, d = t.duration || 0;
@@ -145,6 +145,13 @@ export async function identify(t, blob, key, { audd } = {}) {
   for (const r of rs) for (const who of askNames(r.artist)) {
     if (who && consider(r, await quiet(findDeezer(who, base(r.title))))) return done(best, r, 1, true);
     if (consider(r, await quiet(searchDeezer(`${who} ${r.title}`.trim(), 15)))) return done(best, r, 1, true);
+  }
+  // Песня с только что вышедшего альбома: в поиске её ещё нет, а в списке релизов артиста уже есть
+  for (const r of rs) if (r.artist && r.from !== 'swap') for (const who of askNames(r.artist).slice(0, 2)) if (consider(r, await quiet(freshTracks(who)))) return done(best, r, 1, true);
+  // Артист не подписан, но рядом добавлена пачка песен одного артиста: берём, только если на его новом альбоме есть песня с тем же названием и длиной
+  if (!t.artist) for (const who of around) {
+    const list = await quiet(freshTracks(who));
+    for (const r of rs) { const c = r.duration && !r.artist && list.find(c => sameTitle(r.title, c.title) && sameVersion(r.title, c.title) && Math.abs(r.duration - c.duration) <= 3); if (c) return done(c, { ...r, artist: c.artist }, .97, true); }
   }
   for (const r of rs) for (const who of askNames(r.artist).slice(0, 2)) {
     asked++;

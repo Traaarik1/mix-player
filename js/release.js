@@ -1,6 +1,6 @@
 // Откуда песня: альбом, его автор, год, номер трека и обложка. Как песня называется, решает identify.js, здесь — только релиз.
 // Альбом берём из официальных каталогов (Deezer, iTunes), спорное решает дискография MusicBrainz. Всё бесплатно и без ключей.
-import { jsonp, searchItunes, findDeezer, searchDeezer } from './covers.js';
+import { jsonp, searchItunes, dzArt, findDeezer, freshTracks, searchDeezer } from './covers.js';
 import { albumKeyOf, albumName, askNames, isReissue, near, rankReleases, sameArtist, sameSong, splitVersion, titleKey } from './names.js';
 
 // ---------- MusicBrainz: не больше запроса в секунду ----------
@@ -63,7 +63,7 @@ const cards = new Map();
 function card(id) {
   if (!cards.has(id)) {
     // в памяти держим только нужное: ответ с трек-листом бывает и на сто песен
-    const p = jsonp(`https://api.deezer.com/album/${id}?x=1`).then(a => a?.id ? { type: a.record_type === 'album' ? '' : a.record_type, total: a.nb_tracks || 0, by: a.artist?.name || '', first: a.release_date || '', fans: a.fans || 0, genre: a.genres?.data?.[0]?.name || '', art: a.cover_xl, songs: (a.tracks?.data || []).map(x => x.id) } : null);
+    const p = jsonp(`https://api.deezer.com/album/${id}?x=1`).then(a => a?.id ? { type: a.record_type === 'album' ? '' : a.record_type, total: a.nb_tracks || 0, by: a.artist?.name || '', first: a.release_date || '', fans: a.fans || 0, genre: a.genres?.data?.[0]?.name || '', art: dzArt(a), songs: (a.tracks?.data || []).map(x => x.id) } : null);
     cards.set(id, p); p.then(v => { if (!v) cards.delete(id); });
     if (cards.size > 300) cards.delete(cards.keys().next().value);
   }
@@ -110,6 +110,12 @@ export async function findRelease(want) {
     ranked = rankReleases(list, want);
     return more.length;
   };
+  if (!solid(ranked[0])) for (const a of who.slice(0, 2)) { // альбом мог выйти на днях: поиск его ещё не показывает
+    const more = pick(await ask(freshTracks(a)));
+    if (!more.length) continue;
+    raw.push(...more); list.push(...await withCards(more)); ranked = rankReleases(list, want);
+    break;
+  }
   if (!solid(ranked[0])) { // альбома нет, только сингл или сборник — спросим ещё и iTunes. Русское есть в российском каталоге, остальное — в американском
     for (const store of cyr(artist + title) ? ['RU', 'US'] : ['US', 'RU']) {
       const n = await askItunes(store);

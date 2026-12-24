@@ -50,7 +50,7 @@ let curId = null;
 let cloud = null;           // синхронизация через Telegram, создаётся после входа
 // после любого изменения трека перерисовываем его строку, чтобы название было одинаковым везде
 const rowDirty = new Set(); let rowFlush = 0, albumMemo = null; // albumMemo — собранные альбомы, живут до первого изменения библиотеки
-const saveTrack = t => { if (t.source === 'preview') return Promise.resolve(); const { dlp, ...rest } = t; cloud?.schedule(); albumMemo = null;
+const saveTrack = t => { if (t.source === 'preview' || t.gone) return Promise.resolve(); const { dlp, ...rest } = t; cloud?.schedule(); albumMemo = null;
   rowDirty.add(t.id); if (!rowFlush) rowFlush = requestAnimationFrame(() => { rowFlush = 0; for (const id of rowDirty) updateRow(id); rowDirty.clear(); });
   return db.put('tracks', t.id, rest); };
 let libTimer;
@@ -857,15 +857,81 @@ function dupGroups() {
   }
   return out;
 }
+// Убрать трек из Mix. Прослушивания остаются: в них записаны артист и название, и итоги года не меняются
 function dropTrack(id, keepId) {
   const t = tracks.get(id); if (!t) return;
-  db.del('blobs', id); db.del('covers', id); db.del('tracks', id);
+  t.gone = true; // фоновое распознавание могло ещё работать с ним: обратно в базу не вернёт
+  db.del('blobs', id); db.del('covers', id); db.del('covers', 'th:' + id); db.del('tracks', id); tgItems.delete(id);
   if (lib.likes.delete(id) && keepId) lib.likes.add(keepId);
   for (const p of lib.playlists) p.ids = [...new Set(p.ids.map(q => q === id ? keepId : q).filter(Boolean))];
   tracks.delete(id);
   queue = queue.filter(q => q !== id); queueBase = queueBase.filter(q => q !== id); userQueue = userQueue.filter(q => q !== id);
-  if (t.source === 'tg') { tgCfg.skip = [...(tgCfg.skip || []), id]; saveTg(); }
+  if (t.source === 'tg' && tgCfg) { tgCfg.skip = [...(tgCfg.skip || []), id]; saveTg(); }
 }
+// То же для нескольких сразу: лайк и место в плейлисте переходят на вторую копию, если она есть
+async function dropTracks(ids) {
+  const twins = dupGroups(), gone = new Set(ids);
+  for (const id of ids) if (id === curId) { if (order.some(x => !gone.has(x))) { queue = queue.filter(q => !gone.has(q) || q === id); userQueue = userQueue.filter(q => !gone.has(q)); await next(); } if (curId === id && !engine.paused) engine.toggle(); }
+  for (const id of ids) dropTrack(id, twins.find(g => g.some(t => t.id === id))?.find(t => !gone.has(t.id))?.id);
+  saveLib(); saveQueue(); engine.refreshNext(); rebuildOrder(); render(); renderTgCard();
+}
+const tgWhy = e => { const s = String(e?.errorMessage || e?.message || ''); return /FORBIDDEN|ADMIN_REQUIRED|WRITE/.test(s) ? 'в этом канале у тебя нет права удалять' : s === 'auth' ? 'нужно заново войти в Telegram' : s === 'busy' ? 'Mix открыт в другой вкладке, удали там' : s === 'NOT_AUDIO' ? 'под этим номером в канале не музыка' : s.startsWith('Канал') ? s : 'нет связи с Telegram'; };
+function askDelete(id) {
+  const t = tracks.get(id); if (!t) return;
+  const chan = inCurrentChat(t) && !!tgCfg?.session;
+  const d = modal(`<h2>Удалить «${esc(t.title)}»?</h2>
+    <p>${chan ? `Трек пропадёт из Mix и насовсем удалится из канала «${esc(tgCfg.chatTitle || 'Telegram')}». Вернуть файл из канала будет нельзя.` : 'Трек пропадёт из Mix на этом устройстве.'} Прослушивания в итогах останутся.</p>
+    <p class="morenote" id="delWhy" role="status" hidden></p>
+    <div class="acts"><button class="btn" data-x>Отмена</button>${chan ? '<button class="btn" id="delMix">Только из Mix</button>' : ''}<button class="btn danger" id="delAll">${chan ? 'Удалить везде' : 'Удалить'}</button></div>`);
+  const why = $('#delWhy', d), all = $('#delAll', d);
+  $('[data-x]', d).onclick = closeLayer;
+  const local = async () => { if (t.previewOnly) delete waveFx['w:' + fxKey(t.artist, t.title)]; await dropTracks([id]); };
+  if (chan) $('#delMix', d).onclick = async () => { closeLayer(); await local(); toast('Убран из Mix. В канале трек остался'); };
+  all.onclick = async () => {
+    if (!chan) { closeLayer(); await local(); toast('Трек удалён'); return; }
+    all.disabled = $('#delMix', d).disabled = true; why.hidden = false; why.textContent = 'Удаляю из канала…';
+    try {
+      if (!navigator.onLine) throw new Error('offline');
+      await withTimeout((async () => { const tg = await ensureTg(); if (!tg.syncReady()) await tg.reconnect(); await tg.deleteAudio(await resolveChat(tg), t.msgId); })(), 30000, 'Telegram не отвечает');
+    } catch (e) {
+      console.warn('delete', e); const text = 'Не удалилось: ' + tgWhy(e) + '. Трек остался на месте';
+      if (d.isConnected) { why.textContent = text; all.disabled = $('#delMix', d).disabled = false; } else toast(text);
+      return;
+    }
+    if (d.isConnected) closeLayer();
+    await local(); toast('Удалён из Mix и из канала');
+  };
+}
+// Посты, удалённые в Telegram, убираем и из Mix. seen — что сейчас видно в канале; про остальные спрашиваем Telegram поимённо
+async function sweepGone(tg, chat, seen) {
+  const ask = [...tgByMsg().entries()].filter(([m]) => !seen?.has(m));
+  if (!ask.length) return;
+  const gone = new Set(await withTimeout(tg.missing(chat, ask.map(x => x[0])), 60000, 'Telegram не отвечает'));
+  const ids = ask.filter(([m, t]) => gone.has(m) && tracks.has(t.id)).map(x => x[1].id);
+  if (!ids.length) return;
+  // пропало сразу очень много: канал могли очистить по ошибке, поэтому сначала спрашиваем
+  if (ids.length > 25 && ids.length > tgByMsg().size / 4 && !confirm(`В канале больше нет ${tracksWord(ids.length)}. Убрать их и из Mix?`)) return;
+  const one = ids.length === 1 ? tracks.get(ids[0]).title : '';
+  await dropTracks(ids);
+  toast(one ? `«${one}» удалён в Telegram, убрал и отсюда` : 'Удалены в Telegram, убрал и отсюда: ' + tracksWord(ids.length));
+}
+// Пока Mix открыт, раз в несколько минут и при возвращении в него смотрим, что изменилось в канале
+let peekAt = 0, peeking = false;
+async function peekChannel(gap = 5 * 6e4) {
+  if (peeking || sync.running || document.hidden || !navigator.onLine || !tgCfg?.session || !tgCfg.chatId || Date.now() - peekAt < gap) return;
+  peeking = true; peekAt = Date.now();
+  try {
+    const tg = await ensureTg(); if (!tg.syncReady()) await withTimeout(tg.reconnect(), 15000, 'Telegram не отвечает');
+    const chat = await resolveChat(tg), last = await withTimeout(tg.newestAudio(chat), 20000, 'Telegram не отвечает');
+    if (last && !tgByMsg().has(last) && !(tgCfg.skip || []).includes(tgId({ msgId: last }))) { peeking = false; startSync(); return; }
+    await sweepGone(tg, chat, null);
+  } catch (e) { console.warn('peek', e); } finally { peeking = false; }
+  let again = 0; for (const t of tracks.values()) if (retryName(t)) { delete t.ident; again++; }
+  if (again) identHunt(); else if (order.some(id => wantsAlbum(tracks.get(id)))) coverHunt();
+}
+setInterval(() => peekChannel(), 6e4);
+document.addEventListener('visibilitychange', () => { if (!document.hidden) setTimeout(() => peekChannel(3e4), 1500); });
+addEventListener('focus', () => peekChannel(3e4));
 function renderDups() {
   const groups = dupGroups(), empty = $('#empty'), rows = $('#rows');
   $('#viewTitle').firstChild.textContent = 'Дубликаты';
@@ -2046,7 +2112,7 @@ function paintMixChip() {
 
 let stackKey = null;
 function paintStack() {
-  const cur = engine.track, key = cur?.id || '';
+  const cur = engine.track, key = cur?.id || (tracks.size ? '-' : ''); // пустой экран разный: музыки ещё нет или трек не выбран
   if (key === stackKey) return;
   stackKey = key;
   const st = $('#stack'), fx = settings.coverFx || 'blur', old = [...st.children].filter(e => !e.classList.contains('bigheart'));
@@ -2241,7 +2307,7 @@ function openMenu(id, x, y) {
     <hr>
     ${t.orig ? `<button data-m="orig">Вернуть исходное название: ${esc(t.orig.artist ? t.orig.artist + ' — ' : '')}${esc(t.orig.title)}</button>` : ''}
     ${t.source === 'tg' && t.downloaded ? '<button data-m="free">Удалить файл с устройства</button>' : ''}
-    <button data-m="del" class="danger">Удалить из библиотеки</button></div>`;
+    <button data-m="del" class="danger">Удалить трек</button></div>`;
   const m = layer.firstElementChild;
   const r = m.getBoundingClientRect();
   m.style.left = Math.min(x, innerWidth - r.width - 12) + 'px';
@@ -2268,15 +2334,7 @@ function openMenu(id, x, y) {
       toast('Название возвращено');
     }
     else if (a === 'free') { await db.del('blobs', id); t.downloaded = false; saveTrack(t); updateRow(id); toast('Файл удалён, трек скачается снова при прослушивании'); }
-    else if (a === 'del') {
-      if (!confirm(`Удалить «${t.title}» из библиотеки?`)) return;
-      await Promise.all([db.del('blobs', id), db.del('covers', id), db.del('tracks', id)]);
-      if (t.previewOnly) delete waveFx['w:' + fxKey(t.artist, t.title)];
-      tracks.delete(id); lib.likes.delete(id); for (const p of lib.playlists) p.ids = p.ids.filter(q => q !== id);
-      queue = queue.filter(q => q !== id); queueBase = queueBase.filter(q => q !== id); userQueue = userQueue.filter(q => q !== id); saveQueue(); engine.refreshNext();
-      if (t.source === 'tg') { tgCfg.skip = [...(tgCfg.skip || []), id]; saveTg(); }
-      saveLib(); rebuildOrder(); render();
-    }
+    else if (a === 'del') askDelete(id);
   };
 }
 
@@ -2518,6 +2576,14 @@ async function tempoHunt() {
 
 // ---------- распознавание треков ----------
 let identRunning = false, identPaint = 0;
+// не найденное пробуем снова: недавно добавленное дважды в день (альбом мог только что выйти), остальное раз в две недели
+const retryName = t => !t.verified && t.ident?.status === 'none' && (Date.now() - (t.addedAt || 0) < 45 * 864e5 ? !t.ident.fresh || Date.now() - (t.ident.at || 0) > 12 * 36e5 : Date.now() - (t.ident.at || 0) > 14 * 864e5);
+// чьи песни добавлены вместе с этой: пригодится, если у неё не подписан артист
+function artistsAround(t) {
+  const n = new Map();
+  for (const x of tracks.values()) if (x !== t && x.artist && Math.abs((x.addedAt || 0) - (t.addedAt || 0)) < 864e5) { const a = artistParts(x.artist)[0]?.name; if (a) n.set(a, (n.get(a) || 0) + 1); }
+  return [...n].filter(x => x[1] >= 3).sort((a, b) => b[1] - a[1]).slice(0, 2).map(x => x[0]);
+}
 const identFails = new Map();
 const identState = { done: 0, total: 0 };
 const fixCount = () => { let n = 0; for (const t of tracks.values()) if (t.ident?.status === 'found' && !t.verified) n++; return n; };
@@ -2539,7 +2605,7 @@ async function identHunt() {
           if (t?.verified || t?.ident?.status !== 'none' || t.ident.auddTried || !t.downloaded) continue;
           const blob = await db.get('blobs', t.id);
           const r = blob ? await auddFor(blob) : null;
-          t.ident.auddTried = true;
+          t.ident.auddTried = t.auddTried = true;
           if (r) { await acceptFix(t, { ...officialName(t, r), art: r.art || null, source: 'sound', score: .95 }); identState.fixed = (identState.fixed || 0) + 1; }
           else await saveTrack(t);
         }
@@ -2551,7 +2617,7 @@ async function identHunt() {
         // на телефоне распознавание по звуку ждёт паузы: раскодировать трек во время игры — риск, что iOS выгрузит плеер
         const blob = t.downloaded && heavyOk() ? await db.get('blobs', t.id) : null; // на телефоне — только по названию
         const used = auddCalls();
-        let cand = await identify(t, blob, settings.acoustKey, { audd: auddFor });
+        let cand = await identify(t, blob, settings.acoustKey, { audd: t.auddTried ? null : auddFor, around: t.artist ? [] : artistsAround(t) });
         if (cand && t.soundBad && sameName(cand, t.soundBad) && cand.source !== 'sound') cand = null; // по звуку уже выяснили, что это не она
         if (cand?.from === 'acoustid' && blob) {
           const { rawPrint } = await loadMod('./audiokey.js');
@@ -2560,7 +2626,7 @@ async function identHunt() {
           if (r.st === 'ok') cand = { ...soundName(cand, r), art: r.cand.art, source: 'sound', score: r.s, auto: true }; // каталог подтвердил звук — берём его точное название
           else cand = { ...cand, auto: false }; // не подтвердилось — только подсказка в «Проверке названий»
         }
-        if (!cand) t.ident = { status: 'none', v: IDENT_VER, auddTried: auddCalls() > used, at: Date.now() };
+        if (!cand) { if (auddCalls() > used) t.auddTried = true; t.ident = { status: 'none', v: IDENT_VER, fresh: 1, auddTried: !!t.auddTried, at: Date.now() }; }
         // уверены или название и так совпало — сразу ставим оригинальные название и обложку
         else if (cand.auto || sameName(cand, t)) { await acceptFix(t, cand); identState.fixed = (identState.fixed || 0) + 1; coverHunt(); }
         else t.ident = { status: 'found', cand, v: IDENT_VER };
@@ -2569,7 +2635,7 @@ async function identHunt() {
         // сбой сервиса — не приговор треку: ничего не сохраняем и продолжим через минуту. Три сбоя подряд — идём дальше, чтобы не застрять
         console.warn('identify', t.title, e);
         const n = (identFails.get(t.id) || 0) + 1; identFails.set(t.id, n);
-        if (n >= 3 && navigator.onLine) { if (t.renew) delete t.renew; else t.ident = { status: 'none', v: IDENT_VER, at: Date.now() }; await saveTrack(t); }
+        if (n >= 3 && navigator.onLine) { if (t.renew) delete t.renew; else t.ident = { status: 'none', v: IDENT_VER, fresh: 1, at: Date.now() }; await saveTrack(t); }
         setTimeout(identHunt, 60000);
         break;
       }
@@ -3700,11 +3766,12 @@ async function startSync() {
     initCloud().catch(e => console.warn('sync', e));
     const chat = await resolveChat(tg);
     const skip = new Set(tgCfg.skip || []);
-    const needThumb = [];
+    const needThumb = [], seen = new Set();
     const known = tgByMsg();
     let lastPaint = 0;
     for await (const it of tg.audioMessages(chat)) {
       if (sync.stop) break;
+      seen.add(it.msgId);
       const old = known.get(it.msgId);
       if (old) {
         tgItems.set(old.id, it); sync.scanned++;
@@ -3730,13 +3797,14 @@ async function startSync() {
       tracks.set(id, t); await saveTrack(t);
       if (Date.now() - lastPaint > 4000) { lastPaint = Date.now(); rebuildOrder(); if (view === 'all') render(); renderTgCard(); }
     }
+    if (!sync.stop) { peekAt = Date.now(); await sweepGone(tg, chat, seen).catch(e => console.warn('gone', e)); }
     // картинки постов — маленькие, качаем по одной в фоне; сначала ищем в интернете, картинка поста — запасной вариант
     (async () => { for (const [t, it] of needThumb) { if (t.cover || (!t.artGuess && !t.verified)) continue; const b = await tg.downloadThumb(it).catch(() => null); if (b) await setCover(t, b); } })();
     if (!sync.stop) for (const t of tracks.values()) if (t.resetName && inCurrentChat(t)) {
       const p = parseFileName(t.fileName || ''); t.title = cleanTag(p.title) || p.title || t.title; t.artist = cleanTag(p.artist) || '';
       delete t.resetName; saveTrack(t);
     }
-    rebuildOrder(); render(); identHunt();
+    rebuildOrder(); render(); if (!engine.track) paintNow(); identHunt();
     const todo = order.map(id => tracks.get(id)).filter(t => t.source === 'tg' && !t.downloaded);
     sync.total = todo.length;
     let bad = 0;
@@ -4421,8 +4489,7 @@ async function boot() {
       if (recheck && t.fixedBy !== 'manual' && t.ident?.status !== 'kept' && ((t.conf && !['ok', 'audd'].includes(t.sound?.st)) || weak)) { delete t.conf; delete t.sound; saveTrack(t); }
       // старый поиск часто не находил русские треки: проверяем их заново
       if (!t.verified && t.ident && t.ident.v !== IDENT_VER) delete t.ident;
-      // каталоги пополняются: не найденное пробуем снова раз в две недели
-      else if (!t.verified && t.ident?.status === 'none' && Date.now() - (t.ident.at || 0) > 14 * 864e5) delete t.ident;
+      else if (retryName(t)) delete t.ident; // каталоги пополняются
       if (redo && t.fixedBy !== 'manual' && t.ident?.status !== 'kept' && !t.previewOnly) {
         // раньше хватало похожего звука (тот же бит, концертная запись), чтобы сменить песню. Такие возвращаем и ищем заново
         if (t.orig && t.sound?.st === 'ok' && !(t.sound.s >= SAME) && !sameSong(t.orig, t, 999)) { delete t.conf; delete t.sound; undoGuess(t); }

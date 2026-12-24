@@ -52,9 +52,9 @@ export async function chats() {
     .map(d => ({ id: d.id.toString(), title: d.entity?.self ? 'Избранное' : d.title, entity: d.entity, isChannel: d.isChannel }));
 }
 
-export async function* audioMessages(entity) {
+export async function* audioMessages(entity, limit) {
   const { Api } = await lib();
-  for await (const m of client.iterMessages(entity, { filter: new Api.InputMessagesFilterMusic() })) {
+  for await (const m of client.iterMessages(entity, { filter: new Api.InputMessagesFilterMusic(), limit })) {
     const doc = m.media?.document;
     if (!doc) continue;
     const audio = doc.attributes.find(a => a.className === 'DocumentAttributeAudio');
@@ -83,6 +83,32 @@ export async function message(entity, msgId) {
   if (!m?.media?.document) return null;
   const doc = m.media.document;
   return { msg: m, msgId: m.id, docId: doc.id.toString(), size: Number(doc.size), mime: doc.mimeType || 'audio/mpeg', hasThumb: !!doc.thumbs?.length };
+}
+
+// Каких постов больше нет. Считаем удалённым только то, про что Telegram прямо ответил «пусто»:
+// любая ошибка летит наверх, а про номер, которого нет в ответе, мы ничего не знаем
+export async function missing(entity, ids) {
+  const { Api } = await lib(), peer = await client.getInputEntity(entity), out = [];
+  for (let i = 0; i < ids.length; i += 100) {
+    const id = ids.slice(i, i + 100).map(id => new Api.InputMessageID({ id }));
+    const res = await client.invoke(peer.className === 'InputPeerChannel'
+      ? new Api.channels.GetMessages({ channel: peer, id }) : new Api.messages.GetMessages({ id }));
+    const asked = new Set(ids.slice(i, i + 100));
+    for (const m of res?.messages || []) if (m.className === 'MessageEmpty' && asked.has(m.id)) out.push(m.id);
+  }
+  return out;
+}
+export async function newestAudio(entity) {
+  for await (const it of audioMessages(entity, 1)) return it.msgId;
+  return 0;
+}
+// Удалить один пост с музыкой насовсем. Другие сообщения не трогаем; удалился ли пост, проверяем отдельным вопросом
+export async function deleteAudio(entity, msgId) {
+  if ((await missing(entity, [msgId])).length) return;
+  const [cur] = await client.getMessages(entity, { ids: [msgId] });
+  if (!cur?.media?.document?.attributes?.some(a => a.className === 'DocumentAttributeAudio')) throw new Error('NOT_AUDIO');
+  await client.deleteMessages(entity, [msgId], { revoke: true });
+  if (!(await missing(entity, [msgId])).length) throw new Error('MESSAGE_DELETE_FORBIDDEN');
 }
 
 export async function download(item, onProgress) {

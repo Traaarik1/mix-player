@@ -1,6 +1,16 @@
 [
   {
     "added": "2026-12-25",
+    "ru": "<b>Свежие альбомы</b>: Mix узнаёт альбом в день выхода и сам перепроверяет недавно добавленные треки.",
+    "en": "<b>Fresh albums</b>: Mix recognizes an album on release day and rechecks recently added tracks by itself."
+  },
+  {
+    "added": "2026-12-25",
+    "ru": "<b>Удаление треков</b>: удалил в Telegram, и трек сам пропадёт из Mix. А «…» у трека → «Удалить трек» убирает его из Mix и из канала.",
+    "en": "<b>Deleting tracks</b>: remove a post in Telegram and the track leaves Mix. Or use “…” → “Delete track” to remove it from both."
+  },
+  {
+    "added": "2026-12-25",
     "ru": "<b>Тема «Караоке»</b>: главное на экране слова. 50 видов строк, и вид подстраивается под песню: припев крупный, тихие строки тонкие, быстрый рэп рублеными словами. Текст можно тянуть пальцем, чтобы перемотать. Настройки → «Тема».",
     "en": "<b>Karaoke theme</b>: the words take the whole screen. 50 line styles that follow the song: big choruses, thin quiet lines, chopped words for fast rap. Drag the lyrics to seek. Settings → Theme."
   },
