@@ -933,3 +933,21 @@ body.pmode.noplay #fTitle { font-size: 28px !important; line-height: 1.2; -webki
   .full.ly .fmeta { flex: 0 0 auto; }
   .lyback { align-self: center; margin: -74px 0 14px; flex: none; }
 }
+
+/* невысокий экран: обложка уступает место кнопкам, «Играть» всегда видна (телефон с адресной строкой, маленький iPhone) */
+@media (max-width: 999px) and (min-height: 481px) {
+  body.pmob:not(.noplay) .full .stack { width: min(86vw, 52vh, max(120px, calc(100dvh - 474px - env(safe-area-inset-top) - env(safe-area-inset-bottom)))) !important; }
+}
+@media (max-width: 999px) and (min-height: 481px) and (max-height: 600px) { body.pmob .full .lypeek { display: none; } }
+/* телефон боком: обложка слева, название и кнопки справа */
+@media (max-width: 999px) and (max-height: 480px) {
+  body.pmob .full.open:not(.ly) { display: grid !important; grid-template-columns: auto minmax(0, 1fr); align-items: center !important; justify-content: stretch !important; column-gap: 28px !important; row-gap: 0 !important; padding: 12px calc(24px + env(safe-area-inset-right)) 12px calc(24px + env(safe-area-inset-left)) !important; }
+  body.pmob .full.open:not(.ly) .stack { width: min(38vw, calc(100dvh - 72px)) !important; margin: 0 !important; grid-column: 1; }
+  body.pmob .full.open:not(.ly) .fmeta { grid-column: 2; min-width: 0; width: 100%; }
+  body.pmob .full .ftitle, body.pmob .full .fartist { padding-right: 130px; }
+  body.pmob .full .lypeek { min-height: 0; margin: 4px 0 6px; }
+  body.pmob .full .lypeek p:not(.now):not(.on) { display: none; }
+  body.pmob .full .fextra { margin: 4px 0 0 !important; }
+}
+/* ПК: шапка библиотеки была шире панели, и список ездил вбок */
+@media (min-width: 1000px) { body.pmode .main .head { margin-left: -20px; margin-right: -20px; padding-left: 20px; padding-right: 20px; } }

@@ -491,7 +491,7 @@ function paintWebSearch() {
     let list = [...it, ...dz].filter(s => { const k = key(s); if (seen.has(k)) return false; seen.add(k); return true; })
       .filter(s => !mine.some(t => sameTrack(s, t)));
     // выше то, где нашлись все слова запроса (Мияги = Miyagi: сравниваем в транслите)
-    const qw = q.split(/s+/).map(normKey).filter(Boolean);
+    const qw = q.split(/\s+/).map(normKey).filter(Boolean);
     const fit = s => { const w = (normKey(s.artist) + ' ' + normKey(s.title)); return qw.filter(x => w.includes(x)).length; };
     list.sort((x, y) => fit(y) - fit(x)); list.splice(40);
     if (!list.length) { $('#extra').innerHTML = (lyHTML + artHTML) || '<div class="sechead"><div><b>В интернете</b><small>Ничего не нашлось</small></div></div>'; return; }
@@ -1394,7 +1394,7 @@ function openQueue() {
     }
     else if (a === 'del') {
       if (row.dataset.kind === 'user') userQueue = userQueue.filter(x => x !== id);
-      else queue = queueBase = queue.filter(x => x !== id);
+      else { queue = queue.filter(x => x !== id); queueBase = queueBase.filter(x => x !== id); } // порядок до перемешивания остаётся
     } else if (a === 'up') {
       const i = userQueue.indexOf(id);
       if (i > 0) [userQueue[i - 1], userQueue[i]] = [userQueue[i], userQueue[i - 1]];
@@ -2324,22 +2324,29 @@ function fileDuration(f) {
 async function addFiles(files) {
   const list = [...files].filter(f => AUDIO_RE.test(f.name));
   if (!list.length) { toast('Это не аудиофайлы'); return; }
-  let added = 0;
+  let added = 0, full = 0, broken = 0;
   for (const [i, f] of list.entries()) {
     const id = 'f:' + f.name + '|' + f.size;
     if (tracks.has(id)) continue;
     const p = parseFileName(f.name);
     const t = { id, source: 'file', fileName: f.name, title: p.title, fileTitle: p.title, artist: p.artist, album: '', duration: 0, size: f.size, mime: f.type, downloaded: true, addedAt: Date.now() + list.length - i };
-    await db.put('blobs', id, f);
-    tracks.set(id, t);
-    await enrich(t, f);
-    if (!t.duration) t.duration = await fileDuration(f);
-    await fulfilWish(t);
-    added++;
+    try { // один файл не поместился или не читается — остальные всё равно добавляем
+      await db.put('blobs', id, f);
+      tracks.set(id, t);
+      await enrich(t, f);
+      if (!t.duration) t.duration = await fileDuration(f);
+      await fulfilWish(t);
+      added++;
+    } catch (e) {
+      console.warn('addFiles', f.name, e);
+      tracks.delete(id); for (const s of ['blobs', 'tracks']) await db.del(s, id).catch(() => {});
+      if (/quota|space/i.test((e?.name || '') + ' ' + (e?.message || ''))) full++; else broken++;
+    }
   }
   rebuildOrder(); render();
   if (!engine.track) { stackKey = null; paintStack(); paintNow(); }
-  toast(added ? 'Добавлено: ' + tracksWord(added) + (engine.track ? '' : '. Нажми на трек, чтобы включить') : 'Эти треки уже есть');
+  if (full || broken) toast((added ? 'Добавлено: ' + tracksWord(added) + '. ' : '') + (full ? 'Не хватило места на устройстве, не добавлено: ' : 'Не удалось прочитать, не добавлено: ') + (full + broken));
+  else toast(added ? 'Добавлено: ' + tracksWord(added) + (engine.track ? '' : '. Нажми на трек, чтобы включить') : 'Эти треки уже есть');
   if (added && tgCfg?.chatId) askUpload();
   identHunt();
 }
@@ -3931,7 +3938,6 @@ document.addEventListener('click', async e => {
   if (e.target.closest('.emptyplayer [data-view], .emptyplayer [data-act]') && !document.body.classList.contains('pmob')) $('#full').classList.remove('open');
   const kn = e.target.closest('[data-knob]'); if (kn) { const [k, v] = kn.dataset.knob.split(':'); settings[k] = settings[k] === v ? '' : v; saveSettings(); if (waveMode && engine.track) { const keep = queue.slice(0, queue.indexOf(curId) + 1); queue = queueBase = [...keep, ...nextWave(waveLibrary().filter(t => !keep.includes(t.id)), currentTaste(), { count: 30, history: recentIds(), after: engine.track }).map(t => t.id)]; engine.refreshNext(); paintNext(); } renderWave(); toast('Волна подстроилась'); return; }
   const lf = e.target.closest('[data-libf]'); if (lf) { libFilter = lf.dataset.libf; render(); return; }
-  if (e.target.closest('#fNext') && engine.track) { next(); return; }
   const a = e.target.closest('[data-act]')?.dataset.act;
   if (a === 'heroPlay' || a === 'heroShuffle') { playAllOf(a === 'heroShuffle'); return; }
   if (!engine.track && (a === 'lyrics' || e.target.closest('#npLike, #fLike, #npAdd'))) { needTrack(); return; }
@@ -4245,11 +4251,17 @@ document.addEventListener('visibilitychange', () => {
   // после сна телефона соединение с Telegram обычно мёртвое; поднимаем то же, загрузки не прерываем
   ensureTg().then(tg => tg.reconnect()).then(() => cloud?.pull()).catch(e => console.warn('reconnect', e));
 });
+let tabbed = false; // до кнопки дошли клавишей Tab, а не мышкой: тогда пробел нажимает её, иначе ставит паузу
+addEventListener('pointerdown', () => { tabbed = false; }, true);
 document.addEventListener('keydown', e => {
+  if (e.code === 'Tab') tabbed = true;
   if (e.target.matches?.('input:not([type=range]), textarea')) return;
   if (e.code === 'MediaPlayPause') { e.preventDefault(); toggle(); return; }
   if (e.code === 'MediaTrackNext') { e.preventDefault(); next(); return; }
   if (e.code === 'MediaTrackPrevious') { e.preventDefault(); prev(); return; }
+  // выбран ползунок, список или кнопка — клавиши нужны им, а не перемотке и паузе
+  if (/^Arrow/.test(e.code) && !e.ctrlKey && !e.metaKey && e.target.matches?.('input[type=range], select, [role=slider]')) return;
+  if (e.code === 'Space' && e.target.matches?.(tabbed ? 'select, button, a[href], summary, [role=button]' : 'select')) return;
   if (e.code === 'Space') { e.preventDefault(); toggle(); }
   else if (e.code === 'ArrowRight' && (e.ctrlKey || e.metaKey)) next();
   else if (e.code === 'ArrowLeft' && (e.ctrlKey || e.metaKey)) prev();

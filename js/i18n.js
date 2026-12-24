@@ -184,7 +184,7 @@ const EN = {
   'Часто слушаю': 'On repeat', 'Часть постов обновить не вышло, попробую при следующем запуске': 'Some posts couldn’t be updated, will retry next launch',
   'Чаще слушаю': 'Most played', 'Читаю…': 'Reading…', 'Что играет?': 'What’s playing?', 'Что сейчас играет?': 'What’s playing now?', 'Эквалайзер': 'Equalizer',
   'Эти треки уже есть': 'These tracks are already here', 'Это идёт в фоне': 'This runs in the background', 'Это инструментальный трек, слов нет': 'This is an instrumental track, no lyrics',
-  'Это не аудиофайлы': 'These aren’t audio files', 'Это он': 'That’s it', 'Это устройство уже подключено': 'This device is already connected',
+  'Не хватило места на устройстве, не добавлено: ': 'Not enough space on this device, not added: ', 'Не удалось прочитать, не добавлено: ': 'Couldn’t read, not added: ', 'Это не аудиофайлы': 'These aren’t audio files', 'Это он': 'That’s it', 'Это устройство уже подключено': 'This device is already connected',
   'Этого трека у тебя нет. Нажми плюс или кнопку Telegram': 'You don’t have this track. Tap plus or the Telegram button',
   'весь альбом': 'full album', 'нет в библиотеке': 'not in library', 'превью 30 секунд': '30-second preview', 'серые можно добавить через «Найти»': 'grey ones can be added via “Find”',
   'сингл': 'single', 'минут музыки': 'minutes of music', 'прослушиваний': 'plays', 'разных треков': 'different tracks', 'артистов': 'artists',
@@ -242,7 +242,7 @@ function trText(node) {
 }
 const ATTRS = ['title', 'placeholder', 'aria-label'];
 function trEl(el) {
-  for (const a of ATTRS) { const v = el.getAttribute?.(a); if (v && CYR.test(v)) el.setAttribute(a, tr(v)); }
+  for (const a of ATTRS) { const v = el.getAttribute?.(a); if (!v || !CYR.test(v)) continue; const n = tr(v); if (n !== v) el.setAttribute(a, n); } // та же строка снова разбудила бы наблюдателя — и так без конца
 }
 function walk(root) {
   if (root.nodeType === 3) return trText(root);
