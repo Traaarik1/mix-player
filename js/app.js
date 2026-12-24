@@ -4300,6 +4300,7 @@ const pmHome = { vol: $('#vol').parentNode, mini: $('#miniBtn').parentNode, tabs
 setSkinCtx({ engine, coverHTML, hydrateIn,
   preview: p => { dragging = { pos: p }; paintProgress(); },
   commit: p => { dragging = null; if (p != null) engine.seek(p); paintProgress(); },
+  lyr: () => engine.track && lyrFor === engine.track.id ? lyr : null, wordTimes, loadLyrics: () => loadLyrics().catch(() => {}), speed: () => engine.baseRate || 1, next, prev, // для темы «Караоке»
   prevId: () => curId && neighbour(curId, 1)?.id, // листаем назад: прежняя песня стоит следующей
   like: box => { if (!engine.track) return; if (!$('#fLike').classList.contains('on')) $('#fLike').click(); const h = document.createElement('div'); h.className = 'bigheart'; h.innerHTML = '<svg><use href="#i-heart"/></svg>'; box.append(h); setTimeout(() => h.remove(), 900); } });
 function setLayout() {

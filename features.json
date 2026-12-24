@@ -1,6 +1,11 @@
 [
   {
     "added": "2026-12-25",
+    "ru": "<b>Тема «Караоке»</b>: главное на экране слова. 50 видов строк, и вид подстраивается под песню: припев крупный, тихие строки тонкие, быстрый рэп рублеными словами. Текст можно тянуть пальцем, чтобы перемотать. Настройки → «Тема».",
+    "en": "<b>Karaoke theme</b>: the words take the whole screen. 50 line styles that follow the song: big choruses, thin quiet lines, chopped words for fast rap. Drag the lyrics to seek. Settings → Theme."
+  },
+  {
+    "added": "2026-12-25",
     "ru": "<b>Классическая тема</b>: прежний классический вид теперь выбирается там же, где остальные темы. Настройки → «Тема».",
     "en": "<b>Classic theme</b>: the old classic layout now sits with the other themes. Settings → Theme."
   },

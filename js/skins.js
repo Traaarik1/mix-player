@@ -3,6 +3,7 @@
 // поэтому функции работают одинаково в любой теме. Стили темы лежат в css/skin-<имя>.css и грузятся, только когда она включена.
 // <i data-slot="#id" data-off="старый класс" data-on="новый класс"> — сюда переедет элемент; data-when="pmode" — только на компьютере.
 import * as vinyl from './vinyl.js';
+import * as karaoke from './karaoke.js';
 const heart = 'M12 20S4 15 4 9.3A4.3 4.3 0 0 1 12 7a4.3 4.3 0 0 1 8 2.3C20 15 12 20 12 20Z';
 const line = b => `<g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${b}</g>`;
 const solid = d => `<path fill="currentColor" stroke="none" d="${d}"/>`;
@@ -31,6 +32,17 @@ export const SKINS = {
         <button class="vnext" data-act="next" title="Включить следующий"><span class="vtxt"><b data-sk="ntitle"></b><small><span data-sk="nartist"></span><span data-sk="nin"></span></small></span><span class="vslv" data-sk="ncover"></span></button></div>
       <div class="vfoot"><i data-slot="#fLike"></i><i data-slot="#fAdd" data-off="btn" data-on="ib"></i><i data-slot=".full .fadd [data-act=lyrics]"></i><i data-slot="#fQueue"></i><i data-slot="#fEq"></i><i data-slot="#fSleep"></i><button class="ib" data-foot="shuffle" data-act="shuffle" title="Перемешивать"><svg><use href="#i-shuffle"/></svg></button><button class="ib" data-foot="repeat" data-act="repeat" title="Повторять"><svg><use href="#i-repeat"/></svg></button><i data-slot="#miniBtn" data-when="pmode"></i></div>
       <div class="vvol" data-when="pmode"><span class="vknob" data-sk="knob"><i data-slot="#vol" data-when="pmode"></i></span><small>Громкость</small></div>`,
+  },
+  karaoke: {
+    name: 'Караоке', icons: THIN, mod: karaoke, ownBg: true, rowH: 70, foot: '.kfoot',
+    player: `<div class="khead"><span class="kcov" data-sk="cover"></span><div class="kname"><i data-slot="#fTitle" data-off="ftitle" data-on="kt"></i><i data-slot="#fArtist" data-off="fartist" data-on="ka"></i></div></div>
+      <p class="kline" data-sk="kprev" aria-hidden="true"></p>
+      <div class="kstage" data-sk="stage"></div>
+      <p class="kline knext" data-sk="knxt" aria-hidden="true"></p>
+      <div class="kprog"><i data-slot=".full .prog"></i></div>
+      <div class="kctl"><button class="ib" data-act="prev" title="Назад"><svg><use href="#i-prev"/></svg></button><button class="kgo" data-act="toggle" title="Играть / пауза"><svg><use data-sk="icon" href="#i-play"/></svg></button><button class="ib" data-act="next" title="Дальше"><svg><use href="#i-next"/></svg></button><i data-slot="#fMix" data-off="mixchip" data-on="kmix"></i>
+        <button class="kafter" data-act="next" title="Включить следующий"><span class="kan"><b data-sk="ntitle"></b><small data-sk="nin"></small></span><span class="kac" data-sk="ncover"></span></button></div>
+      <div class="kfoot"><i data-slot="#fLike"></i><i data-slot="#fAdd" data-off="btn" data-on="ib"></i><i data-slot=".full .fadd [data-act=lyrics]"></i><i data-slot="#fQueue"></i><i data-slot="#fEq"></i><i data-slot="#fSleep"></i><button class="ib" data-foot="shuffle" data-act="shuffle" title="Перемешивать"><svg><use href="#i-shuffle"/></svg></button><button class="ib" data-foot="repeat" data-act="repeat" title="Повторять"><svg><use href="#i-repeat"/></svg></button><i data-slot="#miniBtn" data-when="pmode"></i><span class="kvol" data-when="pmode"><i data-slot="#vol" data-when="pmode"></i></span></div>`,
   },
 };
 

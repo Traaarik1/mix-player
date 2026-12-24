@@ -1,0 +1,188 @@
+/* Тема «Караоке»: на экране поётся строка, и каждая выглядит по-своему. Раскладки считает js/karaoke.js.
+   --kb фон в цвет обложки, --ki текст, --kd и --kd2 тёмные тона для библиотеки, --kl светлый. */
+@font-face { font-family: "K Sofia"; src: url(../fonts/sofia-lat.woff2) format("woff2"); font-weight: 900; font-display: swap; unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+2000-206F, U+20AC, U+2122; }
+@font-face { font-family: "K Sofia"; src: url(../fonts/sofia-cyr.woff2) format("woff2"); font-weight: 900; font-display: swap; unicode-range: U+0301, U+0400-045F, U+0490-0491, U+04B0-04B1, U+2116; }
+@font-face { font-family: "K Unb"; src: url(../fonts/unb-lat.woff2) format("woff2"); font-weight: 300 900; font-display: swap; unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+2000-206F, U+20AC, U+2122; }
+@font-face { font-family: "K Unb"; src: url(../fonts/unb-cyr.woff2) format("woff2"); font-weight: 300 900; font-display: swap; unicode-range: U+0301, U+0400-045F, U+0490-0491, U+04B0-04B1, U+2116; }
+@font-face { font-family: "K Play"; src: url(../fonts-k/play-lat.woff2) format("woff2"); font-weight: 700; font-style: italic; font-display: swap; unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+2000-206F, U+20AC, U+2122; }
+@font-face { font-family: "K Play"; src: url(../fonts-k/play-cyr.woff2) format("woff2"); font-weight: 700; font-style: italic; font-display: swap; unicode-range: U+0301, U+0400-045F, U+0490-0491, U+04B0-04B1, U+2116; }
+@font-face { font-family: "K Cav"; src: url(../fonts-k/cav-lat.woff2) format("woff2"); font-weight: 700; font-display: swap; unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+2000-206F, U+20AC, U+2122; }
+@font-face { font-family: "K Cav"; src: url(../fonts-k/cav-cyr.woff2) format("woff2"); font-weight: 700; font-display: swap; unicode-range: U+0301, U+0400-045F, U+0490-0491, U+04B0-04B1, U+2116; }
+@font-face { font-family: "K Dela"; src: url(../fonts-k/dela-lat.woff2) format("woff2"); font-weight: 400; font-display: swap; unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+2000-206F, U+20AC, U+2122; }
+@font-face { font-family: "K Dela"; src: url(../fonts-k/dela-cyr.woff2) format("woff2"); font-weight: 400; font-display: swap; unicode-range: U+0301, U+0400-045F, U+0490-0491, U+04B0-04B1, U+2116; }
+@font-face { font-family: "K Hand"; src: url(../fonts-k/hand-lat.woff2) format("woff2"); font-weight: 600; font-display: swap; unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+2000-206F, U+20AC, U+2122; }
+@font-face { font-family: "K Hand"; src: url(../fonts-k/hand-cyr.woff2) format("woff2"); font-weight: 600; font-display: swap; unicode-range: U+0301, U+0400-045F, U+0490-0491, U+04B0-04B1, U+2116; }
+@font-face { font-family: "K Lob"; src: url(../fonts-k/lob-lat.woff2) format("woff2"); font-weight: 400; font-display: swap; unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+2000-206F, U+20AC, U+2122; }
+@font-face { font-family: "K Lob"; src: url(../fonts-k/lob-cyr.woff2) format("woff2"); font-weight: 400; font-display: swap; unicode-range: U+0301, U+0400-045F, U+0490-0491, U+04B0-04B1, U+2116; }
+@font-face { font-family: "K mono1"; src: url(../fonts-k/mono1-lat.woff2) format("woff2"); font-weight: 400; font-display: swap; unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+2000-206F, U+20AC, U+2122; }
+@font-face { font-family: "K mono1"; src: url(../fonts-k/mono1-cyr.woff2) format("woff2"); font-weight: 400; font-display: swap; unicode-range: U+0301, U+0400-045F, U+0490-0491, U+04B0-04B1, U+2116; }
+@font-face { font-family: "K press"; src: url(../fonts-k/press-lat.woff2) format("woff2"); font-weight: 400; font-display: swap; unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+2000-206F, U+20AC, U+2122; }
+@font-face { font-family: "K press"; src: url(../fonts-k/press-cyr.woff2) format("woff2"); font-weight: 400; font-display: swap; unicode-range: U+0301, U+0400-045F, U+0490-0491, U+04B0-04B1, U+2116; }
+@font-face { font-family: "K pacif"; src: url(../fonts-k/pacif-lat.woff2) format("woff2"); font-weight: 400; font-display: swap; unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+2000-206F, U+20AC, U+2122; }
+@font-face { font-family: "K pacif"; src: url(../fonts-k/pacif-cyr.woff2) format("woff2"); font-weight: 400; font-display: swap; unicode-range: U+0301, U+0400-045F, U+0490-0491, U+04B0-04B1, U+2116; }
+@font-face { font-family: "K amat"; src: url(../fonts-k/amat-lat.woff2) format("woff2"); font-weight: 700; font-display: swap; unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+2000-206F, U+20AC, U+2122; }
+@font-face { font-family: "K amat"; src: url(../fonts-k/amat-cyr.woff2) format("woff2"); font-weight: 700; font-display: swap; unicode-range: U+0301, U+0400-045F, U+0490-0491, U+04B0-04B1, U+2116; }
+@font-face { font-family: "K poir"; src: url(../fonts-k/poir-lat.woff2) format("woff2"); font-weight: 400; font-display: swap; unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+2000-206F, U+20AC, U+2122; }
+@font-face { font-family: "K poir"; src: url(../fonts-k/poir-cyr.woff2) format("woff2"); font-weight: 400; font-display: swap; unicode-range: U+0301, U+0400-045F, U+0490-0491, U+04B0-04B1, U+2116; }
+@font-face { font-family: "K marck"; src: url(../fonts-k/marck-lat.woff2) format("woff2"); font-weight: 400; font-display: swap; unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+2000-206F, U+20AC, U+2122; }
+@font-face { font-family: "K marck"; src: url(../fonts-k/marck-cyr.woff2) format("woff2"); font-weight: 400; font-display: swap; unicode-range: U+0301, U+0400-045F, U+0490-0491, U+04B0-04B1, U+2116; }
+@font-face { font-family: "K jet"; src: url(../fonts-k/jet-lat.woff2) format("woff2"); font-weight: 700; font-display: swap; unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+2000-206F, U+20AC, U+2122; }
+@font-face { font-family: "K jet"; src: url(../fonts-k/jet-cyr.woff2) format("woff2"); font-weight: 700; font-display: swap; unicode-range: U+0301, U+0400-045F, U+0490-0491, U+04B0-04B1, U+2116; }
+@font-face { font-family: "K corm"; src: url(../fonts-k/corm-lat.woff2) format("woff2"); font-weight: 500; font-style: italic; font-display: swap; unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+2000-206F, U+20AC, U+2122; }
+@font-face { font-family: "K corm"; src: url(../fonts-k/corm-cyr.woff2) format("woff2"); font-weight: 500; font-style: italic; font-display: swap; unicode-range: U+0301, U+0400-045F, U+0490-0491, U+04B0-04B1, U+2116; }
+@font-face { font-family: "K wet"; src: url(../fonts-k/wet-lat.woff2) format("woff2"); font-weight: 400; font-display: swap; unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+2000-206F, U+20AC, U+2122; }
+@font-face { font-family: "K wet"; src: url(../fonts-k/wet-cyr.woff2) format("woff2"); font-weight: 400; font-display: swap; unicode-range: U+0301, U+0400-045F, U+0490-0491, U+04B0-04B1, U+2116; }
+@font-face { font-family: "K glit"; src: url(../fonts-k/glit-lat.woff2) format("woff2"); font-weight: 400; font-display: swap; unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+2000-206F, U+20AC, U+2122; }
+@font-face { font-family: "K glit"; src: url(../fonts-k/glit-cyr.woff2) format("woff2"); font-weight: 400; font-display: swap; unicode-range: U+0301, U+0400-045F, U+0490-0491, U+04B0-04B1, U+2116; }
+@font-face { font-family: "K bals"; src: url(../fonts-k/bals-lat.woff2) format("woff2"); font-weight: 700; font-display: swap; unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+2000-206F, U+20AC, U+2122; }
+@font-face { font-family: "K bals"; src: url(../fonts-k/bals-cyr.woff2) format("woff2"); font-weight: 700; font-display: swap; unicode-range: U+0301, U+0400-045F, U+0490-0491, U+04B0-04B1, U+2116; }
+@font-face { font-family: "K ramp"; src: url(../fonts-k/ramp-lat.woff2) format("woff2"); font-weight: 400; font-display: swap; unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+2000-206F, U+20AC, U+2122; }
+@font-face { font-family: "K ramp"; src: url(../fonts-k/ramp-cyr.woff2) format("woff2"); font-weight: 400; font-display: swap; unicode-range: U+0301, U+0400-045F, U+0490-0491, U+04B0-04B1, U+2116; }
+@font-face { font-family: "K tekt"; src: url(../fonts-k/tekt-lat.woff2) format("woff2"); font-weight: 800; font-display: swap; unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+2000-206F, U+20AC, U+2122; }
+@font-face { font-family: "K tekt"; src: url(../fonts-k/tekt-cyr.woff2) format("woff2"); font-weight: 800; font-display: swap; unicode-range: U+0301, U+0400-045F, U+0490-0491, U+04B0-04B1, U+2116; }
+@font-face { font-family: "K yes"; src: url(../fonts-k/yes-lat.woff2) format("woff2"); font-weight: 400; font-display: swap; unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+2000-206F, U+20AC, U+2122; }
+@font-face { font-family: "K yes"; src: url(../fonts-k/yes-cyr.woff2) format("woff2"); font-weight: 400; font-display: swap; unicode-range: U+0301, U+0400-045F, U+0490-0491, U+04B0-04B1, U+2116; }
+@font-face { font-family: "K stal"; src: url(../fonts-k/stal-lat.woff2) format("woff2"); font-weight: 400; font-display: swap; unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+2000-206F, U+20AC, U+2122; }
+@font-face { font-family: "K stal"; src: url(../fonts-k/stal-cyr.woff2) format("woff2"); font-weight: 400; font-display: swap; unicode-range: U+0301, U+0400-045F, U+0490-0491, U+04B0-04B1, U+2116; }
+@font-face { font-family: "K shan"; src: url(../fonts-k/shan-lat.woff2) format("woff2"); font-weight: 700; font-display: swap; unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+2000-206F, U+20AC, U+2122; }
+@font-face { font-family: "K shan"; src: url(../fonts-k/shan-cyr.woff2) format("woff2"); font-weight: 700; font-display: swap; unicode-range: U+0301, U+0400-045F, U+0490-0491, U+04B0-04B1, U+2116; }
+@font-face { font-family: "K russo"; src: url(../fonts-k/russo-lat.woff2) format("woff2"); font-weight: 400; font-display: swap; unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+2000-206F, U+20AC, U+2122; }
+@font-face { font-family: "K russo"; src: url(../fonts-k/russo-cyr.woff2) format("woff2"); font-weight: 400; font-display: swap; unicode-range: U+0301, U+0400-045F, U+0490-0491, U+04B0-04B1, U+2116; }
+@font-face { font-family: "K kelly"; src: url(../fonts-k/kelly-lat.woff2) format("woff2"); font-weight: 400; font-display: swap; unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+2000-206F, U+20AC, U+2122; }
+@font-face { font-family: "K kelly"; src: url(../fonts-k/kelly-cyr.woff2) format("woff2"); font-weight: 400; font-display: swap; unicode-range: U+0301, U+0400-045F, U+0490-0491, U+04B0-04B1, U+2116; }
+@font-face { font-family: "K bub"; src: url(../fonts-k/bub-lat.woff2) format("woff2"); font-weight: 400; font-display: swap; unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+2000-206F, U+20AC, U+2122; }
+@font-face { font-family: "K bub"; src: url(../fonts-k/bub-cyr.woff2) format("woff2"); font-weight: 400; font-display: swap; unicode-range: U+0301, U+0400-045F, U+0490-0491, U+04B0-04B1, U+2116; }
+@font-face { font-family: "K comf"; src: url(../fonts-k/comf-lat.woff2) format("woff2"); font-weight: 700; font-display: swap; unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+2000-206F, U+20AC, U+2122; }
+@font-face { font-family: "K comf"; src: url(../fonts-k/comf-cyr.woff2) format("woff2"); font-weight: 700; font-display: swap; unicode-range: U+0301, U+0400-045F, U+0490-0491, U+04B0-04B1, U+2116; }
+@font-face { font-family: "K neu"; src: url(../fonts-k/neu-lat.woff2) format("woff2"); font-weight: 400; font-display: swap; unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+2000-206F, U+20AC, U+2122; }
+@font-face { font-family: "K neu"; src: url(../fonts-k/neu-cyr.woff2) format("woff2"); font-weight: 400; font-display: swap; unicode-range: U+0301, U+0400-045F, U+0490-0491, U+04B0-04B1, U+2116; }
+@font-face { font-family: "K train"; src: url(../fonts-k/train-lat.woff2) format("woff2"); font-weight: 400; font-display: swap; unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+2000-206F, U+20AC, U+2122; }
+@font-face { font-family: "K train"; src: url(../fonts-k/train-cyr.woff2) format("woff2"); font-weight: 400; font-display: swap; unicode-range: U+0301, U+0400-045F, U+0490-0491, U+04B0-04B1, U+2116; }
+:root { --kb: #2c3a5a; --ki: #fff8ee; --kd: #12151d; --kd2: #1e2330; --kl: #cfd8ee; --acc: var(--kl); --acc-ink: #14110f; --disp: var(--ui); }
+html { background: var(--kd) !important; } html body, html body .app, html body.pmode .app { background: var(--kd) !important; }
+html body { --acc: var(--kl) !important; }
+#backdrop, #fx, #full .fullbg { display: none !important; } body main, body .rail { background: none !important; }
+
+/* ---------- большой плеер ---------- */
+#full { --fg: var(--ki); --bg: var(--kb); background: var(--bg) !important; color: var(--fg) !important; overflow: hidden !important; display: flex !important; flex-direction: column !important; justify-content: flex-start !important; align-items: stretch !important; gap: 0 !important;
+  padding: calc(30px + env(safe-area-inset-top)) 20px calc(10px + var(--sab)) !important; transition: transform .34s cubic-bezier(.22, 1, .36, 1), visibility 0s .34s !important; }
+#full.open { transition: transform .34s cubic-bezier(.22, 1, .36, 1), visibility 0s !important; }
+/* строка-вспышка: фон и буквы меняются местами */
+#full.kinv { --fg: var(--kb); --bg: var(--ki); }
+#full *, body .bar * { text-shadow: none !important; }
+#full .fmeta, #full #closeFull, #full #stack { display: none !important; }
+body.noplay #full #stack { display: grid !important; width: 100% !important; height: auto !important; flex: 1; margin: 0 !important; place-content: center; animation: none !important; aspect-ratio: auto; }
+body.noplay #full :is(.khead, .kline, .kstage, .kprog, .kctl, .kfoot) { display: none; }
+#full .fullgrab { background: currentColor; opacity: .35; } #full :focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
+#full .ib { width: 40px; height: 44px; display: grid; place-items: center; padding: 0; border: 0; border-radius: 10px; background: none !important; color: inherit; position: relative; box-shadow: none; }
+#full .ib svg { width: 23px; height: 23px; margin: 0; fill: currentColor; color: inherit; } #full .ib:active { transform: scale(.94); }
+#full .ib[data-act].on::after { content: ""; position: absolute; left: 50%; bottom: 3px; width: 5px; height: 5px; margin-left: -2.5px; border-radius: 50%; background: currentColor; }
+
+#full .khead { flex: none; display: flex; align-items: center; gap: 12px; min-height: 52px; padding-right: 150px; }
+#full .kcov { flex: none; width: 52px; height: 52px; } #full :is(.kcov, .kac) > * { width: 100% !important; height: 100% !important; border-radius: 6px !important; object-fit: cover; display: grid; place-items: center; box-shadow: none !important; }
+#full .kname { min-width: 0; } #full .kt { margin: 0; font: 700 17px/1.2 var(--ui); letter-spacing: -.01em; color: inherit; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; overflow-wrap: anywhere; }
+#full .ka { margin: 1px 0 0; font: 500 14px/1.3 var(--ui); color: inherit; opacity: .84; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-align: left; }
+#full .kline { flex: none; margin: 14px 0 10px; height: 20px; font: 500 14px/20px var(--ui); opacity: .72; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } #full .kline.knext { margin: 10px 0 6px; opacity: .9; font-weight: 600; }
+
+/* сцена: слова стоят там, где их поставила раскладка */
+#full .kstage { position: relative; flex: 1 1 0; min-height: 0; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; cursor: grab; }
+#full .kstage:active { cursor: grabbing; }
+#full .kscene { position: absolute; inset: 0; }
+#full .kw { position: absolute; white-space: nowrap; line-height: 1 !important; transform-origin: 0 0; scale: var(--sx, 1) 1; rotate: var(--ro, 0deg); color: color-mix(in srgb, var(--fg) 46%, var(--bg)); }
+#full .kw i { display: block; font: inherit; line-height: 1; } #full .kfill { position: absolute; inset: 0; color: var(--fg); clip-path: inset(-40% 108% -40% -8%); }
+#full .kall .kfill { clip-path: none; }
+#full .kw.kghost { color: var(--bg); paint-order: stroke fill; -webkit-text-stroke: 3px color-mix(in srgb, var(--fg) 62%, var(--bg)); } /* заливка цветом фона прячет швы внутри букв */
+#full .kbox { background: color-mix(in srgb, var(--fg) 16%, var(--bg)); border-radius: 8px; color: color-mix(in srgb, var(--fg) 66%, var(--bg)); } #full .kbox i { width: 100%; height: 100%; display: grid; place-items: center; border-radius: 8px; } #full .kbox .kfill { background: var(--fg); color: var(--bg); }
+#full .kin .kw { animation: kup .26s cubic-bezier(.2, .8, .3, 1) backwards; animation-delay: calc(var(--n, 0) * 16ms); } @keyframes kup { from { opacity: 0; translate: 0 18px; } }
+#full .k-stairs.kin .kw { animation-name: kside; } @keyframes kside { from { opacity: 0; translate: -30px 0; } } #full .k-slabs.kin .kw { animation-name: kpop; } @keyframes kpop { from { opacity: 0; translate: 0 -14px; } }
+#full .kout { opacity: 0; transition: opacity .16s; }
+/* вторые десять видов */
+#full .ktape { position: absolute; left: 0; top: 0; will-change: transform; } #full .k-tape.kin .kw, #full .k-flash.kin .kone { animation: none; }
+#full .kone { opacity: 0; } #full .k-flash.kall .kone { animation: none; }
+#full .k-crawl { transform: perspective(620px) rotateX(42deg); transform-origin: 50% 100%; }
+#full .kcut { transform-origin: 50% 50%; border-radius: 3px; } #full .kcut i { border-radius: 3px; } #full .kv1 { border-radius: 0; } #full .kv1 .kfill { background: var(--bg); color: var(--fg); box-shadow: inset 0 0 0 2.5px var(--fg); border-radius: 0; } #full .kv2 .kfill { background: color-mix(in srgb, var(--fg) 78%, var(--bg)); color: var(--bg); }
+#full .kbub { position: absolute; background: var(--fg); } #full .k-chat .kw { color: color-mix(in srgb, var(--bg) 52%, var(--fg)); } #full .k-chat .kfill { color: var(--bg); }
+#full .kold { max-width: 76%; padding: .6em .95em; background: color-mix(in srgb, var(--fg) 20%, var(--bg)); color: var(--fg); font-family: var(--ui); font-weight: 500; line-height: 1.28; } #full .kold span { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+#full .k-chat.kin .kw { animation: none; } #full .k-chat.kin { animation: kchat .3s cubic-bezier(.2, .8, .3, 1); transform-origin: 100% 70%; } @keyframes kchat { from { opacity: 0; transform: translateY(26px) scale(.96); } }
+#full .kball { position: absolute; left: 0; top: 0; border-radius: 50%; background: var(--fg); will-change: transform; }
+#full .k-marker .kw { color: var(--fg); isolation: isolate; } #full .k-marker .kfill { z-index: -1; color: transparent; } #full .k-marker .kfill::before { content: ""; position: absolute; inset: 4% -.16em -4%; background: color-mix(in srgb, var(--fg) 34%, var(--bg)); rotate: -1deg; border-radius: .12em .3em .1em .26em; } #full .k-marker .km2 .kfill::before { rotate: .8deg; inset: 7% -.18em -6%; }
+#full .kmid { transform-origin: 50% 60%; }
+#full .k-flood .kw { color: var(--fg); } #full .k-flood .kfill { display: none; } #full .kflood { position: absolute; inset: 0; clip-path: inset(0 -60px 100% -60px); } #full .kflood::before { content: ""; position: absolute; inset: 0 -60px; background: var(--fg); } #full .k-flood .kflood .kw { color: var(--bg); } #full .k-flood.kin .kw { animation: none; } #full .k-flood.kall .kflood { clip-path: none; }
+/* остальные тридцать */
+#full .kin:is(.k-poles, .k-orbit, .k-tiles, .k-jelly, .k-hall, .k-reel, .k-torch, .k-frame, .k-surf, .k-ransom) .kw { animation-name: kfade; animation-delay: 0s; } @keyframes kfade { from { opacity: 0; } } #full .kin.k-orbit .kone { animation: none; }
+#full .kturn { transform-origin: 50% 50%; } #full .kfill { transform-origin: 50% 60%; }
+#full .kmir { position: absolute; inset: 0; transform: scaleY(-1); opacity: .5; pointer-events: none; } #full .k-mirror { -webkit-mask: linear-gradient(#000 55%, rgb(0 0 0 / .55) 57%, transparent 94%); mask: linear-gradient(#000 55%, rgb(0 0 0 / .55) 57%, transparent 94%); }
+#full .k-slope { transform: rotate(-9deg) skewX(-9deg); }
+#full .ktile { border-radius: 4px; background: none; box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--fg) 46%, var(--bg)); } #full .ktile i { border-radius: 4px; }
+#full .kwl { transform: perspective(520px) rotateY(16deg); } #full .kwr { transform: translateX(calc((1 - 1 / var(--sx, 1)) * 100%)) perspective(520px) rotateY(-16deg); transform-origin: 100% 50%; } #full .kwl { transform-origin: 0 50%; }
+#full .kneg { position: absolute; inset: 0; } #full .kneg::before { content: ""; position: absolute; inset: -60px; background: var(--fg); } #full .kneg .kw { color: var(--bg); animation: none !important; } #full .kneg .kfill { display: none; } #full .kall .kneg { display: none; }
+#full .knum { position: absolute; display: flex; align-items: center; font-family: var(--ui); font-weight: 600; font-variant-numeric: tabular-nums; color: color-mix(in srgb, var(--fg) 70%, var(--bg)); }
+#full .k-extrude .kw { text-shadow: 0.012em 0.012em 0 color-mix(in srgb, var(--fg) 24%, var(--bg)), 0.024em 0.024em 0 color-mix(in srgb, var(--fg) 24%, var(--bg)), 0.036em 0.036em 0 color-mix(in srgb, var(--fg) 24%, var(--bg)), 0.048em 0.048em 0 color-mix(in srgb, var(--fg) 24%, var(--bg)), 0.060em 0.060em 0 color-mix(in srgb, var(--fg) 24%, var(--bg)), 0.072em 0.072em 0 color-mix(in srgb, var(--fg) 24%, var(--bg)), 0.084em 0.084em 0 color-mix(in srgb, var(--fg) 24%, var(--bg)), 0.096em 0.096em 0 color-mix(in srgb, var(--fg) 24%, var(--bg)), 0.108em 0.108em 0 color-mix(in srgb, var(--fg) 24%, var(--bg)), 0.120em 0.120em 0 color-mix(in srgb, var(--fg) 24%, var(--bg)), 0.132em 0.132em 0 color-mix(in srgb, var(--fg) 24%, var(--bg)), 0.144em 0.144em 0 color-mix(in srgb, var(--fg) 24%, var(--bg)) !important; } #full .k-extrude .kfill { text-shadow: none !important; }
+#full .kpill { position: absolute; border-radius: 999px; box-shadow: inset 0 0 0 2.5px var(--fg); color: var(--fg); } #full .kpill svg { position: absolute; top: 50%; translate: 0 -50%; height: auto; margin: 0; fill: none; }
+#full .kwas { position: absolute; color: color-mix(in srgb, var(--fg) 72%, var(--bg)); font-family: var(--ui); font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#full .kcaret { position: absolute; left: 0; top: 0; background: var(--fg); opacity: .9; } #full .kcaret.kthin { width: 3px !important; } #full .kall .kcaret { display: none; }
+#full .kdark .kw { color: color-mix(in srgb, var(--bg) 52%, var(--fg)); } #full .kdark .kfill { color: var(--bg); }
+#full .kreel { position: absolute; inset: 0; will-change: transform; } #full .k-reel { -webkit-mask: linear-gradient(transparent, #000 26% 74%, transparent); mask: linear-gradient(transparent, #000 26% 74%, transparent); }
+/* текст под пальцем */
+#full .klist { position: absolute; inset: 0; overflow: hidden; -webkit-mask: linear-gradient(transparent, #000 22% 78%, transparent); mask: linear-gradient(transparent, #000 22% 78%, transparent); }
+#full.kscrub .kscene { display: none; } #full.kscrub .kline { visibility: hidden; }
+#full .kroll { position: absolute; left: 0; right: 0; top: 50%; margin-top: -33px; } #full .kroll p { margin: 0; height: 66px; display: flex; align-items: center; gap: 14px; font: 600 19px/1.2 var(--ui); opacity: .5; } #full .kroll p.on { opacity: 1; font-size: 23px; font-weight: 700; }
+#full .kroll time { flex: none; width: 44px; font: 500 14px var(--ui); font-variant-numeric: tabular-nums; } #full .kroll span { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+#full .bigheart { position: absolute; inset: 0; margin: auto; z-index: 4; color: var(--fg); }
+
+#full .kprog .prog { display: flex !important; align-items: center; gap: 12px; margin: 0; width: 100%; max-width: none; } html body #full .kprog .prog > span:is([data-pos], [data-dur]) { color: var(--fg) !important; opacity: .84 !important; font: 500 13px var(--ui); font-variant-numeric: tabular-nums; min-width: 34px; } #full .kprog .prog > span:last-child { text-align: right; }
+#full .kprog .track { background: none !important; } #full .kprog .track::before { background: color-mix(in srgb, currentColor 26%, transparent) !important; } #full .kprog .fill, #full .kprog .knob { background: var(--fg) !important; box-shadow: none !important; }
+html body #full .kprog .wbars i { background: color-mix(in srgb, var(--fg) 30%, var(--bg)) !important; box-shadow: none !important; } html body #full .kprog .wbars i.on { background: var(--fg) !important; } html body #full .kprog .track.wv::before { display: none !important; }
+#full .kctl { flex: none; display: flex; align-items: center; gap: 4px; margin-top: 6px; } #full .kctl > .ib { width: 46px; height: 52px; } #full .kctl > .ib svg { width: 27px; height: 27px; }
+#full .kgo { flex: none; width: 60px; height: 60px; border: 0; border-radius: 50%; background: var(--fg); color: var(--bg); display: grid; place-items: center; cursor: pointer; transition: transform .12s; } #full .kgo svg { width: 24px; height: 24px; fill: currentColor; } #full .kgo:active { transform: scale(.96); }
+#full .kmix { display: none; font: 500 14px var(--ui); color: inherit; background: none; border: 0; min-height: 40px; padding: 0 10px; opacity: .84; cursor: pointer; white-space: nowrap; }
+#full .kafter { margin-left: auto; min-width: 0; display: flex; align-items: center; gap: 10px; border: 0; background: none; color: inherit; text-align: right; padding: 0; cursor: pointer; font: inherit; } #full.nonext .kafter { visibility: hidden; }
+#full .kan { min-width: 0; } #full .kan b { display: block; font: 600 14px/1.25 var(--ui); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } #full .kan small { display: block; font: 500 13px/1.3 var(--ui); opacity: .84; white-space: nowrap; } #full .kac { flex: none; width: 44px; height: 44px; }
+#full .kfoot { flex: none; display: flex; align-items: center; justify-content: space-between; margin: 8px -8px 0; } #full .kfoot > .ib { display: grid !important; opacity: 1 !important; margin: 0; } #full .kfoot > #miniBtn[hidden], #full .kfoot > .footoff, #full .kfoot > #fSleep.footoff { display: none !important; }
+#full .kfoot > #fAdd { font-size: 0; min-height: 0; display: flex !important; align-items: center; justify-content: center; gap: 0; } #full #fSleep small { position: absolute; right: 1px; top: 1px; font: 600 11px var(--ui); color: inherit !important; } #full .kvol { display: none; order: 99; }
+#full .lypeek { display: none; }
+
+/* весь текст списком */
+#full.ly :is(.kstage, .kline) { display: none; } #full.ly .khead { order: -1; } #full.ly .lyrics { flex: 1 1 0; min-height: 0; height: auto; order: 0; } #full.ly :is(.kprog, .kctl, .kfoot) { order: 1; }
+#full .lyrics :is(p, p i, .msg, .src, small.tr) { color: color-mix(in srgb, var(--fg) 58%, transparent) !important; } #full .lyrics.plain p, #full .lyrics.free p { color: color-mix(in srgb, var(--fg) 90%, transparent) !important; } #full .lyrics :is(p.now, p.now i.sung, p.now:not(:has(i))) { color: var(--fg) !important; }
+#full .lyback { background: var(--fg); color: var(--bg); align-self: center; }
+
+html body #full .pmlib { display: inline-flex !important; align-items: center; gap: 9px; top: calc(32px + env(safe-area-inset-top)); left: auto; right: 20px; height: 48px; padding: 0 18px 0 14px; border: 0; border-radius: 24px; background: var(--fg); color: var(--bg); font: 600 15px/1 var(--ui); box-shadow: none; z-index: 5; } html body #full .pmlib svg { width: 21px; height: 21px; fill: currentColor; } html body #full .pmlib:active { transform: scale(.97); }
+
+@media (max-width: 999px) and (max-height: 700px) and (min-height: 481px) { #full { padding-top: calc(24px + env(safe-area-inset-top)) !important; } #full .kline { margin: 8px 0 6px; } html body #full .pmlib { top: calc(26px + env(safe-area-inset-top)); } #full .kfoot { margin-top: 2px; } }
+/* телефон боком: сцена слева, всё остальное справа */
+@media (max-width: 999px) and (max-height: 480px) {
+  #full.open { display: grid !important; grid-template-columns: minmax(0, 1fr) 300px !important; grid-template-rows: auto minmax(0, 1fr) auto auto auto; column-gap: 24px !important; padding: 14px calc(18px + env(safe-area-inset-right)) 8px calc(18px + env(safe-area-inset-left)) !important; }
+  #full .kstage, #full.ly .lyrics { grid-area: 1 / 1 / 6 / 2; height: 100%; } #full .khead { grid-area: 1 / 2; padding: 56px 0 0; } #full .kline { display: none; } #full .knext { display: block; grid-area: 2 / 2; align-self: start; } #full .kprog { grid-area: 3 / 2; } #full .kctl { grid-area: 4 / 2; margin: 0; } #full .kfoot { grid-area: 5 / 2; margin-top: 0; } #full .kfoot .ib { width: 34px; }
+  html body #full .pmlib { top: 12px; right: calc(18px + env(safe-area-inset-right)); height: 42px; }
+}
+@media (min-width: 1000px) {
+  #full { padding: 24px 32px 18px !important; } #full .khead { padding-right: 190px; min-height: 56px; } #full .kcov { width: 56px; height: 56px; } #full .kt { font-size: 21px; } #full .ka { font-size: 16px; }
+  #full .kline { font-size: 17px; line-height: 24px; height: 24px; margin: 16px 0 12px; } #full .kline.knext { margin: 12px 0 8px; }
+  #full .kctl { margin-top: 4px; padding-right: 440px; } #full .kmix { display: block; } #full .kafter { margin-left: 8px; max-width: 240px; flex-direction: row-reverse; text-align: left; }
+  #full .kfoot { position: absolute; right: 28px; bottom: 26px; margin: 0; gap: 0; } #full .kvol { display: block; width: 92px; margin-left: 8px; } #full .kvol #vol { width: 100%; margin: 0; }
+  html body #full .pmlib { top: 26px; right: 32px; height: 52px; padding: 0 22px 0 18px; font-size: 17px; } body.pmode.libshut #full { --libw: 0px; } body.pmode .app { border-left: 0; box-shadow: none; backdrop-filter: none; }
+}
+@media (min-width: 1000px) and (max-width: 1500px) { body:not(.libshut) #full .kctl { padding-right: 0; } body:not(.libshut) #full .kfoot { position: static; margin: 6px -8px 0; justify-content: flex-start; } }
+html.cut:has(#full.open) { background: var(--kb) !important; } html.cut #full::after { display: none; }
+
+/* ---------- библиотека: афиша, крупные узкие названия ---------- */
+body .main { text-shadow: none !important; } html body h1#viewTitle { font: 900 56px/.95 "K Sofia", var(--ui) !important; text-transform: uppercase; letter-spacing: 0 !important; } html body h1#viewTitle .sub { text-transform: none; margin-top: 6px; } @media (max-width: 760px) { html body h1#viewTitle { font-size: 46px !important; } }
+body .sechead b, body .shelf h2 { letter-spacing: -.01em; }
+body .btn.primary, body .chip.on { background: var(--kl) !important; color: #14110f !important; } body .btn.primary svg { color: inherit !important; }
+body #rows .row, body.pmode #rows .row { border-radius: 8px !important; background: none !important; box-shadow: none; border: 0 !important; color: #fffaf3 !important; animation: none; height: 68px; min-height: 0 !important; margin: 0 0 2px; }
+html body #rows .row :is(.idx, .eqi) { display: none !important; }
+body #rows .row { display: flex !important; align-items: center; gap: 12px !important; padding: 0 4px !important; } body #rows .row .cov { flex: none; width: 52px !important; height: 52px !important; border-radius: 6px !important; box-shadow: none !important; }
+body #rows .row .ttl { flex: 1; min-width: 0; display: block; } body #rows .row .t { display: block; color: inherit !important; font: 900 25px/1.02 "K Sofia", var(--ui); text-transform: uppercase; letter-spacing: .005em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+body #rows .row .a { display: block; margin: 1px 0 0; color: inherit !important; opacity: .76; font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+html body #rows .row .alb, html body.pmode #rows .row .alb { display: none !important; } body #rows .row :is(.like, .add, .more) { display: grid !important; place-items: center; flex: none; width: 36px; height: 44px; padding: 0; color: inherit !important; opacity: .86 !important; background: none; } body #rows .row .like:not(.on) { display: none !important; } body #rows .row .dur { display: none !important; }
+@media (max-width: 999px) { body #rows .row { gap: 10px !important; } body #rows .row .t { font-size: 23px; } body #rows .row :is(.like, .add, .more) { width: 30px; } body #rows .row .ttl + * { margin-left: 0; } }
+html body #rows .row.on { background: var(--kb) !important; color: var(--ki) !important; }
+@media (hover: hover) { body #rows .row:not(.on):hover { background: rgb(255 255 255 / .06) !important; } } @media (min-width: 1000px) { body #rows .row .dur { display: block !important; color: inherit !important; opacity: .76; font-size: 14px; min-width: 42px; text-align: right; } }
+html body .pop, html body .modal, html body .toast { background: var(--kd2) !important; }
+
+/* мини-плеер: вместо артиста бежит строчка песни */
+html body #bar { background: var(--kb) !important; color: var(--ki) !important; border: 0 !important; backdrop-filter: none !important; box-shadow: none; } body .bar :is(.t, .a, .ib, .prog span, .mixchip) { color: inherit !important; } body .bar .a, body .bar .prog span { opacity: .88; } body .bar .ib svg { color: inherit; fill: currentColor; } body .bar .side > svg { color: inherit !important; }
+body .bar .pp { background: var(--ki) !important; color: var(--kb) !important; } body .bar .pp svg { color: inherit; fill: currentColor; } body .bar .track { background-color: transparent !important; } body .bar .track::before { background: color-mix(in srgb, var(--ki) 28%, transparent) !important; } body .bar .fill { background: var(--ki) !important; }
+body .tabs, body.pmode .app > .tabs { background: var(--kd) !important; box-shadow: none; } body .tabs button.on, body.pmode .app > .tabs button.on { color: var(--kl) !important; background: none !important; } body .tabs button.on svg { color: inherit !important; background: none !important; } body .tabs button.on::before { display: none !important; }
+@media (prefers-reduced-motion: reduce) { #full .kin .kw { animation: none; } #full .kout { transition: none; } } body.lite #full .kin .kw { animation: none; }
