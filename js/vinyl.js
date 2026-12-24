@@ -1,5 +1,6 @@
 // Тема «Вертушка»: пластинка нарезана из громкости самой песни, игла едет от края к середине.
 // Песню двигают иглой или самой пластинкой. Фон и конверты берут цвет обложки.
+import { fitRound } from './fit.js';
 import { mainColor, pairOf, fallback, seen, css, colorOf } from './tone.js';
 const R_OUT = .955, LAB = .3, R_IN = LAB + .055;   // всё в долях радиуса пластинки
 const PX = .893, PY = -1.116, L = 1.395;           // где стоит ось иглы и длина руки
@@ -34,6 +35,8 @@ const ARM = `<svg viewBox="-60 -80 120 400" aria-hidden="true"><defs><linearGrad
   <g transform="translate(17 214) rotate(11.200)"><path d="M-10 34H10L12 84Q0 94-12 84Z" fill="#1d1917" stroke="#55504a" stroke-width="1"/><path d="M12 62L25 56" stroke="#d9d3c8" stroke-width="3.500" stroke-linecap="round"/><circle cy="80" r="3.500" fill="#ff5a36"/></g>
   <circle r="21" fill="url(#vArm)"/><circle r="9" fill="#24201d"/></svg>`;
 
+let coverEye = null; // картинка сначала приходит маленькой, потом большой: подгоняем под круг каждую
+const fitAll = l => { for (const m of l) for (const i of m.type === 'attributes' ? [m.target] : m.addedNodes) if (i.tagName === 'IMG') fitRound(i); };
 let c, deck, arm, discs, cur = 0, id = null, key = '', size = 0, last = 99, drag = null, tone = null, ro = null, look = 0, pad;
 const root = document.documentElement;
 const fmt = s => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
@@ -129,9 +132,13 @@ export function on(ctx) {
   discs = [...deck.querySelectorAll('.vdisc')]; discs[1].hidden = true; arm = deck.querySelector('.varm'); pad = deck.querySelector('.vpad'); setArm(REST);
   deck.onpointerdown = grab; deck.onpointermove = move; deck.onpointerup = e => drop(e); deck.onpointercancel = e => drop(e, true);
   ro = new ResizeObserver(() => { const s = pad.offsetWidth / 2; if (s && Math.abs(s - size) > 1) { size = s; press(discs[cur]); } }); ro.observe(pad); size = pad.offsetWidth / 2;
+  const np = document.querySelector('.np-cover'); coverEye = new MutationObserver(fitAll);
+  for (const x of [np, ...deck.querySelectorAll('.vlab')]) if (x) coverEye.observe(x, { childList: true, subtree: true, attributes: true, attributeFilter: ['src'] });
+  const i = np?.querySelector('img'); if (i) fitRound(i);
   c.$('#vol').addEventListener('input', knob); knob(); setTimeout(knob, 600);
 }
 export function off() {
+  coverEye?.disconnect(); coverEye = null; for (const i of document.querySelectorAll('.np-cover img')) i.style.content = '';
   ro?.disconnect(); clearTimeout(deck?.tm); if (drag && c) c.commit(null); c?.$('#vol')?.removeEventListener('input', knob);
   deck = null; discs = null; drag = null; ro = null; look++;
   for (const k of ['--vb', '--vi', '--vd', '--vd2', '--vl']) root.style.removeProperty(k); root.classList.remove('vlight');

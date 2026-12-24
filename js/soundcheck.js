@@ -1,6 +1,6 @@
 // Сверка по звуку без ключей: отпечаток своего файла сравниваем с 30-секундными фрагментами из каталогов iTunes и Deezer.
 // Совпало — значит, это действительно та запись, и можно брать её название.
-import { searchItunes, searchDeezer } from './covers.js';
+import { freshTracks, searchItunes, searchDeezer } from './covers.js';
 import { fit, readings } from './identify.js';
 import { officialName, sameArtist, splitVersion } from './names.js';
 
@@ -76,4 +76,19 @@ export async function checkSound(t, blob, { rawPrint, maxPreviews = 30 } = {}) {
     if (tried.size >= maxPreviews) break;
   }
   return verdict(hits, known);
+}
+
+// Файл без названия: ищем его среди новых песен этих артистов. Длина только сужает выбор, решает совпадение звука
+export async function matchFresh(t, blob, artists, { rawPrint }) {
+  let mine = null; const len = t.duration || t.bounds?.d || 0; if (!len) return null;
+  for (const who of artists.filter(Boolean)) {
+    const list = (await freshTracks(who).catch(() => [])).filter(c => c.preview && Math.abs(c.duration - len) <= 4).sort((a, b) => Math.abs(a.duration - len) - Math.abs(b.duration - len)).slice(0, 8);
+    for (const c of list) {
+      const pb = await fetch(c.preview).then(r => r.ok ? r.blob() : null).catch(() => null); if (!pb) continue;
+      mine ??= await rawPrint(blob, 420); if (!mine?.length) return null;
+      const pf = await rawPrint(pb, 40).catch(() => null), s = pf?.length ? similarity(mine, pf) : 0;
+      if (s >= SAME) return { ...c, album: '', source: 'sound', score: s, auto: true };
+    }
+  }
+  return null;
 }

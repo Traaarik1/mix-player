@@ -168,15 +168,31 @@ async function deezerCatalog(name, known = []) {
   const j = await jsonp(`https://api.deezer.com/artist/${a.id}/albums?limit=200`);
   return { hits: a.hits || 0, name: a.name, dzId: a.id, pic: a.picture_xl || a.picture_big || null, albums: (j?.data || []).map(x => ({ date: x.release_date || '',
     id: 'dz' + x.id, name: x.title, single: x.record_type === 'single', ep: x.record_type === 'ep', total: x.nb_tracks || 0,
-    year: (x.release_date || '').slice(0, 4), art: x.cover_xl || x.cover_big || null, artist: a.name,
+    year: (x.release_date || '').slice(0, 4), art: dzArt(x), artist: a.name,
   })) };
+}
+// Один и тот же альбом, у которого в части магазинов имя спрятали: «Опиаты Круг» и «О. Круг», вышли в один день
+export function sameHidden(a, b) {
+  if (!a.date || a.date !== b.date || a.single !== b.single) return false;
+  const words = s => String(s).toLowerCase().split(/\s+/), x = words(a.name), y = words(b.name); let hid = 0;
+  return x.length === y.length && x.every((w, i) => {
+    if (w === y[i]) return true;
+    const [s, l] = w.length < y[i].length ? [w, y[i]] : [y[i], w], m = /^([\p{L}]{1,2})\.$/u.exec(s);
+    const ok = m ? l.startsWith(m[1]) : /\*/.test(w + y[i]) && w[0] === y[i][0] && w.length === y[i].length;
+    return ok && !!++hid;
+  }) && hid > 0;
 }
 export async function artistCatalog(name, known = []) {
   let [it, dz] = await Promise.all([itunesCatalog(name, known).catch(() => null), deezerCatalog(name, known).catch(() => null)]);
   if (!it && !dz) return null;
   if (it && dz && knownSet(known).size) { if (it.hits * 2 < dz.hits) it = null; else if (dz.hits * 2 < it.hits) dz = null; }
   const seen = new Set(), albums = [];
-  for (const x of [...(it?.albums || []), ...(dz?.albums || [])]) { const k = nk(x.name); if (seen.has(k)) continue; seen.add(k); albums.push(x); }
+  for (const x of [...(it?.albums || []), ...(dz?.albums || [])]) {
+    const k = nk(x.name); if (seen.has(k)) continue; seen.add(k);
+    const i = albums.findIndex(y => sameHidden(x, y)); if (i < 0) { albums.push(x); continue; }
+    const y = albums[i], full = x.name.length > y.name.length ? x : y; // имя полное, песни из более полного списка
+    albums[i] = { ...(x.total > y.total ? x : y), name: full.name, art: full.art || x.art || y.art, alt: (full === x ? y : x).name };
+  }
   return { name: it?.name || dz?.name, pic: dz?.pic || null, dzId: dz?.dzId || null, albums: albums.sort((x, y) => (y.year || '').localeCompare(x.year || '')) };
 }
 async function itunesCatalog(name, known = []) {
@@ -201,7 +217,7 @@ async function itunesCatalog(name, known = []) {
     }
     if (!a) continue;
     await throttle();
-    const r2 = await fetch(`https://itunes.apple.com/lookup?id=${a.artistId}&entity=album&limit=60&country=${country}`).catch(() => null);
+    const r2 = await fetch(`https://itunes.apple.com/lookup?id=${a.artistId}&entity=album&limit=200&country=${country}`).catch(() => null);
     const items = r2?.ok ? (await r2.json()).results || [] : [];
     const albums = items.filter(x => x.wrapperType === 'collection' && x.collectionName).map(x => ({
       id: x.collectionId, name: x.collectionName.replace(/\s+-\s+(Single|EP)$/i, ''), single: / - Single$/i.test(x.collectionName), ep: / - EP$/i.test(x.collectionName),
