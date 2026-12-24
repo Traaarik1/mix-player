@@ -192,6 +192,7 @@ const EN = {
   // новые разделы
   'Настройки': 'Settings', 'Язык': 'Language', 'Воспроизведение': 'Playback', 'Распознавание': 'Recognition', 'Друзья': 'Friends', 'Память': 'Storage',
   'Слушать': 'Listen', 'Тема фона': 'Background theme', 'Лава-лампа': 'Lava lamp', 'Шары': 'Orbs', 'О Mix': 'About Mix', 'О Mix и поддержка': 'About Mix and support', 'Вопросы, конфиденциальность, условия': 'FAQ, privacy, terms',
+  'Тема': 'Theme', 'Фон': 'Background', 'Основная': 'Classic', 'Вертушка': 'Turntable', 'Нижняя полоска плеера': 'Player bottom bar', 'Нажимай, чтобы добавить или убрать кнопку. Порядок — как нажимал.': 'Tap to add or remove a button. They go in the order you tap.', 'Мини-плеер': 'Mini player', 'Перемешивание': 'Shuffle', 'Повтор': 'Repeat', 'Пауза': 'Pause', 'Включить следующий': 'Play the next one', 'Меняет весь вид: расположение, форму кнопок и шрифты. Все функции остаются.': 'Changes the whole look: layout, button shapes and fonts. Every feature stays.',
   'Mix для друга': 'Mix for a friend', 'Спокойное': 'Calm', 'Синхронизация': 'Sync', 'Синхронизировать сейчас': 'Sync now', 'Скорость': 'Speed', 'Обычная': 'Normal', 'Быстрее': 'Faster', 'Режим «экономия»': 'Battery saver', 'Работает': 'Working', 'Итоги года — картинка': 'Year in Mix — image', 'Поделиться «Сейчас слушаю»': 'Share “Now playing”', 'Энергичное': 'Energetic', 'Совместный плейлист': 'Shared playlist', 'совместный': 'shared', 'Ссылка-приглашение': 'Invite link', 'Открыть инструкцию': 'Open guide', 'Музыкальный бот': 'Music bot',
   'Распознавать заново': 'Recognize again', 'Ключ AcoustID для распознавания по звуку': 'AcoustID key for recognition by sound',
   'Плавный переход, срез тишины': 'Crossfade, silence trimming', 'Частоты под твои наушники': 'Frequencies for your headphones',
@@ -205,7 +206,7 @@ const PAT = [
   [/(\d[\d\s]*)\s(автор|автора|авторов)(?![А-Яа-яЁё])/g, (m, n) => `${n.trim()} ${n.trim() === '1' ? 'artist' : 'artists'}`],
   [/(\d[\d\s]*)\s(альбом|альбома|альбомов)(?![А-Яа-яЁё])/g, (m, n) => `${n.trim()} ${n.trim() === '1' ? 'album' : 'albums'}`],
   [/(\d[\d\s]*)\s(синглов|сингла|сингл)(?![А-Яа-яЁё])/g, (m, n) => `${n.trim()} singles`],
-  [/(\d+)\sмин(?![А-Яа-яЁё])/g, '$1 min'], [/На устройстве: ([\d,.]+) ГБ/g, 'On device: $1 GB'], [/Микс (\d+) с(?![А-Яа-яЁё])/g, 'Mix $1s'], [/(\d+) с(?![А-Яа-яЁё])/g, '$1 s'],
+  [/(\d+)\sмин(?![А-Яа-яЁё])/g, '$1 min'], [/На устройстве: ([\d,.]+) ГБ/g, 'On device: $1 GB'], [/Микс (\d+) с(?![А-Яа-яЁё])/g, 'Mix $1s'], [/Сведение (\d+) с(?![А-Яа-яЁё])/g, 'Blend $1s'], [/(\d+) с(?![А-Яа-яЁё])/g, '$1 s'],
   [/есть (\d+) из (\d+)/g, 'have $1 of $2'], [/(?<![А-Яа-яЁё])есть (\d+)(?![А-Яа-яЁё])/g, 'have $1'], [/(\d+) раз(?![А-Яа-яЁё])/g, '$1×'], [/(\d+) повторов/g, '$1 duplicates'], [/(\d+) копии/g, '$1 copies'],
   [/Распознаю названия: осталось (\d+)/g, 'Recognizing titles: $1 left'], [/Уточняю альбомы: осталось (\d+)/g, 'Checking albums: $1 left'], [/Сверено по звуку: (\d+)/g, 'Checked by sound: $1'], [/осталось (\d+)/g, '$1 left'],
   [/Не скачано: (\d+), проверятся после скачивания/g, 'Not downloaded: $1, will be checked after download'],
@@ -217,7 +218,7 @@ const PAT = [
 ];
 const LONG = Object.keys(EN).filter(k => k.length >= 14).sort((a, b) => b.length - a.length);
 // где лежат названия треков, артистов, альбомов: там переводим только целую строку из словаря
-const CONTENT = '.ttl, .t, .a, #npTitle, #npArtist, #fTitle, #fArtist, .lyrics, .album b, .artist b, .arthead b, .was, .is, .fnext, .qrow .ttl, #viewTitle';
+const CONTENT = '.ttl, .t, .a, #npTitle, #npArtist, #fTitle, #fArtist, .lyrics, .album b, .artist b, .arthead b, .was, .is, .fnext, .ktxt, .qrow .ttl, #viewTitle';
 const CYR = /[А-Яа-яЁё]/;
 
 export function tr(s) {

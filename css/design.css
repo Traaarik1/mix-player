@@ -165,7 +165,7 @@ body .nav button.on svg { color: var(--accent); opacity: 1; }
 /* Полки: обложки больше, подписи спокойнее */
 @media (min-width: 761px) {
   body .shelf .tile { width: 168px; }
-  body .shelf .tile .cov, body .shelf .tile > img, body .shelf .tile .tileorb { width: 168px; height: 168px; }
+  body .shelf .tile > .cov, body .shelf .tile > .mosaic, body .shelf .tile > img, body .shelf .tile .tileorb { width: 168px; height: 168px; }
 }
 body .tile b { margin-top: 0; }
 
@@ -414,7 +414,7 @@ body .pfquote p { font-family: var(--disp); font-size: 16px; font-weight: 500; l
   body.pmode .main { flex: 1; min-height: 0; padding: 0 16px 24px !important; }
   body.pmode h1#viewTitle { font-size: 30px !important; }
   body.pmode .head-tools { flex-wrap: wrap; }
-  body.pmode .shelf .tile .cov, body.pmode .wavetile .tileorb { width: 120px !important; height: 120px !important; }
+  body.pmode .shelf .tile > .cov, body.pmode .shelf .tile > .mosaic, body.pmode .wavetile .tileorb { width: 120px !important; height: 120px !important; }
   /* большой плеер на свободном месте */
   body.pmode .full { padding: 48px 5vw !important; gap: 4vw !important; }
   body.pmode #closeFull { transform: rotate(-90deg); }

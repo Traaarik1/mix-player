@@ -1,0 +1,90 @@
+// Темы оформления: меняют расположение и форму, а не только цвета.
+// Кнопки остаются теми же самыми элементами (со всеми обработчиками), тема лишь переставляет их в свою разметку,
+// поэтому функции работают одинаково в любой теме. Стили темы лежат в css/skin-<имя>.css и грузятся, только когда она включена.
+// <i data-slot="#id" data-off="старый класс" data-on="новый класс"> — сюда переедет элемент; data-when="pmode" — только на компьютере.
+import * as vinyl from './vinyl.js';
+const heart = 'M12 20S4 15 4 9.3A4.3 4.3 0 0 1 12 7a4.3 4.3 0 0 1 8 2.3C20 15 12 20 12 20Z';
+const line = b => `<g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${b}</g>`;
+const solid = d => `<path fill="currentColor" stroke="none" d="${d}"/>`;
+const THIN = {
+  play: '<path d="M6 3.5v17L21 12z"/>', pause: '<path d="M5 4h5v16H5zM14 4h5v16h-5z"/>',
+  next: '<path d="M5 5v14l11-7zM16.5 5H19v14h-2.5z"/>', prev: '<path d="M19 5v14L8 12zM5 5h2.5v14H5z"/>',
+  heart: `<path d="${heart}"/>`, 'heart-o': line(`<path d="${heart}"/>`),
+  shuffle: line('<path d="M3 7h4l9 10h5M3 17h4l2.5-2.8M13.5 9.8 16 7h5M18.5 4.5 21 7l-2.5 2.5M18.5 14.5 21 17l-2.5 2.5"/>'),
+  repeat: line('<path d="M4 11V9a3 3 0 0 1 3-3h12M16.5 3.5 19 6l-2.5 2.5M20 13v2a3 3 0 0 1-3 3H5M7.5 20.5 5 18l2.5-2.5"/>'),
+  eq: line('<path d="M6 4v5M6 13v7M12 4v9M12 17v3M18 4v3M18 11v9M4 11h4M10 15h4M16 9h4"/>'),
+  plus: line('<path d="M12 5v14M5 12h14"/>'), queue: line('<path d="M4 6h16M4 12h16M4 18h8"/>' + solid('m16 15 5 3-5 3z')),
+  mini: line('<path d="M3 5h18v14H3z"/>' + solid('M12 12h7v5h-7z')), down: line('<path d="m6 9 6 6 6-6"/>'),
+};
+
+export const SKINS = {
+  '': { name: 'Основная' },
+  vinyl: {
+    name: 'Вертушка', icons: THIN, mod: vinyl, ownBg: true, rowH: 70, nowExtra: 38, foot: '.vfoot',
+    player: `<div class="vdeck" data-sk="deck"></div>
+      <div class="vinfo"><div class="vname"><i data-slot="#fTitle" data-off="ftitle" data-on="vt"></i><i data-slot="#fArtist" data-off="fartist" data-on="vw"></i></div>
+        <div class="vmove" aria-hidden="true"><b data-sk="vtime"></b><span data-sk="vdiff"></span></div>
+        <i data-slot="#lyPeek" data-off="lypeek" data-on="vpeek"></i>
+        <div class="vclock"><i data-slot=".full [data-pos]"></i><i data-slot="#fMix" data-off="mixchip" data-on="vmix"></i><i data-slot=".full [data-dur]"></i></div></div>
+      <div class="vctl"><button class="vgo" data-act="toggle" title="Играть / пауза"><svg><use data-sk="icon" href="#i-play"/></svg></button><button class="ib" data-act="prev" title="Назад"><svg><use href="#i-prev"/></svg></button><button class="ib" data-act="next" title="Дальше"><svg><use href="#i-next"/></svg></button>
+        <button class="vnext" data-act="next" title="Включить следующий"><span class="vtxt"><b data-sk="ntitle"></b><small><span data-sk="nartist"></span><span data-sk="nin"></span></small></span><span class="vslv" data-sk="ncover"></span></button></div>
+      <div class="vfoot"><i data-slot="#fLike"></i><i data-slot="#fAdd" data-off="btn" data-on="ib"></i><i data-slot=".full .fadd [data-act=lyrics]"></i><i data-slot="#fQueue"></i><i data-slot="#fEq"></i><i data-slot="#fSleep"></i><button class="ib" data-foot="shuffle" data-act="shuffle" title="Перемешивать"><svg><use href="#i-shuffle"/></svg></button><button class="ib" data-foot="repeat" data-act="repeat" title="Повторять"><svg><use href="#i-repeat"/></svg></button><i data-slot="#miniBtn" data-when="pmode"></i></div>
+      <div class="vvol" data-when="pmode"><span class="vknob" data-sk="knob"><i data-slot="#vol" data-when="pmode"></i></span><small>Громкость</small></div>`,
+  },
+};
+
+// нижняя полоска темы: какие кнопки в ней стоят и в каком порядке, выбирает человек (Настройки → «Нижняя полоска плеера»)
+export const FOOT = { like: ['#fLike', 'Любимое'], add: ['#fAdd', 'Добавить'], text: ['[data-act=lyrics]', 'Текст'], queue: ['#fQueue', 'Очередь'], eq: ['#fEq', 'Эквалайзер'], shuffle: ['[data-foot=shuffle]', 'Перемешивание'], repeat: ['[data-foot=repeat]', 'Повтор'], sleep: ['#fSleep', 'Таймер сна'], mini: ['#miniBtn', 'Мини-плеер'] };
+export const FOOT_DEF = ['like', 'add', 'text', 'queue', 'eq', 'shuffle', 'repeat', 'mini'];
+export function paintFoot(ids) {
+  const box = on && SKINS[on].foot && $('#full ' + SKINS[on].foot); if (!box) return;
+  for (const [k, [sel]] of Object.entries(FOOT)) { const el = box.querySelector(sel); if (!el) continue; const i = ids.indexOf(k); el.classList.toggle('footoff', i < 0); el.style.order = i < 0 ? '' : i; }
+}
+const $ = s => document.querySelector(s);
+let ctx = null;
+export const setSkinCtx = x => { ctx = x; };
+export const skinCall = (fn, ...a) => { try { return SKINS[on]?.mod?.[fn]?.(...a); } catch (e) { console.error(e); } };
+let on = '', moved = [], frame = [], oldIcons = [];
+export const skin = () => on ? SKINS[on] : null; // null — основная тема
+export const part = name => document.querySelector(`[data-sk="${name}"]`);
+
+export function skinOff() {
+  skinCall('off');
+  for (const el of document.querySelectorAll('#full .footoff, #full [style*="order"]')) { el.classList.remove('footoff'); el.style.order = ''; }
+  for (const { el, mark, cls } of moved.reverse()) {
+    mark.replaceWith(el);
+    for (const c of cls.on) el.classList.remove(c);
+    for (const c of cls.off) el.classList.add(c);
+  }
+  for (const n of frame) n.remove();
+  for (const [s, html] of oldIcons) s.innerHTML = html;
+  moved = []; frame = []; oldIcons = []; on = '';
+  delete document.documentElement.dataset.skin;
+}
+export function skinOn(id) {
+  skinOff();
+  const s = SKINS[id]; if (!id || !s) { styles(''); return; }
+  on = id; document.documentElement.dataset.skin = id; styles(id);
+  const box = document.createElement('template'), pmode = document.body.classList.contains('pmode'); box.innerHTML = s.player;
+  frame = [...box.content.children].filter(n => !n.dataset.slot);
+  const slots = [...box.content.querySelectorAll('[data-slot]')];
+  $('#full').append(box.content);
+  for (const slot of slots) {
+    const el = !slot.dataset.when || (slot.dataset.when === 'pmode') === pmode ? $(slot.dataset.slot) : null;
+    if (!el) { slot.remove(); continue; }
+    const cls = { on: (slot.dataset.on || '').split(' ').filter(c => c && !el.classList.contains(c)), off: (slot.dataset.off || '').split(' ').filter(c => c && el.classList.contains(c)) };
+    const mark = document.createComment('skin'); el.replaceWith(mark); slot.replaceWith(el);
+    el.classList.remove(...cls.off); el.classList.add(...cls.on);
+    moved.push({ el, mark, cls });
+  }
+  if (!pmode) for (const n of frame) if (n.dataset?.when === 'pmode') n.hidden = true;
+  for (const [k, html] of Object.entries(s.icons || {})) { const sy = document.getElementById('i-' + k); if (sy) { oldIcons.push([sy, sy.innerHTML]); sy.innerHTML = html; } }
+  skinCall('on', { ...ctx, $, part });
+}
+// стили темы: одна ссылка, её же заранее ставит boot.js, чтобы при запуске не мелькал другой вид
+function styles(id) {
+  const old = $('#skinCss'), href = id && `css/skin-${id}.css`;
+  if (old?.getAttribute('href') === href) return;
+  old?.remove();
+  if (href) { const l = document.createElement('link'); l.id = 'skinCss'; l.rel = 'stylesheet'; l.href = href; document.head.append(l); }
+}

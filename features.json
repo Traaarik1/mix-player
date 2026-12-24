@@ -1,6 +1,11 @@
 [
   {
     "added": "2026-12-24",
+    "ru": "<b>Тема «Вертушка»</b>: песня играет на пластинке, иглу можно двигать, а библиотека стоит конвертами. Включается в Настройках, обычный вид остаётся. Нижнюю полоску плеера в ней можно собрать самому.",
+    "en": "<b>Turntable theme</b>: the song plays on a record, you can move the needle, and the library is a stack of sleeves. Turn it on in Settings; the regular look stays. You can choose the buttons of its bottom bar."
+  },
+  {
+    "added": "2026-12-24",
     "ru": "<b>Тексты песен</b> чаще идут в такт: Mix сравнивает все найденные варианты и берёт тот, чьё время подтверждают другие. Больше песен с построчным текстом, в том числе slowed и sped up. Старые тексты обновятся сами, когда откроешь песню.",
     "en": "<b>Lyrics</b> follow the song more closely: Mix compares every version it finds and picks the one whose timing the others confirm. More songs have line-by-line lyrics, including slowed and sped-up versions. Saved lyrics refresh by themselves when you open a song."
   },

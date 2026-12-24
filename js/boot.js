@@ -1,6 +1,3 @@
-// Ловец ошибок запуска: если плеер не стартовал, показываем причину на странице.
-// Отдельный файл, а не встроенный скрипт, — чтобы CSP могла запретить встроенные скрипты.
-// Если плеер не запустился, показываем причину прямо на странице
 // iPhone, Mix с экрана «Домой»: система отдаёт странице экран без высоты строки состояния, и внизу остаётся полоса,
 // на которой рисовать нельзя (bugs.webkit.org/313800). Отмечаем это, чтобы не терять ещё и запас под полоску «домой»
 (function () {
@@ -12,7 +9,11 @@
   }
   check(); addEventListener('resize', check); addEventListener('pageshow', check);
 })();
+// Ловец ошибок запуска: если плеер не стартовал, показываем причину на странице.
+// Отдельный файл, а не встроенный скрипт, — чтобы CSP могла запретить встроенные скрипты.
+// Если плеер не запустился, показываем причину прямо на странице
 (function () {
+  try { var sk = localStorage.getItem('mixSkin'); if (/^[a-z]+$/.test(sk || '')) { document.documentElement.dataset.skin = sk; var ln = document.createElement('link'); ln.id = 'skinCss'; ln.rel = 'stylesheet'; ln.href = 'css/skin-' + sk + '.css'; document.head.appendChild(ln); } } catch (e) {}
   var errs = [];
   function show(msg) {
     var b = document.getElementById('bootErr');

@@ -1,0 +1,172 @@
+/* Тема «Вертушка»: проигрыватель в цвет обложки. Файл грузится, только когда тема включена.
+   --vb цвет обложки, --vi текст на нём, --vd и --vd2 тёмные тона того же цвета для библиотеки, --vl светлый. */
+:root { --vb: #3a3330; --vi: #fffaf3; --vd: #171312; --vd2: #262120; --vl: #e8d8c8; --acc: var(--vl); --acc-ink: #17120f; --disp: var(--ui);
+  --metal: radial-gradient(circle at 35% 28%, #fff, #dcd8d1 42%, #a5a098 100%); }
+html { background: var(--vd) !important; } html body, html body .app { background: var(--vd) !important; transition: background-color .5s; }
+#backdrop, #fx, #full .fullbg { display: none !important; }
+body main, body .rail { background: none !important; }
+
+/* ---------- большой плеер ---------- */
+#full { --R: min(55vw, (100dvh - 346px - env(safe-area-inset-top) - var(--sab)) / 2.3, 400px);
+  background: var(--vb) !important; color: var(--vi) !important; text-shadow: none !important; overflow: hidden !important;
+  display: flex !important; flex-direction: column !important; justify-content: flex-start !important; align-items: stretch !important; gap: 0 !important;
+  padding: calc(28px + env(safe-area-inset-top)) 20px calc(10px + var(--sab)) !important; }
+#full { transition: background-color .5s, color .5s, transform .34s cubic-bezier(.22, 1, .36, 1), visibility 0s .34s !important; }
+#full.open { transition: background-color .5s, color .5s, transform .34s cubic-bezier(.22, 1, .36, 1), visibility 0s !important; }
+#full .fmeta, #full #closeFull { display: none !important; }
+#full #stack { display: none !important; }
+body.noplay #full #stack { display: grid !important; width: 100% !important; height: auto !important; flex: 1; margin: 0 !important; place-content: center; animation: none !important; aspect-ratio: auto; }
+body.noplay #full :is(.vdeck, .vinfo, .vctl, .vfoot, .vvol) { display: none; }
+#full .fullgrab { background: currentColor; opacity: .35; }
+#full .ib { width: 40px; height: 44px; display: grid; place-items: center; padding: 0; border: 0; border-radius: 10px; background: none !important; color: inherit; position: relative; box-shadow: none; }
+#full .ib svg { width: 23px; height: 23px; margin: 0; fill: currentColor; color: inherit; }
+#full .ib[data-act].on::after { content: ""; position: absolute; left: 50%; bottom: 3px; width: 5px; height: 5px; margin-left: -2.5px; border-radius: 50%; background: currentColor; }
+#full .ib:active { transform: scale(.94); }
+#full :focus-visible { outline: 2px solid currentColor; outline-offset: 1px; }
+
+/* проигрыватель: всё считается от радиуса пластинки --R */
+#full .vdeck { position: relative; z-index: 2; flex: none; height: calc(var(--R) * 2.29); --cx: calc(100% - var(--R) * 1.07); touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+#full .vdeck img { -webkit-user-drag: none; pointer-events: none; }
+#full .vdeck.vhand { cursor: grab; } #full .vdeck.vscrub { cursor: grabbing; }
+#full .vplate, #full .vpad { position: absolute; border-radius: 50%; left: calc(var(--cx) - var(--R)); top: calc(var(--R) * .286); width: calc(var(--R) * 2); height: calc(var(--R) * 2); }
+#full .vplate { margin: -7px; width: calc(var(--R) * 2 + 14px); height: calc(var(--R) * 2 + 14px); background: radial-gradient(closest-side, #1c1917 calc(100% - 6px), transparent calc(100% - 5px)), repeating-conic-gradient(#77726a 0 .8deg, #dedad2 .8deg 1.8deg); box-shadow: 0 14px 28px rgb(0 0 0 / .34); }
+#full .vdisc { position: absolute; inset: 0; border-radius: 50%; }
+#full .vdisc[hidden] { display: none; }
+#full .vdisc canvas { position: absolute; inset: 0; width: 100%; height: 100%; border-radius: 50%; }
+#full .vdeck.vswap .vdisc { box-shadow: 0 16px 30px rgb(0 0 0 / .4); }
+/* проигранная часть ярче: маска открывает кольца снаружи от иглы */
+#full .vcut { -webkit-mask: radial-gradient(closest-side, transparent var(--cut, 100%), #000 calc(var(--cut, 100%) + .5%)); mask: radial-gradient(closest-side, transparent var(--cut, 100%), #000 calc(var(--cut, 100%) + .5%)); }
+#full .vlab { position: absolute; inset: 35%; border-radius: 50%; overflow: hidden; box-shadow: 0 0 0 5px rgb(0 0 0 / .5); }
+#full .vlab > * { display: grid; place-items: center; width: 100% !important; height: 100% !important; border-radius: 50% !important; object-fit: cover; font-size: calc(var(--R) * .3); animation: vspin 1.8s linear infinite paused; box-shadow: none !important; }
+body.playing #full.open .vdeck:not(.vscrub) .vlab > * { animation-play-state: running; }
+@keyframes vspin { to { transform: rotate(360deg); } }
+#full .vshine { position: absolute; inset: 1%; border-radius: 50%; pointer-events: none; -webkit-mask: radial-gradient(closest-side, transparent 33%, #000 34%); mask: radial-gradient(closest-side, transparent 33%, #000 34%);
+  background: conic-gradient(from 20deg, transparent 0 4%, rgb(255 255 255 / .2) 9%, transparent 15% 42%, rgb(255 255 255 / .07) 47%, transparent 52% 55%, rgb(255 255 255 / .17) 60%, transparent 66%); }
+#full .vswap .vshine { opacity: 0; } #full .vshine { transition: opacity .3s; }
+#full .vpin { z-index: 1; position: absolute; left: 50%; top: 50%; width: 11px; height: 11px; margin: -5.5px; border-radius: 50%; background: var(--metal); box-shadow: 0 1px 3px rgb(0 0 0 / .6); }
+#full .vbase { position: absolute; left: calc(var(--cx) + var(--R) * .893); top: calc(var(--R) * .17); width: calc(var(--R) * .33); height: calc(var(--R) * .33); margin: calc(var(--R) * -.165); border-radius: 50%; background: #1d1917; box-shadow: 0 6px 14px rgb(0 0 0 / .4), inset 0 1px 0 rgb(255 255 255 / .16); }
+#full .varm { position: absolute; left: calc(var(--cx) + var(--R) * .893); top: calc(var(--R) * .17); width: 0; height: 0; transition: rotate .45s cubic-bezier(.3, .1, .2, 1); pointer-events: none; z-index: 2; }
+#full .vscrub .varm { transition: none; }
+#full .varm svg { position: absolute; width: calc(var(--R) * .558); height: calc(var(--R) * 1.86); left: calc(var(--R) * -.279); top: calc(var(--R) * -.372); fill: none; stroke-linejoin: round; overflow: visible; transition: transform .25s; }
+#full .vshade { stroke: #000; stroke-width: 10; opacity: .32; transform: translate(6px, 7px); transition: transform .25s, opacity .25s; }
+#full :is(.vgrab, .vswap) .varm svg { transform: translate(-2px, -5px) scale(1.015); }
+#full :is(.vgrab, .vswap) .vshade { transform: translate(15px, 20px); opacity: .2; }
+
+#full .vinfo { position: relative; flex: 1; min-height: 0; display: flex; flex-direction: column; justify-content: flex-end; padding: 6px 2px 10px; }
+#full .vt { margin: 0; font: 700 32px/1.12 var(--ui); letter-spacing: -.025em; color: inherit; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 1; overflow: hidden; overflow-wrap: anywhere; text-wrap: balance; }
+#full .vt[data-len="m"] { font-size: 27px; } #full .vt[data-len="s"] { font-size: 21px; -webkit-line-clamp: 2; }
+#full .vw { margin: 2px 0 0; font: 500 16px/1.35 var(--ui); color: inherit; opacity: .84; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-align: left; }
+#full .vmove { position: absolute; left: 2px; right: 2px; bottom: 10px; display: none; align-items: baseline; gap: 14px; font: 700 54px/1 var(--ui); letter-spacing: -.03em; font-variant-numeric: tabular-nums; }
+#full .vmove span { font-size: 22px; font-weight: 600; letter-spacing: 0; opacity: .84; }
+#full:has(.vscrub) .vmove { display: flex; } #full:has(.vscrub) .vinfo > :not(.vmove) { visibility: hidden; }
+#full .vpeek { margin: 8px 0 0; min-height: 0; text-align: left; cursor: pointer; -webkit-mask: none; mask: none; }
+#full .vpeek[hidden] { display: none; }
+#full .vpeek p { margin: 0; font: 500 16px/1.35 var(--ui); color: inherit; opacity: 1; transform: none; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#full .vpeek p:not(.now, .now + p) { display: none; } #full .vpeek p.now + p { opacity: .72; font-size: 15px; } #full .vpeek .lywho { display: block; color: inherit; opacity: .84; font: 600 13px var(--ui); }
+#full .vclock { display: flex; align-items: center; justify-content: space-between; margin-top: 6px; font: 500 14px/1 var(--ui); font-variant-numeric: tabular-nums; }
+#full .vclock span { color: inherit; opacity: .84; min-width: 48px; font: inherit; } #full .vclock span:last-child { text-align: right; }
+#full .vmix { font: inherit; color: inherit; background: none; border: 0; min-height: 32px; padding: 0 12px; opacity: .84; cursor: pointer; }
+
+#full .vctl { flex: none; display: flex; align-items: center; gap: 6px; }
+#full .vgo { flex: none; width: 72px; height: 72px; border: 0; border-radius: 50%; display: grid; place-items: center; color: #1d1917; background: var(--metal); box-shadow: 0 6px 14px rgb(0 0 0 / .32), inset 0 0 0 5px rgb(255 255 255 / .35); cursor: pointer; margin-right: 6px; transition: transform .12s; }
+#full .vgo:active { transform: scale(.96); } #full .vgo svg { width: 28px; height: 28px; fill: currentColor; }
+#full .vctl .ib { width: 46px; height: 48px; } #full .vctl .ib svg { width: 27px; height: 27px; }
+#full .vnext { margin-left: auto; min-width: 0; display: flex; align-items: center; gap: 12px; border: 0; background: none; color: inherit; text-align: right; padding: 0; cursor: pointer; font: inherit; }
+#full.nonext .vnext { visibility: hidden; }
+#full .vtxt { min-width: 0; } #full .vtxt b { display: block; font: 600 15px/1.25 var(--ui); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#full .vtxt small { display: block; font: 500 13px/1.3 var(--ui); opacity: .84; white-space: nowrap; overflow: hidden; } #full .vtxt small span:first-child { display: none; }
+#full .vslv { flex: none; width: 52px; height: 52px; position: relative; } #full .vslv > * { width: 100%; height: 100%; border-radius: 2px !important; object-fit: cover; display: grid; place-items: center; box-shadow: 0 4px 10px rgb(0 0 0 / .32); }
+#full .vfoot { flex: none; display: flex; justify-content: space-between; margin: 10px -8px 0; }
+#full .vfoot #fAdd { font-size: 0; min-height: 0; } #full .vfoot #fSleep { display: grid !important; } #full .vfoot #fSleep small { position: absolute; right: 1px; top: 1px; font: 600 11px var(--ui); }
+#full .vvol { display: none; }
+#full .bigheart { position: absolute; left: var(--cx); top: calc(var(--R) * 1.286); translate: -50% -50%; inset-inline-end: auto; z-index: 4; color: #fff; }
+
+/* текст песни вместо проигрывателя */
+#full.ly .vdeck { display: none; } #full.ly .vpeek { display: none; }
+#full.ly .lyrics { flex: 1 1 0; min-height: 0; height: auto; } #full.ly .vinfo { flex: none; }
+#full .lyrics :is(p, p i, .msg, .src, small.tr) { color: color-mix(in srgb, var(--vi) 58%, transparent) !important; }
+#full .lyrics.plain p, #full .lyrics.free p { color: color-mix(in srgb, var(--vi) 90%, transparent) !important; }
+#full .lyrics :is(p.now, p.now i.sung, p.now:not(:has(i))) { color: var(--vi) !important; }
+#full .lyback { background: var(--vi); color: var(--vb); align-self: center; }
+
+@media (max-width: 999px) and (max-height: 700px) and (min-height: 481px) { #full .vpeek { display: none; } #full { --R: min(55vw, (100dvh - 306px - env(safe-area-inset-top) - var(--sab)) / 2.3); padding-top: calc(20px + env(safe-area-inset-top)) !important; } #full .vfoot { margin-top: 4px; } }
+/* телефон боком */
+@media (max-width: 999px) and (max-height: 480px) {
+  #full.open { --R: min(24vw, (100dvh - 34px) / 2.32); display: grid !important; grid-template-columns: calc(var(--R) * 2.12) minmax(0, 1fr) !important; grid-template-rows: minmax(0, 1fr) auto auto; column-gap: 28px !important; padding: 16px calc(20px + env(safe-area-inset-right)) 10px calc(20px + env(safe-area-inset-left)) !important; }
+  #full .vdeck { grid-area: 1 / 1 / 4 / 2; } #full .vinfo { grid-area: 1 / 2; } #full .vctl { grid-area: 2 / 2; } #full .vfoot { grid-area: 3 / 2; margin-top: 4px; }
+  #full.ly .lyrics { grid-area: 1 / 1 / 4 / 2; height: 100%; } #full.ly.open { grid-template-columns: 1fr 1fr !important; }
+}
+/* компьютер: проигрыватель слева, справа от руки текст и громкость, снизу один ряд */
+@media (min-width: 1000px) {
+  #full { --R: min((100vw - var(--libw, 0px) - 330px) / 2.12, (100dvh - 268px) / 2.3); padding: 24px 32px 20px !important; }
+  #full .vdeck { width: calc(var(--R) * 2.12); --cx: calc(var(--R) + 8px); }
+  #full .vinfo { flex: 1; padding: 0 0 14px; }
+  #full .vt { font-size: 46px; line-height: 1.1; } #full .vt[data-len="m"] { font-size: 38px; } #full .vt[data-len="s"] { font-size: 27px; } #full .vw { font-size: 18px; }
+  #full .vpeek { position: absolute; right: 0; bottom: 98px; width: 230px; text-align: right; }
+  #full .vpeek p { white-space: normal; font-size: 19px; line-height: 1.32; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; }
+  #full .vclock { position: absolute; right: 0; bottom: 12px; gap: 8px; font-size: 15px; } #full .vname { padding-right: 260px; }
+  #full .vctl { padding-right: 0; } #full .vnext { margin-left: 14px; flex-direction: row-reverse; text-align: left; max-width: 230px; }
+  #full .vfoot { position: absolute; right: 24px; bottom: 34px; margin: 0; gap: 0; } #full .vctl { padding-right: 400px; }
+  #full .vvol { position: absolute; right: 60px; top: 25%; display: grid; justify-items: center; gap: 12px; } #full.ly .vvol { display: none; }
+  #full .vvol small { font: 500 14px var(--ui); opacity: .84; }
+  #full .vknob { position: relative; width: 104px; height: 104px; border-radius: 50%; background: var(--metal); box-shadow: 0 10px 22px rgb(0 0 0 / .32), inset 0 0 0 7px rgb(255 255 255 / .3); }
+  #full .vknob::after { content: ""; position: absolute; left: 50%; top: 11px; width: 4px; height: 25px; margin-left: -2px; border-radius: 2px; background: #d8421f; transform-origin: 2px 41px; rotate: var(--turn, 0deg); pointer-events: none; }
+  #full .vknob #vol { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: ew-resize; } #full .vknob:has(:focus-visible) { outline: 2px solid currentColor; outline-offset: 4px; }
+  body.pmode.libshut #full { --libw: 0px; } body.pmode .app { border-left: 0; box-shadow: -8px 0 22px rgb(0 0 0 / .3); backdrop-filter: none; }
+}
+@media (min-width: 1000px) and (max-width: 1240px) { #full .vctl { padding-right: 0; } #full .vfoot { position: static; justify-content: flex-start; margin: 8px -8px 0; } #full { --R: min((100vw - var(--libw, 0px) - 220px) / 2.12, (100dvh - 320px) / 2.3); } #full .vvol { right: 34px; } #full .vpeek { display: none; } #full .vname { padding-right: 190px; } }
+
+/* ---------- библиотека: пластинки в конвертах ---------- */
+body h1 { font-weight: 700; letter-spacing: -.025em; }
+body .main { text-shadow: none !important; }
+body .btn.primary, body .chip.on { background: var(--vl) !important; color: #17120f !important; } body .btn.primary svg { color: inherit !important; }
+.tile .cov, .tile img, .artist.album .cov, body .np-cover .cov { border-radius: 2px !important; box-shadow: 0 5px 12px rgb(0 0 0 / .4) !important; }
+.tile { position: relative; } .tile > .cov { position: relative; z-index: 1; }
+.wavetile .tileorb { border-radius: 50% !important; background: radial-gradient(closest-side, #17120f 5%, var(--vl) 6% 33%, #0c0a09 34% 36%, transparent 37%), repeating-radial-gradient(closest-side, #1b1716 0 1.6%, #2b2523 1.6% 2.4%) !important; box-shadow: 0 5px 12px rgb(0 0 0 / .4) !important; }
+.wavetile .tileorb::before, .wavetile .tileorb::after { display: none !important; } .wavetile .tileorb svg { width: 26px; height: 26px; color: #17120f; fill: currentColor; }
+
+/* ряд: конверт с обложкой, из него выглядывает пластинка; у играющей она выехала дальше и крутится */
+body #rows .row, body.pmode #rows .row { position: relative; display: flex !important; align-items: center; gap: 4px !important; height: 68px; min-height: 0 !important; margin: 0 0 2px; padding: 0 4px 0 2px !important; border-radius: 8px !important; color: #fffaf3 !important; background: none !important; box-shadow: none; border: 0 !important; animation: none; }
+html body #rows .row :is(.idx, .alb, .eqi), html body.pmode #rows .row .alb { display: none !important; }
+body #rows .row .cov { position: relative; z-index: 1; flex: none; width: 60px !important; height: 60px !important; border-radius: 2px !important; box-shadow: 2px 3px 8px rgb(0 0 0 / .5) !important; }
+body #rows .row::before { content: ""; position: absolute; left: 35px; top: 6px; width: 56px; height: 56px; border-radius: 50%;
+  background: radial-gradient(closest-side, #0c0a09 6%, var(--sb, #888) 7% 36%, #0c0a09 37% 39%, transparent 40%), conic-gradient(from 25deg, transparent 0 6%, rgb(255 255 255 / .28) 11%, transparent 17% 50%, rgb(255 255 255 / .2) 58%, transparent 66%), repeating-radial-gradient(closest-side, #1b1716 0 3%, #3b3430 3% 5%); box-shadow: 0 2px 6px rgb(0 0 0 / .45); }
+body #rows .row .ttl { flex: 1; min-width: 0; display: block; margin-left: 39px; }
+body #rows .row .t { display: block; color: inherit !important; font: 600 16px/1.35 var(--ui); letter-spacing: -.01em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+body #rows .row .a { display: block; margin: 1px 0 0; color: inherit !important; opacity: .76; font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+body #rows .row :is(.like, .add, .more) { display: grid !important; place-items: center; flex: none; width: 36px; height: 44px; padding: 0; color: inherit !important; opacity: .86 !important; background: none; } body #rows .row :is(.like, .add, .more) svg { fill: currentColor; color: inherit; width: 19px; height: 19px; }
+body #rows .row .like:not(.on) { display: none !important; } body #rows .row .dur { display: none !important; }
+body #rows .row.on { height: 106px; }
+body #rows .row.on .cov { width: 98px !important; height: 98px !important; }
+body #rows .row.on::before { left: 54px; top: 6px; width: 94px; height: 94px; animation: vspin 1.8s linear infinite paused; } body.playing #rows .row.on::before { animation-play-state: running; }
+body #rows .row.on .ttl { margin-left: 58px; } body #rows .row.on .t { font-size: 18px; font-weight: 700; line-height: 1.22; white-space: normal; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+@media (hover: hover) { body #rows .row:hover { background: rgb(255 255 255 / .06) !important; } }
+@media (min-width: 1000px) { body #rows .row .dur { display: block !important; color: inherit !important; opacity: .76; font-size: 14px; min-width: 42px; text-align: right; } }
+
+/* мини-плеер: пластинка крутится */
+html body #bar { background: var(--vb) !important; color: var(--vi) !important; border: 0 !important; backdrop-filter: none !important; transition: background-color .5s, color .5s; text-shadow: none !important; box-shadow: 0 -6px 16px rgb(0 0 0 / .25); }
+body .bar :is(.t, .a, .ib, .prog span, .mixchip) { color: inherit !important; } body .bar .a, body .bar .prog span { opacity: .84; } body .bar .ib svg { color: inherit; fill: currentColor; } body .bar .side > svg { color: inherit !important; }
+body .bar .np-cover { border-radius: 50% !important; background: repeating-radial-gradient(closest-side, #171311 0 4%, #35302c 4% 6%) !important; display: grid; place-items: center; overflow: hidden; box-shadow: none !important; }
+body .bar .np-cover > * { width: 46% !important; height: 46% !important; border-radius: 50% !important; box-shadow: none !important; animation: vspin 1.8s linear infinite paused; font-size: 11px; display: grid; place-items: center; } body.playing .bar .np-cover > * { animation-play-state: running; }
+body .bar .pp { background: var(--metal) !important; color: #1d1917 !important; } body .bar .pp svg { color: inherit; fill: currentColor; }
+body .bar .track { background-color: transparent !important; } body .bar .track::before { background: color-mix(in srgb, var(--vi) 28%, transparent) !important; } body .bar .fill { background: var(--vi) !important; }
+body .tabs, body.pmode .app > .tabs { background: var(--vd) !important; } body.pmode .app > .tabs { box-shadow: none; }
+body .tabs button.on, body.pmode .app > .tabs button.on { color: var(--vl) !important; background: none !important; } body .tabs button.on svg { color: inherit !important; background: none !important; } body .tabs button.on::before { display: none !important; }
+@media (prefers-reduced-motion: reduce) { #full .vlab > *, body .bar .np-cover > *, body #rows .row.on::before { animation: none !important; } #full .varm { transition: none; } }
+body.lite #full .vlab > *, body.lite .bar .np-cover > *, body.lite #rows .row.on::before { animation: none !important; }
+/* правила основной темы, которые мешают ряду кнопок и названию */
+#full .vfoot > .ib { display: grid !important; opacity: 1 !important; margin: 0; } #full .vfoot > #miniBtn[hidden] { display: none !important; }
+#full *, body .bar * { text-shadow: none !important; }
+html body .tile .cov, html body .tile img, html body .album .cov, html body .tile .mosaic, html body .tile .mosaic * { border-radius: 2px !important; }
+html body .shelfrow { align-items: flex-start; } html body .shelfrow .tile > :first-child { margin-top: 0 !important; margin-bottom: 0; }
+#full .vfoot > #fAdd { display: flex !important; align-items: center; justify-content: center; gap: 0; }
+#full #fSleep small { color: inherit !important; }
+html body .pop, html body .modal, html body .toast { background: var(--vd2) !important; }
+#full .vfoot > .footoff, #full .vfoot > #fSleep.footoff { display: none !important; }
+/* кнопка «Библиотека»: большая, металлическая, как кнопка «Играть» */
+html body #full .pmlib { display: inline-flex !important; align-items: center; gap: 10px; top: calc(20px + env(safe-area-inset-top)); left: 16px; right: auto; height: 48px; padding: 0 20px 0 16px; border: 0; border-radius: 24px; background: var(--metal); color: #1d1917; font: 600 16px/1 var(--ui); box-shadow: 0 6px 14px rgb(0 0 0 / .32), inset 0 0 0 3px rgb(255 255 255 / .35); z-index: 5; }
+html body #full .pmlib svg { width: 23px; height: 23px; fill: currentColor; } html body #full .pmlib:active { transform: scale(.97); }
+@media (max-width: 999px) and (max-height: 480px) { html body #full .pmlib { top: 14px; left: auto; right: calc(20px + env(safe-area-inset-right)); } #full .vname { padding-right: 160px; } }
+@media (min-width: 1000px) { html body #full .pmlib { top: 24px; left: auto; right: 32px; height: 52px; padding: 0 24px 0 20px; font-size: 17px; } }
+html.cut:has(#full.open) { background: var(--vb) !important; } html.cut #full::after { display: none; }
+html body.pmode .app { background: var(--vd) !important; } html body { --acc: var(--vl) !important; }

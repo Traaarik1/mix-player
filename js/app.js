@@ -1,4 +1,5 @@
 import * as db from './db.js';
+import { SKINS, skin, part, skinOn, skinOff, setSkinCtx, skinCall, FOOT, FOOT_DEF, paintFoot } from './skins.js';
 import { readTags } from './id3.js';
 import { searchItunes, searchDeezer, searchArtists, fetchArt, albumTracks, artistCatalog, artistTop, artistRelated, jsonp, deezerSimilarTracks } from './covers.js';
 import { Engine, EQ_BANDS, EQ_PRESETS } from './engine.js';
@@ -259,10 +260,24 @@ function setPalette(pal, tone) {
     setToneVars(hh, Math.max(60, Math.min(100, d / (1 - Math.abs(mx + mn - 1)) * 100))); }
   for (let i = 0; i < 3; i++) r.setProperty('--c' + (i + 1), pal[i] ? vivid(pal[i]) : fill[i]);
 }
+// Светлоту подбираем по настоящему контрасту: у жёлтого и синего с одной и той же «яркостью» он очень разный
+const hslLum = (h, s, l) => { s /= 100; l /= 100; const f = n => { const k = (n + h / 30) % 12, c = l - s * Math.min(l, 1 - l) * Math.max(-1, Math.min(k - 3, 9 - k, 1)); return c <= .04045 ? c / 12.92 : ((c + .055) / 1.055) ** 2.4; }; return .2126 * f(0) + .7152 * f(8) + .0722 * f(4); };
+const contrast = (a, b) => (Math.max(a, b) + .05) / (Math.min(a, b) + .05);
+const hslFor = (h, s, l, dir, ok) => { while (l > 8 && l < 94 && !ok(hslLum(h, s, l))) l += dir; return `hsl(${h.toFixed(1)} ${s.toFixed(1)}% ${l}%)`; };
+// цвет следующей песни: тёмный для кнопки (на нём белый текст) и светлый для её начала в волне
+function setNextTone(pal, tone) {
+  let [h, s] = tone;
+  if (pal?.mono != null) { h = 250; s = 6; }
+  else if (pal?.[0]) { const [R, G, B] = pal[0].map(v => v / 255), mx = Math.max(R, G, B), mn = Math.min(R, G, B), d = mx - mn;
+    h = !d ? 0 : mx === R ? ((G - B) / d) % 6 : mx === G ? (B - R) / d + 2 : (R - G) / d + 4; h = (h * 60 + 360) % 360; s = d / (1 - Math.abs(mx + mn - 1)) * 100; }
+  s = s < 10 ? s : Math.max(45, Math.min(75, s));
+  const r = document.documentElement.style;
+  r.setProperty('--b', hslFor(h, s, 34, -1, l => contrast(l, 1) >= 5.5)); r.setProperty('--b2', hslFor(h, s, 62, 1, l => contrast(l, .01) >= 6));
+}
 // Цвет обложки меняется плавно (1,2 с): анимируем сами, без CSS @property — его Safari на iPhone ломал
 let toneNow = null, toneAnim = 0;
 function setToneVars(h, s) {
-  const r = document.documentElement.style, put = (a, b) => { r.setProperty('--h', a.toFixed(1)); r.setProperty('--s', b.toFixed(1) + '%'); };
+  const r = document.documentElement.style, put = (a, b) => { r.setProperty('--h', a.toFixed(1)); r.setProperty('--s', b.toFixed(1) + '%'); if (skin()) r.setProperty('--a', hslFor(a, Math.min(84, b), 64, 1, l => contrast(l, .012) >= 5.5)); };
   cancelAnimationFrame(toneAnim);
   if (!toneNow || matchMedia('(prefers-reduced-motion: reduce)').matches) { toneNow = [h, s]; put(h, s); return; }
   const [h0, s0] = toneNow, dh = ((h - h0 + 540) % 360) - 180, t0 = performance.now(), D = 1200; // по кругу цветов коротким путём
@@ -905,12 +920,16 @@ function renderSettings() {
     <div class="presets"><button class="chip${settings.widget ? ' on' : ''}" data-act="widget:toggle">${settings.widget ? 'Включён' : 'Включить'}</button><button class="chip" data-act="widget:copy">Скопировать скрипт</button><button class="chip" data-act="widget:help">Как подключить</button></div>
     <div class="sechead"><div><b>Верхняя панель</b></div></div><p class="pfnote">Нажимай, чтобы добавить или убрать раздел. Порядок — как нажимал. «Ещё» всегда последняя.</p>
     <div class="presets">${Object.entries(TAB_OPTS).map(([k, [, n]]) => { const i = tabIds().indexOf(k); return `<button class="chip${i >= 0 ? ' on' : ''}" data-act="tabpin:${k}">${i >= 0 ? (i + 1) + '. ' : ''}${n}</button>`; }).join('')}<button class="chip" data-act="tabpin:reset">Как было</button></div>
+    ${skin()?.foot ? `<div class="sechead"><div><b>Нижняя полоска плеера</b></div></div><p class="pfnote">Нажимай, чтобы добавить или убрать кнопку. Порядок — как нажимал.</p>
+    <div class="presets">${Object.entries(FOOT).filter(([k]) => k !== "mini" || canMini()).map(([k, [, n]]) => { const i = footIds().indexOf(k); return `<button class="chip${i >= 0 ? ' on' : ''}" data-act="foot:${k}">${i >= 0 ? (i + 1) + '. ' : ''}${n}</button>`; }).join('')}<button class="chip" data-act="foot:reset">Как было</button></div>` : ''}
     <div class="sechead"><div><b>Перевод текста песен</b></div></div><p class="pfnote">Под каждой строкой — перевод. Бесплатно: встроенный переводчик браузера или MyMemory.</p>
     <div class="presets">${[['', 'Не переводить'], ['ru', 'На русский'], ['en', 'На английский']].map(([k, n]) => `<button class="chip${(settings.lyTrans || '') === k ? ' on' : ''}" data-act="lytr:${k}">${n}</button>`).join('')}</div>
-    <div class="sechead"><div><b>Тема фона</b></div></div>
-    <div class="presets">${[['glass', 'Стекло'], ['sun', 'Солнце'], ['cover', 'Живая обложка'], ['water', 'Вода']].map(([k, n]) => `<button class="chip${settings.bgTheme === k ? ' on' : ''}" data-act="bg:${k}">${n}</button>`).join('')}</div>
-    <div class="sechead"><div><b>Смена обложки</b></div></div>
-    <div class="presets">${[['blur', 'Наплыв'], ['flip', 'Переворот'], ['wave', 'Волна'], ['pixels', 'Пиксели']].map(([k, n]) => `<button class="chip${(settings.coverFx || 'blur') === k ? ' on' : ''}" data-act="cfx:${k}">${n}</button>`).join('')}</div>
+    <div class="sechead"><div><b>Тема</b></div></div><p class="pfnote">Меняет весь вид: расположение, форму кнопок и шрифты. Все функции остаются.</p>
+    <div class="presets">${Object.entries(SKINS).map(([k, s]) => `<button class="chip${(settings.skin || '') === k ? ' on' : ''}" data-act="skin:${k}">${s.name}</button>`).join('')}</div>
+    <div class="sechead"${skin()?.ownBg ? ' hidden' : ''}><div><b>Фон</b></div></div>
+    <div class="presets"${skin()?.ownBg ? ' hidden' : ''}>${[['glass', 'Стекло'], ['sun', 'Солнце'], ['cover', 'Живая обложка'], ['water', 'Вода']].map(([k, n]) => `<button class="chip${settings.bgTheme === k ? ' on' : ''}" data-act="bg:${k}">${n}</button>`).join('')}</div>
+    <div class="sechead"${skin()?.ownBg ? ' hidden' : ''}><div><b>Смена обложки</b></div></div>
+    <div class="presets"${skin()?.ownBg ? ' hidden' : ''}>${[['blur', 'Наплыв'], ['flip', 'Переворот'], ['wave', 'Волна'], ['pixels', 'Пиксели']].map(([k, n]) => `<button class="chip${(settings.coverFx || 'blur') === k ? ' on' : ''}" data-act="cfx:${k}">${n}</button>`).join('')}</div>
     <div class="sechead"><div><b>Журнал ошибок</b><small>${(() => { const n = mixLog().length; return n ? 'Записей: ' + n + ', последняя ' + new Date(mixLog().at(-1).at).toLocaleString() : 'Пусто — всё работает'; })()}</small></div></div>
     <div class="presets"><button class="chip" data-act="logShow">Показать</button><button class="chip" data-act="logCopy">Скопировать</button><button class="chip" data-act="logSend">Отправить себе в Telegram</button><button class="chip" data-act="logClear">Очистить</button></div>
     <div class="sechead"><div><b>Таймер сна</b></div></div>
@@ -1123,8 +1142,8 @@ function renderShelf() {
   if (el.hidden) { el.innerHTML = ''; return; }
   const day = dayIds();
   const chips = `<div class="libchips">${LIB_FILTERS.map(([k, n]) => `<button class="chip${libFilter === k ? ' on' : ''}" data-libf="${k}">${n}</button>`).join('')}</div>`;
-  el.innerHTML = chips + `<div class="shelfrow"><button class="tile wavetile" data-view="wave"><span class="tileorb"><svg><use href="#i-wave"/></svg></span><b>Моя волна</b><small>Твоё и похожее</small></button>`
-    + (day.length ? `<button class="tile pltile" data-view="smart:day">${mosaicHTML(day)}<b>Микс дня</b><small>${tracksWord(day.length)}</small></button>` : '')
+  el.innerHTML = chips + `<div class="shelfrow">${skin()?.pair ? '<div class="skpair">' : ''}<button class="tile wavetile" data-view="wave"><span class="tileorb"><svg><use href="#i-wave"/></svg></span><b>Моя волна</b><small>Твоё и похожее</small></button>`
+    + (day.length ? `<button class="tile pltile" data-view="smart:day">${mosaicHTML(day)}<b>Микс дня</b><small>${tracksWord(day.length)}</small></button>` : '') + (skin()?.pair ? '</div>' : '')
     + recent.map(id => { const t = tracks.get(id); return `<button class="tile" data-play="${esc(id)}">${coverHTML(t)}<b>${esc(t.title)}</b><small>${esc(t.artist || 'Неизвестный артист')}</small></button>`; }).join('') + '</div>';
   hydrateIn(el);
 }
@@ -1135,7 +1154,7 @@ function clearList() { listIds = []; listFrom = -1; const r = $('#rows'); r.styl
 function paintList() {
   const rows = $('#rows'), main = $('#main');
   if (!listIds.length) { rows.style.paddingTop = rows.style.paddingBottom = ''; if (listFrom !== -2) rows.innerHTML = ''; listFrom = -2; return; }
-  const rowH = isPhone() ? 66 : 62, full = listFrom < 0;
+  const rowH = skin()?.rowH || (isPhone() ? 66 : 62), full = listFrom < 0;
   const top = rows.getBoundingClientRect().top - main.getBoundingClientRect().top + main.scrollTop;
   const seenFrom = Math.floor((main.scrollTop - top) / rowH), seenTo = Math.ceil((main.scrollTop - top + main.clientHeight) / rowH);
   // пока запас строк не подходит к концу, ничего не трогаем
@@ -1151,10 +1170,16 @@ function paintList() {
     frag.append(el);
   }
   listFrom = from; listTo = to;
-  rows.style.paddingTop = from * rowH + 'px';
-  rows.style.paddingBottom = (listIds.length - to) * rowH + 'px';
+  padList();
   rows.replaceChildren(frag);
   hydrateIn(rows);
+}
+// пустое место вместо строк, которых сейчас нет в странице
+function padList() {
+  if (listFrom < 0 || !listIds.length) return;
+  const rowH = skin()?.rowH || (isPhone() ? 66 : 62), extra = skin()?.nowExtra || 0, at = extra ? listIds.indexOf(curId) : -1, s = $('#rows').style;
+  s.paddingTop = listFrom * rowH + (at >= 0 && at < listFrom ? extra : 0) + 'px';
+  s.paddingBottom = (listIds.length - listTo) * rowH + (at >= listTo ? extra : 0) + 'px';
 }
 function emptyHTML() {
   if (query) return `<h2>Ничего не нашлось</h2><p>По запросу «${esc(query)}» треков нет. Попробуй часть названия или имя артиста.</p>`;
@@ -1190,11 +1215,15 @@ function updateRow(id) {
 function markCurrent() {
   $$('.row.on').forEach(r => r.classList.remove('on'));
   if (curId) $(`.row[data-id="${CSS.escape(curId)}"]`)?.classList.add('on');
+  if (skin()?.nowExtra) padList();
 }
 
+// тема красит строки списка (например, корешки пластинок)
+new MutationObserver(() => skinCall('rows', $('#main'), getT)).observe($('#main'), { childList: true, subtree: true });
 const isPhone = () => matchMedia('(max-width: 900px)').matches;
 // верхняя панель настраивается: какие разделы показывать — Настройки → «Верхняя панель»
 const TAB_OPTS = { wave: ['wave', 'Волна'], all: ['all', 'Музыка'], artists: ['artist', 'Авторы'], liked: ['heart', 'Любимое'], albums: ['list', 'Альбомы'], recent: ['clock', 'Недавние'], news: ['wand', 'Новинки'], stats: ['eq', 'Итоги'], profile: ['artist', 'Профиль'], wish: ['wish', 'Хочу скачать'], settings: ['gear', 'Настройки'] };
+const footIds = () => (settings.foot || FOOT_DEF).filter(k => FOOT[k] && (k !== 'mini' || canMini()));
 const tabIds = () => (settings.tabs || ['wave', 'all', 'artists', 'liked', 'settings']).filter(k => TAB_OPTS[k]);
 function renderTabs() {
   const main = tabIds();
@@ -1476,7 +1505,7 @@ engine.addEventListener('track', () => {
 engine.addEventListener('state', paintState);
 engine.addEventListener('track', () => { if (engine.track && engine.track.source !== 'preview' && !lsGet('mixFirstPlay')) { lsSet('mixFirstPlay', '1'); count('/first-play'); } });
 engine.addEventListener('track', () => { paintWaveBars(); peekLine = -1; peekWho = ''; if (navigator.onLine && $('#full').classList.contains('open')) setTimeout(() => loadLyrics().catch(() => {}), 1200); });
-engine.addEventListener('state', () => paintWaveBars());
+engine.addEventListener('state', () => { paintWaveBars(); skinCall('state'); });
 // Страховка: если следующий трек не запустился сам (не скачался, не раскодировался), пробуем дальше по очереди
 engine.addEventListener('ended', () => { if (curId && neighbour(curId, 1)) setTimeout(() => next(), 300); });
 // Mix в фоне или экран погашен — не рисуем живой фон: iOS тогда реже выгружает плеер
@@ -1963,8 +1992,11 @@ async function paintNow() {
   // имя артиста ведёт на его страницу
   { const p = t && creditIndex().get(t.id)?.[0], fa = $('#fArtist'); if (p) fa.dataset.view = 'artist:' + p.key; else if (t?.artist) fa.dataset.view = 'webartist:' + encodeURIComponent(t.artist); else delete fa.dataset.view; const na = $('#npArtist'); if (fa.dataset.view) na.dataset.view = fa.dataset.view; else delete na.dataset.view; }
   $('#fArtist').textContent = t ? (t.artist || '') + (t.source === 'preview' ? (t.because ? '. ' + t.because : '') + '. Превью 30 секунд' : '') : '';
-  $('#fMix').textContent = settings.cf ? `Микс ${settings.cf} с` : 'Без перехода';
+  paintMixLabel();
   document.title = t ? `${t.title} — ${t.artist || 'Mix'}` : 'Mix';
+  { const f = $('#fTitle'), n = f.textContent.length; f.dataset.len = n > 24 ? 's' : n > 13 ? 'm' : 'l'; }
+  { const k = part('cover'); if (k) { k.innerHTML = t ? coverHTML(t) : ''; hydrateIn(k, true); } }
+  skinCall('track', t);
   paintStack();
   paintNext();
 }
@@ -1980,16 +2012,20 @@ function paintState() {
   document.body.classList.toggle('playing', playing);
   paintOrb();
   for (const b of $$('.pp[data-act=toggle]')) b.innerHTML = `<svg><use href="#i-${playing ? 'pause' : 'play'}"/></svg>`;
+  if (skin()) { part('icon')?.setAttribute('href', `#i-${playing ? 'pause' : 'play'}`); const s = part('state'); if (s) s.textContent = playing ? 'Пауза' : 'Играть'; }
   for (const b of $$('[data-act=shuffle]')) b.classList.toggle('on', settings.shuffle);
   for (const b of $$('[data-act=repeat]')) b.classList.toggle('on', settings.repeat);
   if ('mediaSession' in navigator) navigator.mediaSession.playbackState = playing ? 'playing' : 'paused';
   paintNext();
 }
+const paintMixLabel = () => { $('#fMix').textContent = settings.cf ? `${skin() ? 'Сведение' : 'Микс'} ${settings.cf} с` : 'Без перехода'; };
 function paintMixChip() {
   const text = settings.cf ? `Микс ${settings.cf} с` : 'Без перехода';
   if (text === lastChip) return;
   lastChip = text;
   $('#mixChip').textContent = text;
+  $('#full').classList.toggle('nocf', !settings.cf);
+  paintMixLabel();
 }
 
 let stackKey = null;
@@ -2025,9 +2061,27 @@ function paintStack() {
   }
   setTimeout(() => { prev.remove(); nu.classList.remove('cx-in-' + fx); }, 1000);
 }
+// следующая песня внутри темы: обложка, название и её начало в конце волны, как при сведении
+let nextKey = null;
+function paintSkinNext(n) {
+  if (!skin()) return;
+  const key = n ? [n.id, n.title, n.artist, !!n.cover, n.art, n.peaks?.length].join('|') : '';
+  if (key === nextKey) return; nextKey = key; lastIn = '';
+  $('#full').classList.toggle('nonext', !n);
+  const put = (k, v) => { const e = part(k); if (e) e.textContent = v; };
+  put('ntitle', n?.title || ''); put('nartist', n?.artist || ''); put('nin', '');
+  const box = part('ncover'); if (box) { box.innerHTML = n ? coverHTML(n) : ''; hydrateIn(box, true); }
+  const tail = part('tail'); if (tail) tail.innerHTML = n ? [...(n.peaks || '57463857647583647562847365').slice(0, 26)].map(c => `<i style="height:${8 + c * 10.2}%"></i>`).join('') : '';
+  if (!n) return;
+  setNextTone(null, toneFor(n));
+  (async () => { const u = n.cover ? await coverUrl(n.id).catch(() => '') : (n.art || ''); if (!u) return;
+    if (!palCache.has(u)) palCache.set(u, await fetch(u).then(r => r.blob()).then(paletteOf).catch(() => []));
+    if (nextKey === key) setNextTone(palCache.get(u), toneFor(n)); })();
+}
 function paintNext() {
   const n = engine.nextTrack || (curId && getT(neighbour(curId, 1)));
   if (n) (async () => { const u = n.cover ? await coverUrl(n.id).catch(() => '') : (n.art || ''); if (u && !palCache.has(u)) palCache.set(u, await fetch(u).then(r => r.blob()).then(paletteOf).catch(() => [])); tinyBlur(u); })();
+  paintSkinNext(n && n.id !== curId ? n : null);
   const el = $('#fNext');
   if (!n || n.id === curId) { el.innerHTML = ''; return; }
   el.innerHTML = `${coverHTML(n)}<span>Дальше<b>${esc(n.title)}${n.artist ? ' — ' + esc(n.artist) : ''}</b></span><svg class="fnx"><use href="#i-next"/></svg>`; el.title = 'Включить следующий';
@@ -2037,7 +2091,7 @@ function paintNext() {
 // Прогресс обновляем четыре раза в секунду и только то, что изменилось
 let dragging = null, lastPos = '', lastDur = '', lastPct = -1, lastChip = '';
 const posEls = $$('[data-pos]'), durEls = $$('[data-dur]'), fullDur = [...durEls].filter(el => el.closest('.full'));
-let lastLeft = '';
+let lastLeft = '', lastIn = '';
 const seekEls = $$('[data-seek]').map(tr => [tr.querySelector('.fill'), tr.querySelector('.knob')]);
 // волна как у голосовых в Telegram: только в большом плеере, один слой,
 // столбики перекрашиваются по одному (не каждый кадр) — бережём слабые телефоны
@@ -2063,6 +2117,8 @@ function paintProgress() {
   if (a !== lastPos) { lastPos = a; for (const el of posEls) el.textContent = a; }
   if (b !== lastDur) { lastDur = b; for (const el of durEls) if (!el.closest('.full')) el.textContent = b; }
   { const r = dur ? '−' + fmt(Math.max(0, dur - pos)) : fmt(0); if (r !== lastLeft) { lastLeft = r; for (const el of fullDur) el.textContent = r; } }
+  if (!dragging) skinCall('tick', pos, dur);
+  if (skin()) { const left = dur - pos - (settings.cf || 0), e = part('nin'), s = e && dur && left > 0 && nextKey ? (settings.lang === 'en' ? 'in ' : 'через ') + fmt(left) : ''; if (s !== lastIn) { lastIn = s; e.textContent = s; } }
   if (pct !== lastPct) {
     lastPct = pct;
     for (const [fill, knob] of seekEls) { fill.style.transform = `scaleX(${pct / 100})`; knob.style.left = pct + '%'; }
@@ -2916,7 +2972,7 @@ function setLyrics(on) {
 }
 $('#lyrics').addEventListener('click', e => { if (String(getSelection())) return; const p = e.target.closest('p[data-t]'); if (p) { engine.seek(+p.dataset.t); lyView.follow(); } });
 $('#lyPeek').addEventListener('click', e => { e.stopPropagation(); setLyrics(true); });
-$('#full').addEventListener('click', e => { if (String(getSelection())) return; if (lyricsOn && !e.target.closest('button, a, input, select, #lyrics, #lyPeek, [data-seek], .prog, .dialog')) setLyrics(false); });
+$('#full').addEventListener('click', e => { if (String(getSelection())) return; if (lyricsOn && !e.target.closest('button, a, input, select, #lyrics, #lyPeek, [data-seek], .prog, .pwave, .dialog')) setLyrics(false); });
 
 // ---------- профиль: цитаты, тир-листы, друзья ----------
 // Профиль лежит в mix-library.json в канале. Друг, у которого есть доступ к твоему каналу, читает этот же файл.
@@ -3979,13 +4035,15 @@ document.addEventListener('click', async e => {
   }
   else if (a === 'logClear') { try { localStorage.removeItem('mixLog'); } catch {} render(); toast('Журнал очищен'); }
   else if (a?.startsWith('sleep:')) window.setSleep(+a.slice(6));
-  else if (a?.startsWith('layout:')) { settings.layout = a.slice(7); await saveSettings(); setLayout(); render(); }
+  else if (a?.startsWith('layout:')) { settings.layout = a.slice(7); await saveSettings(); setSkin(); }
   else if (a === 'widget:toggle') { settings.widget = !settings.widget; await saveSettings(); if (settings.widget) { if (!tgCfg?.session) toast('Сначала подключи Telegram'); else { widgetT = 0; widgetLoud = true; settings.widgetMsgId = null; /* при включении — всегда новое сообщение */ queueWidget(); toast('Виджет включён, отправляю файл в канал…'); } } render(); }
   else if (a === 'widget:copy') { try { const txt = await (await fetch('widget/mix-widget.js', { cache: 'no-store' })).text(); await navigator.clipboard.writeText(txt); toast('Скрипт скопирован: открой Scriptable → «+» → вставь'); } catch { window.open('widget/mix-widget.js', '_blank'); } }
   else if (a === 'widget:help') window.open('widget/README.md', '_blank');
   else if (a?.startsWith('tabpin:')) { const k = a.slice(7); let t = tabIds(); t = k === 'reset' ? null : t.includes(k) ? t.filter(x => x !== k) : t.length >= 7 ? (toast('Максимум 7 разделов'), t) : [...t, k]; if (t && !t.length) return toast('Нужен хотя бы один раздел'); settings.tabs = t || undefined; await saveSettings(); renderTabs(); render(); }
   else if (a?.startsWith('lytr:')) { settings.lyTrans = a.slice(5); await saveSettings(); render(); if (lyricsOn) paintLyrics(); }
   else if (a?.startsWith('artstyle:')) { settings.artStyle = a.slice(9); await saveSettings(); render(); }
+  else if (a?.startsWith('foot:')) { const k = a.slice(5), f = footIds(); settings.foot = k === 'reset' ? undefined : f.includes(k) ? f.filter(x => x !== k) : [...f, k]; await saveSettings(); paintFoot(footIds()); render(); }
+  else if (a?.startsWith('skin:')) { settings.skin = a.slice(5); await saveSettings(); setSkin(); }
   else if (a?.startsWith('bg:')) { settings.bgTheme = a.slice(3); await saveSettings(); setBgTheme(); paintCoverBg(); render(); }
   else if (a?.startsWith('lang:')) { settings.lang = a.slice(5); await saveSettings(); location.reload(); }
   else if (a === 'invite') openInvite();
@@ -4224,7 +4282,13 @@ $('#closeFull').onclick = () => { if (pmodeOn()) { document.body.classList.toggl
 // Вид «Плеер — главный экран»: на компьютере большой плеер всегда открыт, библиотека — панель справа
 const pmodeOn = () => document.body.classList.contains('pmode') && matchMedia('(min-width: 1000px)').matches;
 const pmHome = { vol: $('#vol').parentNode, mini: $('#miniBtn').parentNode, tabs: $('#tabs').parentNode, tabsNext: $('#tabs').nextSibling };
+setSkinCtx({ engine, coverHTML, hydrateIn,
+  preview: p => { dragging = { pos: p }; paintProgress(); },
+  commit: p => { dragging = null; if (p != null) engine.seek(p); paintProgress(); },
+  prevId: () => curId && neighbour(curId, 1)?.id, // листаем назад: прежняя песня стоит следующей
+  like: box => { if (!engine.track) return; if (!$('#fLike').classList.contains('on')) $('#fLike').click(); const h = document.createElement('div'); h.className = 'bigheart'; h.innerHTML = '<svg><use href="#i-heart"/></svg>'; box.append(h); setTimeout(() => h.remove(), 900); } });
 function setLayout() {
+  skinOff(); // тема возвращает кнопки на место, иначе раскладка их не найдёт
   const on = settings.layout !== 'classic' && matchMedia('(min-width: 1000px)').matches;
   document.body.classList.toggle('pmode', on);
   // телефон: плеер — главный экран, библиотека открывается кнопкой «Библиотека» и закрывается, когда выбрал трек
@@ -4232,9 +4296,16 @@ function setLayout() {
   document.body.classList.toggle('pmob', mob); if (mob && !was) $('#full').classList.add('open');
   if (on) { $('#full').classList.add('open'); $('.fextra').append($('#miniBtn'), $('#vol')); $('.app').prepend($('#tabs')); }
   else { pmHome.mini.insertBefore($('#miniBtn'), $('#eqBtn')); pmHome.vol.append($('#vol')); pmHome.tabs.insertBefore($('#tabs'), pmHome.tabsNext); if (!engine.track && !mob) $('#full').classList.remove('open'); }
+  skinOn(settings.skin || ''); paintFoot(footIds());
+}
+// Тема оформления: переставить кнопки и перерисовать всё, что от неё зависит
+function setSkin() {
+  setLayout(); try { settings.skin ? localStorage.setItem('mixSkin', settings.skin) : localStorage.removeItem('mixSkin'); } catch {}
+  nextKey = null; lastIn = ''; if (toneNow) setToneVars(...toneNow);
+  listFrom = -1; paintNow(); paintState(); render();
 }
 new MutationObserver(() => { if (pmodeOn() && !$('#full').classList.contains('open')) $('#full').classList.add('open'); }).observe($('#full'), { attributes: true, attributeFilter: ['class'] });
-matchMedia('(min-width: 1000px)').addEventListener('change', setLayout);
+matchMedia('(min-width: 1000px)').addEventListener('change', setSkin);
 $('#full').insertAdjacentHTML('beforeend', '<button class="pmlib" data-act="pmLib"><svg><use href="#i-list"/></svg>Библиотека</button>');
 setLayout();
 $('.fullgrab').onclick = closeFull; // на телефоне кнопки «Свернуть» нет: тап по полоске тоже сворачивает
@@ -4309,7 +4380,7 @@ async function boot() {
     if (new URLSearchParams(location.search).has('owner')) { settings.owner = true; saveSettings(); }
     setTimeout(handleProfileLink, 600);
     { const pl = new URLSearchParams(location.search).get('pl'); if (pl) setTimeout(() => { importShared(pl); history.replaceState(null, '', location.pathname); }, 1500); }
-    setLang(settings.lang); setLayout?.();
+    setLang(settings.lang); setSkin();
     const l = await db.get('kv', 'library');
     if (l) { lib.likes = new Set(l.likes); lib.playlists = l.playlists || []; lib.history = l.history || []; lib.listens = l.listens || []; waveFx = l.wave || {}; lib.profile = l.profile || null; }
     libReady = true; libHash = libSnap(); libEditAt = await db.get('kv', 'libEditAt') || 0; libMeta = await db.get('kv', 'libMeta') || libMeta; libPrev = libState();
