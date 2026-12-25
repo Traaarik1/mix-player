@@ -1,5 +1,6 @@
 // Тема «Караоке»: главный на экране текст. У каждой строки своя раскладка, шрифт и размер, одинаковых подряд нет.
 // Спетое слово светлое, остальные бледные, текущее закрашивается по мере пения. Текст тянут пальцем, и песня едет за ним.
+import more from './kstyles.js';
 import { pairOf, fallback, seen, css, colorOf } from './tone.js';
 const F = {
   tall: ['"K Sofia"', 900, .7, .02, 1], wide: ['"K Unb"', 800, .73, .2], ital: ['"K Play"', 700, .74, .24, 0, 'italic'], hand: ['"K Cav"', 700, .66, .3],
@@ -166,8 +167,9 @@ Object.assign(S, {
 // как поющееся слово появляется: [кадры, наибольшая длина в секундах, плавность]
 const ON = { clipPath: 'inset(-40% -8% -40% -8%)' }, NO = { clipPath: 'none' };
 const ACT = {
-  wipe: () => [[{ clipPath: 'inset(-40% 108% -40% -8%)' }, ON]], type: n => [[{ clipPath: 'inset(-40% 100% -40% 0)' }, { clipPath: 'inset(-40% 0% -40% 0)' }], 9, `steps(${n}, jump-start)`],
-  rise: () => [[{ clipPath: 'inset(108% -8% -40% -8%)' }, ON], .5], fade: () => [[{ ...NO, opacity: 0 }, { ...NO, opacity: 1 }]], snap: () => [[{ ...NO, opacity: 0 }, { ...NO, opacity: 1 }], .05],
+  // box: слово на плашке. У остальных блок шире слова на .35em с каждой стороны, поэтому заливка начинается от самой буквы
+  wipe: (n, box) => [[{ clipPath: box ? 'inset(-40% 108% -40% -8%)' : 'inset(-40% calc(100% - .3em) -40% -8%)' }, ...(box ? [] : [{ clipPath: 'inset(-40% .3em -40% -8%)', offset: .96 }]), ON]], type: (n, box) => [[{ clipPath: box ? 'inset(-40% 100% -40% 0)' : 'inset(-40% calc(100% - .35em) -40% 0)' }, { clipPath: box ? 'inset(-40% 0% -40% 0)' : 'inset(-40% .35em -40% 0)' }], 9, `steps(${n}, jump-start)`],
+  rise: (n, box) => [[{ clipPath: box ? 'inset(108% -8% -40% -8%)' : 'inset(calc(100% - .3em) -8% -40% -8%)' }, ON], .5], fade: () => [[{ ...NO, opacity: 0 }, { ...NO, opacity: 1 }]], snap: () => [[{ ...NO, opacity: 0 }, { ...NO, opacity: 1 }], .05],
   stamp: () => [[{ ...NO, opacity: 0, transform: 'scale(1.7)' }, { ...NO, opacity: 1, transform: 'scale(.95)', offset: .6 }, { ...NO, opacity: 1, transform: 'none' }], .22, 'ease-in'],
   drop: () => [[{ ...NO, opacity: 0, transform: 'translateY(-70%)' }, { ...NO, opacity: 1, transform: 'translateY(6%)', offset: .65 }, { ...NO, opacity: 1, transform: 'none' }], .3, 'ease-in'],
   pop: () => [[{ ...NO, opacity: 0, transform: 'scale(.6)' }, { ...NO, opacity: 1, transform: 'scale(1.14)', offset: .55 }, { ...NO, opacity: 1, transform: 'none' }], .28, 'ease-out'],
@@ -176,7 +178,10 @@ const ACT = {
 // к какой строке вид подходит: [громкость, скорость слов], от 0 до 1
 const MOOD = { hold: [.9, .3], stairs: [.55, .4], quote: [.3, .3], note: [.2, .4], slabs: [.8, .5], spine: [.6, .3], board: [.45, .7], echo: [.9, .2], hush: [.05, .3], swing: [.6, .5], tape: [.6, .9], flash: [.75, .8], crawl: [.7, .5], ransom: [.75, .6], chat: [.35, .6], ball: [.5, .5], marker: [.35, .7], grow: [.65, .2], surf: [.4, .3], flood: [.85, .5],
   mirror: [.1, .1], poles: [.65, .4], orbit: [.4, .4], slope: [.8, .8], tiles: [.5, .7], pong: [.7, .8], hall: [.75, .9], torch: [.25, .4], frame: [.55, .9], list: [.4, .8], initial: [.15, .3], extrude: [.9, .4], poster: [.8, .6], search: [.2, .5], caption: [.5, .95], term: [.3, 1], reel: [.55, .7], scream: [1, .5], whisper: [0, .2], ink: [.2, .2], pixel: [.5, .8], chalk: [.45, .5], neon: [.6, .2], drip: [.85, .3], glitch: [.9, .9], jelly: [.7, .4], blocks: [.7, .3], bubble: [.65, .6], rails: [.45, .3], deco: [.1, .2] };
-const NAMES = Object.keys(S), INV = new Set(['slabs', 'echo', 'quote', 'flash', 'ransom', 'crawl', 'scream', 'extrude', 'glitch', 'hall', 'mirror', 'term', 'poster', 'pixel']); // эти раскладки умеют меняться цветами с фоном
+// ещё сто пятьдесят видов лежат отдельно: устройство то же
+const K2 = more({ F, wide, up, para, split, ROWS, letters, sum, clamp, mid, div, rect, spans, jump, neg, rowsOf, shake, font }); Object.assign(F, K2.FONTS); Object.assign(S, K2.S); Object.assign(ACT, K2.ACT);
+for (const [n, s] of Object.entries(K2.S)) MOOD[n] = s.md;
+const NAMES = Object.keys(S), INV = new Set([...Object.keys(K2.S).filter(n => K2.S[n].inv), 'slabs', 'echo', 'quote', 'flash', 'ransom', 'crawl', 'scream', 'extrude', 'glitch', 'hall', 'mirror', 'term', 'poster', 'pixel']); // эти раскладки умеют меняться цветами с фоном
 // ---------- шрифты: первые четыре есть всегда, остальные грузятся заранее, за несколько строк до своей очереди ----------
 const ready = new Set(['tall', 'wide', 'thin', 'text']), asked = {};
 const fontsOf = n => S[n].ks || (n === 'ransom' ? MIX : [S[n].k]), has = n => fontsOf(n).every(k => ready.has(k));
@@ -185,6 +190,8 @@ function want(n) { for (const k of n ? fontsOf(n) : []) { if (ready.has(k) || Da
 function stand(n, ws, prev) { if (has(n)) return n; const m = Math.max(...ws.map(x => x.w.length)), [e, s] = MOOD[n], can = NAMES.filter(x => x !== prev && has(x) && S[x].ok(ws.length, m, ws)); return can.sort((a, b) => Math.abs(MOOD[a][0] - e) + Math.abs(MOOD[a][1] - s) - Math.abs(MOOD[b][0] - e) - Math.abs(MOOD[b][1] - s))[0] || 'echo'; } // эти раскладки умеют меняться цветами с фоном
 
 let shown = '', loud = false, c, box, head, live = -9, sceneOf = [], mode = '', anims = [], tone = null, trackId = null, ro = null, drag = null, look = 0, mini = '', loadKey = '';
+// режим «меньше движения» и облегчённый: без видов, где едет вся строка
+const MOVING = new Set(['camera', 'marquee', 'spiral', 'wallpaper', 'focus', 'train', 'carriage', 'parallax', 'tower']);
 const root = document.documentElement, calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches || document.body.classList.contains('lite');
 const fmt = s => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
 const seed = s => { let n = 2166136261; for (const x of String(s)) n = Math.imul(n ^ x.charCodeAt(0), 16777619); return () => ((n = Math.imul(n ^ n >>> 15, 2246822507) ^ Math.imul(n ^ n >>> 13, 3266489909)) >>> 0) / 4294967296; };
@@ -200,12 +207,12 @@ function moods(L) {
 }
 // вид строки: подходит по длине и настроению, давно не показывался, шрифт не как у двух прошлых. Одна и та же песня всегда выглядит одинаково
 function plan(L) {
-  const r = seed(trackId), out = [], used = Object.fromEntries(NAMES.map(n => [n, 0])), M = moods(L);
+  const r = seed(trackId), out = [], used = Object.fromEntries(NAMES.map(n => [n, 0])), M = moods(L), quiet = calm(), fits = (n, ws, m) => S[n].ok(ws.length, m, ws) && !(quiet && MOVING.has(n));
   for (let i = 0; i < L.length; i++) {
     if (!L[i].text) { out.push(null); continue; }
-    const ws = L[i].text.split(/\s+/).filter(Boolean).map(w => ({ w })), m = Math.max(...ws.map(x => x.w.length)), last = out.filter(Boolean).slice(-9);
-    let can = NAMES.filter(n => S[n].ok(ws.length, m, ws) && !last.slice(-2).some(b => S[b.n].k === S[n].k) && !last.some(b => b.n === n));
-    for (const k of [4, 1]) if (!can.length) can = NAMES.filter(n => S[n].ok(ws.length, m, ws) && !last.slice(-k).some(b => b.n === n)); if (!can.length) can = [last.at(-1)?.n === 'echo' ? 'hold' : 'echo'];
+    const ws = L[i].text.split(/\s+/).filter(Boolean).map(w => ({ w })), m = Math.max(...ws.map(x => x.w.length)), last = out.filter(Boolean).slice(-30);
+    let can = NAMES.filter(n => fits(n, ws, m) && !last.slice(-2).some(b => S[b.n].k === S[n].k) && !last.some(b => b.n === n));
+    for (const k of [9, 4, 1]) if (!can.length) can = NAMES.filter(n => fits(n, ws, m) && !last.slice(-k).some(b => b.n === n)); if (!can.length) can = [last.at(-1)?.n === 'echo' ? 'hold' : 'echo'];
     const q = M[i], cost = Object.fromEntries(can.map(n => [n, Math.abs(q.e - MOOD[n][0]) * 1.6 + Math.abs(q.s - MOOD[n][1]) * .9 + used[n] * .6 - (S[n].short && ws.length <= 3 ? .4 : 0) + r() * .35])), pick = can.sort((a, b) => cost[a] - cost[b])[0]; used[pick]++;
     const long = (L[i + 1]?.t ?? 1e9) - L[i].t > 1.4; out.push({ n: pick, inv: long && INV.has(pick) && !last.at(-1)?.inv && r() < .6 });
   }
@@ -224,7 +231,7 @@ function draw(ws, sc, state, prev = '') { // state: 'on' поётся, 'pre' е�
   if (state !== 'on') { if (state === 'title') el.classList.add('kall'); return; }
   const t0 = ws[0].t; // одна шкала на строку: у ещё не спетых слов задержка, отрицательное время play() сбросил бы в начало
   const all = ws.at(-1).t - t0 + ws.at(-1).d * .92; for (const [e, kf] of more) { let o = 0; for (const k of kf) if (k.offset != null) o = k.offset = Math.min(1, Math.max(o, k.offset)); const a = e.animate(kf, { duration: all * 1000, fill: 'both' }); a.pause(); anims.push([a, t0, all * 1000]); }
-  if (!s.nofill) for (const b of el.querySelectorAll('.kw[data-i]')) { const o = ws[+b.dataset.i], A = +b.dataset.a, x = { t: o.t + o.d * .92 * A, d: o.d * (+b.dataset.b - A) }; const [kf, max = 9, ease = 'linear'] = ACT[calm() ? 'wipe' : s.act || 'wipe']([...b.textContent].length / 2), dd = Math.min(x.d * .92, max); const a = b.querySelector('.kfill').animate(kf, { delay: (x.t - t0) * 1000, duration: dd * 1000, easing: ease, fill: 'both' }); a.pause(); anims.push([a, t0, (x.t - t0 + dd) * 1000]); }
+  if (!s.nofill) for (const b of el.querySelectorAll('.kw[data-i]')) { const o = ws[+b.dataset.i], A = +b.dataset.a, x = { t: o.t + o.d * .92 * A, d: o.d * (+b.dataset.b - A) }; const [kf, max = 9, ease = 'linear'] = ACT[calm() ? 'wipe' : s.act || 'wipe']([...b.textContent].length / 2, b.classList.contains('kbox')), dd = Math.min(x.d * .92, max); const a = b.querySelector('.kfill').animate(kf, { delay: (x.t - t0) * 1000, duration: dd * 1000, easing: ease, fill: 'both' }); a.pause(); anims.push([a, t0, (x.t - t0 + dd) * 1000]); }
 }
 function sync(pos) { const run = document.body.classList.contains('playing') && !drag, sp = c.speed(); for (const [a, t, end] of anims) { const want = clamp((pos - t) * 1000, 0, end); if (Math.abs((a.currentTime ?? -1e9) - want) > 160 || !run || want === end) a.currentTime = want; if (a.playbackRate !== sp) a.playbackRate = sp; if (run && want < end) { if (a.playState !== 'running') a.play(); } else if (a.playState === 'running') a.pause(); } }
 function title() { const t = c.engine.track; if (!t) return; const key = 'title' + t.id + t.title; if (mode === key) return; mode = key; live = -9; const ws = (t.title || 'Без названия').split(/\s+/).filter(Boolean).slice(0, 9).map((w, i) => ({ w, t: i, d: 1 })), r = seed(t.id + 't');

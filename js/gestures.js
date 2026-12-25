@@ -39,10 +39,11 @@ export function setupGestures({ full, stack, mini, onClose, onOpen, onNext, onPr
       }
       const go = Math.abs(dx) > 70 || (Math.abs(dx) > 25 && speed > .6);
       stack.style.transition = 'translate .28s cubic-bezier(.2,.8,.2,1), opacity .28s';
-      if (go) {
+      const step = go && (dx < 0 ? onNext : onPrev)(); // этот жест уже сработал или трек только что сменился сам: возвращаем обложку на место
+      if (step) {
         stack.style.translate = `${dx < 0 ? -110 : 110}% 0`; stack.style.opacity = 0;
         setTimeout(() => {
-          (dx < 0 ? onNext : onPrev)();
+          step();
           stack.style.transition = 'none'; stack.style.translate = `${dx < 0 ? 40 : -40}% 0`;
           requestAnimationFrame(() => requestAnimationFrame(() => { stack.style.transition = 'translate .35s cubic-bezier(.2,.8,.2,1), opacity .35s'; stack.style.translate = ''; stack.style.opacity = ''; }));
         }, 220);
@@ -56,7 +57,7 @@ export function setupGestures({ full, stack, mini, onClose, onOpen, onNext, onPr
       const np = mini.querySelector('.np');
       np.style.transition = 'translate .25s'; np.style.translate = '';
       if (axis === 'y' && dy < -30) onOpen();
-      if (axis === 'x' && Math.abs(dx) > 60) (dx < 0 ? onNext : onPrev)();
+      if (axis === 'x' && Math.abs(dx) > 60) (dx < 0 ? onNext : onPrev)()?.();
     },
   });
 }

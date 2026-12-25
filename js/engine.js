@@ -526,6 +526,7 @@ export class Engine extends EventTarget {
     if (old && !old.ended) this.tails.add(old);
     this.fade = n.dur > 0.05 ? { from: old?.track, to: n.deck.track, t0: n.at, dur: n.dur } : null;
     if (quiet) return;
+    this.autoAt = performance.now(); // трек сменился сам
     this.emit('track'); this.emit('state');
     this.scheduleNext();
   }

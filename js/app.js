@@ -1432,11 +1432,12 @@ async function playFromView(id) {
 }
 // Трек, который не открывается (не скачан, из другого канала), пропускаем и берём следующий
 async function next() {
-  const my = ++skipToken;
+  const my = ++skipToken, lost = [];
   let id = curId && neighbour(curId, 1), first = id;
   for (let i = 0; id && i < SKIP_MAX; i++) {
-    if (await playId(id, 0, true)) return; // очередь не пересобираем: она должна оставаться такой, какой её видишь
+    if (await playId(id, 0, true)) { if (lost.length && my === skipToken) toast(lost.length > 1 ? `Пропустил ${tracksWord(lost.length)}: сейчас не открываются` : `Пропустил «${lost[0]}»: сейчас не открывается`); return; } // очередь не пересобираем: она должна оставаться такой, какой её видишь
     if (my !== skipToken) return;
+    lost.push(getT(id)?.title || '?');
     if (userQueue[0] === id) { userQueue.shift(); saveQueue(); }
     id = neighbour(id, 1);
     if (id === first) break;
@@ -1526,12 +1527,21 @@ function openQueue() {
   });
 }
 const backStack = [];
-let goingBack = false;
+let goingBack = null; // какой трек включаем кнопкой «назад»: его возврат в историю не пишем
+// Одно касание даёт один переход, откуда бы он ни пришёл. И если трек сам сменился, пока палец ещё вёл, второй раз не листаем.
+let touchOf = { used: 0, cur: null };
+document.addEventListener('pointerdown', e => { if (e.isPrimary) touchOf = { used: 0, cur: curId }; }, true);
+function claim(go, grace = 1200) {
+  const now = performance.now();
+  if (touchOf.used && now - touchOf.used < 700) return null; touchOf.used = now;
+  if (touchOf.cur !== curId || now - (engine.autoAt || -1e9) < grace) return null;
+  return go;
+}
 function prev() {
   if (engine.position > 3) { engine.seek(0); return; }
   const id = backStack.pop() || (curId && neighbour(curId, -1));
   if (!id) { engine.seek(0); return; }
-  goingBack = true;
+  goingBack = id; skipToken++;
   playId(id);
 }
 function needTrack() { toast('Сначала выбери трек — в библиотеке или в «Волне»'); }
@@ -1577,8 +1587,8 @@ engine.addEventListener('track', () => {
   const t = engine.track; queueWidget();
   closeListen();
   if (t) listening = { id: t.id, played: 0 };
-  if (curId && !goingBack && curId !== t?.id) { backStack.push(curId); if (backStack.length > 100) backStack.shift(); }
-  goingBack = false;
+  if (curId && goingBack !== t?.id && curId !== t?.id) { backStack.push(curId); if (backStack.length > 100) backStack.shift(); }
+  goingBack = null;
   curId = t?.id || null;
   if (t) {
     const before = userQueue.length;
@@ -1600,7 +1610,7 @@ engine.addEventListener('track', () => { if (engine.track && engine.track.source
 engine.addEventListener('track', () => { paintWaveBars(); peekLine = -1; peekWho = ''; if (navigator.onLine && $('#full').classList.contains('open')) setTimeout(() => loadLyrics().catch(() => {}), 1200); });
 engine.addEventListener('state', () => { paintWaveBars(); skinCall('state'); });
 // Страховка: если следующий трек не запустился сам (не скачался, не раскодировался), пробуем дальше по очереди
-engine.addEventListener('ended', () => { if (curId && neighbour(curId, 1)) setTimeout(() => next(), 300); });
+engine.addEventListener('ended', () => { const id = curId, my = skipToken; if (id && neighbour(id, 1)) setTimeout(() => { if (curId === id && skipToken === my) next(); }, 300); }); // человек уже листнул сам: второй раз не надо
 // Mix в фоне или экран погашен — не рисуем живой фон: iOS тогда реже выгружает плеер
 document.addEventListener('visibilitychange', () => document.body.classList.toggle('bghidden', document.hidden));
 engine.addEventListener('state', () => { if (engine.paused && !document.hidden) setTimeout(soundHunt, 3000); });
@@ -4168,8 +4178,8 @@ document.addEventListener('click', async e => {
   if (a === 'heroPlay' || a === 'heroShuffle') { playAllOf(a === 'heroShuffle'); return; }
   if (!engine.track && (a === 'lyrics' || e.target.closest('#npLike, #fLike, #npAdd'))) { needTrack(); return; }
   if (a === 'toggle') toggle();
-  else if (a === 'next') next();
-  else if (a === 'prev') prev();
+  else if (a === 'next') { if (!e.detail || claim(next, 500)) next(); } // без пальца и мыши (клавиатура) подряд можно
+  else if (a === 'prev') { if (!e.detail || claim(prev, 500)) prev(); }
   else if (a === 'shuffle') {
     settings.shuffle = !settings.shuffle; saveSettings();
     if (curId && !waveMode) queue = settings.shuffle ? smartShuffle(curId, queueBase.length ? queueBase : queue) : queueBase.slice();
@@ -4444,7 +4454,7 @@ $('#fArtist').addEventListener('click', () => { if ($('#fArtist').dataset.view) 
 $('#npArtist').addEventListener('click', () => { if ($('#npArtist').dataset.view) setTimeout(closeFull, 0); });
 $('.np').addEventListener('click', e => { if (isPhone() && !e.target.closest('button:not(#openFull)')) openFull(); });
 setupRowSwipe($('#rows'), id => addToQueue(id), id => pickPlaylist(id));
-setupGestures({ full: $('#full'), stack: $('#stack'), mini: $('#bar'), onClose: closeFull, onOpen: openFull, onNext: next, onPrev: prev });
+setupGestures({ full: $('#full'), stack: $('#stack'), mini: $('#bar'), onClose: closeFull, onOpen: openFull, onNext: () => claim(next), onPrev: () => claim(prev) });
 $('#vol').oninput = e => { settings.vol = +e.target.value; e.target.style.setProperty('--p', settings.vol + '%'); engine.setVolume(settings.vol / 100); saveSettings(); };
 $('#openFull').onclick = openFull;
 $('#closeFull').onclick = () => { if (pmodeOn()) { document.body.classList.toggle('libshut'); return; } $('#full').classList.remove('open'); setLyrics(false); };
@@ -4454,7 +4464,7 @@ const pmHome = { vol: $('#vol').parentNode, mini: $('#miniBtn').parentNode, tabs
 setSkinCtx({ engine, coverHTML, hydrateIn,
   preview: p => { dragging = { pos: p }; paintProgress(); },
   commit: p => { dragging = null; if (p != null) engine.seek(p); paintProgress(); },
-  lyr: () => engine.track && lyrFor === engine.track.id ? lyr : null, wordTimes, loadLyrics: () => loadLyrics().catch(() => {}), speed: () => engine.baseRate || 1, next, prev, // для темы «Караоке»
+  lyr: () => engine.track && lyrFor === engine.track.id ? lyr : null, wordTimes, loadLyrics: () => loadLyrics().catch(() => {}), speed: () => engine.baseRate || 1, next: () => claim(next)?.(), prev: () => claim(prev)?.(), // для темы «Караоке»
   prevId: () => curId && neighbour(curId, 1)?.id, // листаем назад: прежняя песня стоит следующей
   like: box => { if (!engine.track) return; if (!$('#fLike').classList.contains('on')) $('#fLike').click(); const h = document.createElement('div'); h.className = 'bigheart'; h.innerHTML = '<svg><use href="#i-heart"/></svg>'; box.append(h); setTimeout(() => h.remove(), 900); } });
 function setLayout() {
@@ -4539,7 +4549,9 @@ setupEdgeBack($('#main'), { canBack: () => navStack.length > 0 && !$('#full').cl
 async function boot() {
   // сначала рисуем интерфейс, потом читаем сохранённое — чтобы кнопки работали сразу
   render(); renderTgCard(); paintState(); paintMixChip();
-  registerSW({ onUpdate: () => toast('Новая версия включится при следующем запуске') });
+  registerSW({ onUpdate: () => toast('Новая версия включится при следующем запуске'),
+    // на iPhone приложение неделями не закрывается: включаем новую версию сами, когда человек вернулся после перерыва, а Mix молчит и ничего не открыто
+    idle: () => engine.paused && !layer.childElementCount && !document.activeElement?.matches?.('input, textarea') });
   try {
     Object.assign(settings, await db.get('kv', 'settings') || {});
     // остались только четыре темы: всё прочее (шары, лава, обои…) переключаем на «Стекло»

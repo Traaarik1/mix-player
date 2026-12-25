@@ -9,7 +9,7 @@ let reg = null, reloading = false;
 
 // onUpdate вызывается, когда новая версия скачана, пока приложение открыто.
 // Без этого ничего страшного: новая версия включится при следующем запуске.
-export async function registerSW({ onUpdate } = {}) {
+export async function registerSW({ onUpdate, idle } = {}) {
   if (!('serviceWorker' in navigator)) return null;
   try {
     const sw = navigator.serviceWorker, hadController = !!sw.controller;
@@ -23,8 +23,12 @@ export async function registerSW({ onUpdate } = {}) {
     });
     sw.addEventListener('controllerchange', () => { if (reloading) location.reload(); });
     let last = Date.now();
+    let away = 0; // когда свернули
+    // не в фоне: перезагрузка там сняла бы кнопки с экрана блокировки
+    const quiet = () => { if (document.hidden) away = Date.now(); else if (away && Date.now() - away > 15 * 60e3 && reg.waiting && hadController && !wantLock && idle?.()) applyUpdate(); };
     document.addEventListener('visibilitychange', () => {
-      if (document.hidden || Date.now() - last < 3600e3) return;
+      quiet();
+      if (document.hidden || Date.now() - last < 600e3) return;
       last = Date.now(); reg.update().catch(() => {});
     });
     return reg;
