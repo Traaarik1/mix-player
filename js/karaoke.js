@@ -230,7 +230,7 @@ function sync(pos) { const run = document.body.classList.contains('playing') && 
 function title() { const t = c.engine.track; if (!t) return; const key = 'title' + t.id + t.title; if (mode === key) return; mode = key; live = -9; const ws = (t.title || 'Без названия').split(/\s+/).filter(Boolean).slice(0, 9).map((w, i) => ({ w, t: i, d: 1 })), r = seed(t.id + 't');
   const can = ['hold', 'slabs', 'board', 'swing', 'note', 'echo'].filter(n => (want(n), has(n)) && S[n].ok(ws.length, 1, ws)); draw(ws, { n: can[Math.floor(r() * can.length)] || 'hold' }, 'title'); c.part('kprev').textContent = ''; }
 // почему вместо строчек стоит название
-function why() { const l = c.lyr(), s = !l ? '' : l.synced?.length ? '' : l.instrumental ? 'Здесь только музыка, слов нет' : l.plain ? 'Слова есть, но без времени. Открой «Текст»' : 'Текст этой песни пока не нашёлся', e = c.part('knxt'); if (e.textContent !== s) e.textContent = s; }
+function why() { const l = c.lyr(), s = !l ? '' : l.synced?.length ? (l.from === 'lastwave' ? 'Текст: Lastwave Lyrics, clashgram.org' : '') : l.instrumental ? 'Здесь только музыка, слов нет' : l.plain ? 'Слова есть, но без времени. Открой «Текст»' : 'Текст этой песни пока не нашёлся', e = c.part('knxt'); if (e.textContent !== s) e.textContent = s; }
 const near = (L, i, s) => { for (i += s; L[i]; i += s) if (L[i].text) return L[i].text; return ''; };
 function setMini(s) { if (s === mini) return; mini = s; const e = c.$('#npArtist'), t = c.engine.track; if (e && t) e.textContent = s || t.artist || ''; }
 

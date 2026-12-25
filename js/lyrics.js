@@ -1,7 +1,7 @@
-// Тексты песен из LRCLIB (бесплатно, без ключа). Синхронный текст приходит в формате LRC.
+// Тексты песен из LRCLIB, а чего там нет, из Lastwave Lyrics (оба бесплатно, без ключа). Синхронный текст приходит в формате LRC.
 // На одну песню там десятки записей от разных людей: с таймкодами и без, от других версий, с переводом вместо текста, со сдвигом на пару секунд.
 // Поэтому берём не первую попавшуюся, а ту, что подходит по длине и с временем которой согласны остальные.
-import { splitVersion, sameArtist, sameTitle, sameVersion, askNames, guestOf } from './names.js';
+import { splitVersion, sameArtist, sameTitle, sameVersion, askNames, guestOf, toLatin } from './names.js';
 
 const API = 'https://lrclib.net/api';
 
@@ -14,6 +14,13 @@ async function get(path, params) {
     if (r.status !== 503 && r.status !== 429 || i === 2) throw new Error('lrclib ' + r.status);
     await new Promise(res => setTimeout(res, 1200 * (i + 1)));
   }
+}
+
+// Lastwave Lyrics: отвечает в том же виде, что и LRCLIB. По их правилам программа называет себя, а рядом с текстом стоит ссылка на них
+async function lastwave(title, artist, duration) {
+  const r = await fetch('https://clashgram.org/api/get?' + new URLSearchParams({ track_name: title, artist_name: artist, ...(duration ? { duration: Math.round(duration) } : {}) }), { headers: { 'X-Client-ID': 'Mix' }, signal: AbortSignal.timeout(8000) });
+  if (r.status === 404) return []; if (!r.ok) throw new Error('lastwave ' + r.status);
+  const x = await r.json(); return x?.trackName ? [{ ...x, id: 'lw' + x.id, from: 'lastwave' }] : [];
 }
 
 export function parseLRC(lrc) {
@@ -114,6 +121,7 @@ function usualLength(recs) {
 }
 const stretch = (lines, k) => lines.map(l => ({ ...l, t: l.t * k, ...(l.words ? { words: l.words.map(w => ({ ...w, t: w.t * k })) } : {}) }));
 
+const src = x => x.from ? { from: x.from } : {};
 // list — записи LRCLIB, want: { title, artist, duration } → { synced, plain, sure } | { instrumental } | null
 export function pickLyrics(list, want) {
   const D = +want.duration || 0, mine = splitVersion(want.title).kinds, ids = new Set();
@@ -125,7 +133,7 @@ export function pickLyrics(list, want) {
   const own = recs.filter(r => sameVersion(r.name, want.title)), timed = own.filter(r => r.lines);
   const slow = mine.includes('slowed'), fast = mine.includes('sped');
   const near = timed.filter(r => !D || r.dur && Math.abs(r.dur - D) <= 6);
-  if (near.length) { const b = vote(timed, D); return { synced: b.lines, plain: b.plain, sure: b.gap <= 2.1 && b.votes > 2 && b.trust >= .6 }; }
+  if (near.length) { const b = vote(timed, D); return { synced: b.lines, plain: b.plain, ...src(b.x), sure: b.gap <= 2.1 && b.votes > 2 && b.trust >= .6 }; }
   // Нужной длины нет, но записи разной длины поют в одно и то же время: значит, отличается только хвост песни, и время подойдёт. У slowed другая длина — это другая скорость
   if (timed.length > 2 && slow === fast) { const b = vote(timed, 0); if (b.votes > 2 && b.trust >= .7 && b.spread >= 5 && D > b.lines.findLast(l => l.text).t) return { synced: b.lines, plain: b.plain, sure: false }; }
   // замедленная или ускоренная версия: слова те же, а время растянуто во столько раз, во сколько отличается длина
@@ -138,7 +146,7 @@ export function pickLyrics(list, want) {
   const words = r => r.plain.length > 20, gap = r => D && r.dur ? Math.abs(r.dur - D) : 99;
   const text = (own.some(words) ? own : recs).filter(words).sort((a, b) => gap(a) - gap(b))[0];
   if (mine.includes('inst') || !text && own.some(r => r.x.instrumental)) return { instrumental: true };
-  return text ? { synced: null, plain: text.plain, sure: false } : null;
+  return text ? { synced: null, plain: text.plain, ...src(text.x), sure: false } : null;
 }
 
 // Возвращает { synced, plain } | { instrumental } | { none }. partial — часть запросов не ответила, стоит спросить ещё раз.
@@ -146,6 +154,7 @@ export function pickLyrics(list, want) {
 export async function findLyrics({ title, artist, duration }, { textOnly = false } = {}) {
   const v = splitVersion(title), who = artist || guestOf(title) ? askNames(artist || guestOf(title)) : [''], list = []; let failed = 0, asked = 0;
   const ask = (path, params) => { asked++; return get(path, params).then(l => { list.push(...l); }, e => { failed++; console.warn('lyrics', e.message); }); };
+  const other = !artist ? [] : [[toLatin(who[0]), v.base], [who[0], toLatin(v.base)], [toLatin(who[0]), toLatin(v.base)]].filter(x => x[0] && x[1]).map(x => x.join(' '));
   const want = { title, artist, duration }, enough = p => p && (p.instrumental || p.sure || textOnly && p.plain), done = p => { const { sure, ...out } = p; return out; };
   const steps = [
     // поиск отдаёт не больше 20 записей, и нужной длины среди них может не быть: её спрашиваем отдельно
@@ -155,11 +164,15 @@ export async function findLyrics({ title, artist, duration }, { textOnly = false
     ...who.slice(1).map(a => () => ask('search', { track_name: v.base, artist_name: a })),
     // только что добавленную запись LRCLIB находит не по любому запросу: пробуем ещё «название артист», но только если текста со временем пока нет
     ...(who[0] ? who.slice(0, 2).map(a => () => best?.synced ? null : ask('search', { q: `${v.base} ${a}` })) : []),
+    // запись под другим написанием: «Guf» вместо «Гуф», «Zvezda» вместо «Звезда». Чужое отсеет сверка артиста, она буквы сравнивает по звучанию
+    ...(artist ? [() => best ? null : ask('search', { q: v.base }), ...other.map(q => () => best ? null : ask('search', { q })), () => best ? null : ask('search', { q: who[0] })] : []),
   ];
   let best = null;
   for (const step of steps) { await step(); best = pickLyrics(list, want); if (enough(best)) return done(best); }
   if (failed === asked) throw new Error('lrclib не отвечает');
   const part = failed ? { partial: true } : {};
+  // пустая китайская заглушка «песня без слов» текстом не считается
+  if (artist && !best?.synced && !best?.instrumental && !(textOnly && best)) try { list.push(...(await lastwave(v.base, who[0], duration)).filter(x => !/纯音乐/.test(x.plainLyrics || ''))); best = pickLyrics(list, want); } catch (e) { console.warn('lyrics', e.message); }
   if (best) return { ...done(best), ...part };
   // запасной бесплатный источник: lyrics.ovh (только текст, без таймингов)
   if (artist) try {

@@ -90,6 +90,9 @@ export function askNames(artist) {
 }
 // Гости, подписанные в самом названии: «Windows (feat. Big Baby Tape)» → «Big Baby Tape». Если артист не указан, это единственная зацепка
 export const guestOf = title => cleanTag(/(?:^|[\s([])(?:feat|ft)\.?\s+([^)\]]+)/i.exec(String(title || ''))?.[1] || '');
+// «Гуф» в базах бывает подписан «Guf», а поиск там буквы не переводит: для запроса пишем имя латиницей. null, если переводить нечего
+const LAT = { а: 'a', б: 'b', в: 'v', г: 'g', д: 'd', е: 'e', ё: 'e', ж: 'zh', з: 'z', и: 'i', й: 'y', к: 'k', л: 'l', м: 'm', н: 'n', о: 'o', п: 'p', р: 'r', с: 's', т: 't', у: 'u', ф: 'f', х: 'h', ц: 'ts', ч: 'ch', ш: 'sh', щ: 'sch', ъ: '', ы: 'y', ь: '', э: 'e', ю: 'yu', я: 'ya', і: 'i', ї: 'i', є: 'e', ґ: 'g' };
+export const toLatin = s => { const a = String(s || ''), b = a.toLowerCase().replace(/[а-яёіїєґ]/g, c => LAT[c]); return b === a.toLowerCase() ? null : b; };
 export function sameArtist(a, b) {
   const x = [...namesOf(a).keys()], y = [...namesOf(b).keys()];
   if (x.some(p => y.some(q => p === q || near(p, q)))) return true;

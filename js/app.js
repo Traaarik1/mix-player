@@ -3024,13 +3024,14 @@ async function chanQueue() {
 // ---------- текст песни ----------
 let lyricsOn = false, lyr = null, lyrFor = null, lyrLine = -1, lyLines = [], lySpans = null;
 const lyView = lyricScroller($('#lyrics'), $('#lyBack'), { busy: () => !!layer.firstElementChild || !!String(getSelection()) });
-const LY_V = 3, lyDur = t => t.duration || t.bounds?.d || 0; // LY_V растёт, когда подбор текста стал точнее: сохранённые тексты Mix подберёт заново
+const LY_V = 4, lyDur = t => t.duration || t.bounds?.d || 0; // LY_V растёт, когда подбор текста стал точнее: сохранённые тексты Mix подберёт заново
 const lyNeed = t => t.artist ? 2 : 3; // в версии 3 изменился только подбор для песен без артиста: раньше им доставался текст любой песни с тем же названием
 // К новым песням тексты появляются в первые дни, поэтому про недавно добавленные спрашиваем чаще
 const justAdded = t => Date.now() - (t.addedAt || 0) < 30 * 864e5;
 // Сохранённый текст пора спросить ещё раз: подобран по-старому или под другую длину, либо без таймкодов, а с тех пор их могли добавить
 function lyStale(d, t) {
   if ((d.v || 0) < lyNeed(t) || lyDur(t) && Math.abs((d.dur || 0) - lyDur(t)) > 2) return true;
+  if (!d.synced && !d.instrumental && (d.v || 0) < 4) return true; // в версии 4 ищем и под другим написанием имени: у кого текста не было, спросим сразу
   return !d.synced && !d.instrumental && Date.now() - (d.at || 0) > (d.partial ? 10 * 60e3 : justAdded(t) ? 3 * 36e5 : 4 * 864e5);
 }
 const lyWords = d => d?.synced ? d.synced.map(l => l.text).join('\n') : d?.plain || '';
@@ -3055,6 +3056,7 @@ async function loadLyrics(force) {
   if (!here()) return;
   lyr = data; if (changed || old.none) { peekLine = -4; paintLyrics(); } // -4: строки под обложкой тоже перерисовать
 }
+const lySrc = () => lyr?.from === 'lastwave' ? 'Текст: <a href="https://clashgram.org" target="_blank" rel="noopener">Lastwave Lyrics</a>' : 'Текст: LRCLIB';
 function paintLyrics(state) {
   const el = $('#lyrics'), msg = s => `<div class="msg">${s}</div>`;
   el.classList.remove('plain'); lyrLine = -1; lySpans = null;
@@ -3063,8 +3065,8 @@ function paintLyrics(state) {
   else if (state === 'error') el.innerHTML = msg('Сервис текстов сейчас не отвечает. Попробуй чуть позже.');
   else if (!lyr || lyr.none) el.innerHTML = msg(engine.track && justAdded(engine.track) ? 'Текста этой песни пока нет в базе. Mix проверит ещё раз сам.' : 'Текста этой песни пока нет в базе.');
   else if (lyr.instrumental) el.innerHTML = msg('Это инструментальный трек, слов нет.');
-  else if (lyr.synced) el.innerHTML = lyr.synced.map((l, i) => `<p data-t="${l.t}"${l.text ? '' : ' class="gap"'}>${l.text ? esc(l.text) : '•••'}</p>`).join('') + '<div class="src">Удерживай строчку, чтобы добавить её в профиль. Текст: LRCLIB</div>';
-  else { el.classList.add('plain'); el.innerHTML = lyr.plain.split('\n').map(s => `<p>${esc(s) || '&nbsp;'}</p>`).join('') + '<div class="src">Текст без привязки ко времени. Источник: LRCLIB</div>'; }
+  else if (lyr.synced) el.innerHTML = lyr.synced.map((l, i) => `<p data-t="${l.t}"${l.text ? '' : ' class="gap"'}>${l.text ? esc(l.text) : '•••'}</p>`).join('') + '<div class="src">Удерживай строчку, чтобы добавить её в профиль. ' + lySrc() + '</div>';
+  else { el.classList.add('plain'); el.innerHTML = lyr.plain.split('\n').map(s => `<p>${esc(s) || '&nbsp;'}</p>`).join('') + '<div class="src">Текст без привязки ко времени. ' + lySrc() + '</div>'; }
   lyLines = [...el.querySelectorAll('p')];
   lyView.reset();
   addTranslation();
@@ -4523,7 +4525,7 @@ document.addEventListener('visibilitychange', () => { if (document.hidden) saveR
 setTimeout(async () => { news = await db.get('kv', 'news3').catch(() => null) || news; renderNav(); setTimeout(newsHunt, 20000); }, 1500);
 setInterval(() => newsHunt(), 3 * 36e5);
 setTimeout(async () => { const l = await db.get('kv', 'lyidx').catch(() => null); if (l) lyIndex = new Map(l);
-  if (l && settings.lyIdxV !== 1) { for (const id of lyIndex.keys()) if (!tracks.get(id)?.artist) lyIndex.delete(id); await db.put('kv', 'lyidx', [...lyIndex]).catch(() => {}); settings.lyIdxV = 1; saveSettings(); } // песням без артиста доставались чужие слова
+  if (l && settings.lyIdxV !== 2) { for (const [id, x] of [...lyIndex]) if (!x || settings.lyIdxV !== 1 && !tracks.get(id)?.artist) lyIndex.delete(id); await db.put('kv', 'lyidx', [...lyIndex]).catch(() => {}); settings.lyIdxV = 2; saveSettings(); } // песням без артиста доставались чужие слова
   setTimeout(lyricsHunt, 30000); }, 2000);
 setInterval(() => lyricsHunt(), 30 * 60e3);
 function goBack() {
