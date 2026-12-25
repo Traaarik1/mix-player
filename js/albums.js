@@ -86,7 +86,7 @@ export function applyRelease(t, rel, now = Date.now()) {
   else if (told && (!name || ['single', 'compile'].includes(rel.kind))) name = told; // в каталоге только сингл или сборник, а файл знает альбом
   else if (!rel && t.album && !trashAlbum(t.album, t.artist) && !own.includes(albumKeyOf(t.album))) name = t.album; // проверить не по чему — оставляем, как было
   const found = !!rel?.album && albumKeyOf(name) === albumKeyOf(rel.album);
-  for (const k of ALBUM_FIELDS) delete t[k];
+  if (rel || name !== t.album) for (const k of ALBUM_FIELDS) delete t[k]; // каталог промолчал, а альбом прежний: что знали о нём, не забываем
   t.album = name;
   if (found) { t.albumArtist = rel.albumArtist || ''; t.albumId = rel.albumId || null; t.albumTotal = rel.albumTotal || 0; t.trackNo = rel.trackNo || 0; }
   return albumKeyOf(t.album) !== was;

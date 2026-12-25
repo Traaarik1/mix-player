@@ -2496,10 +2496,21 @@ async function addFiles(files) {
 let hunting = false, huntAgain = 0;
 const artWait = new Map(), artFails = new Map(); // картинка не загрузилась: до этого времени трек не трогаем
 // Обложка того же альбома уже стоит у соседа: берём её сразу, без сети
+const lead = t => normKey(artistParts(t.albumArtist || t.artist || '')[0]?.name || '');
+const sameAlbum = (a, b) => a.albumId && a.albumId === b.albumId || !!a.album && !!lead(a) && albumKeyOf(a.album) === albumKeyOf(b.album || '') && lead(a) === lead(b);
 async function twinCover(t) {
-  if (!t.albumId) return null;
-  for (const x of tracks.values()) if (x !== t && x.albumId === t.albumId && x.cover && x.coverOriginal && x.fixedBy !== 'manual') { const b = await db.get('covers', x.id); if (b) return b; }
+  if (!t.album) return null;
+  for (const x of tracks.values()) if (x !== t && x.cover && x.coverOriginal && x.fixedBy !== 'manual' && sameAlbum(t, x)) { const b = await db.get('covers', x.id); if (b) return b; }
   return null;
+}
+// Альбом у трека записан, а обложки нет: что бы ни ответил каталог, берём её у соседей по альбому
+async function fillFromAlbum() {
+  for (const t of [...tracks.values()]) {
+    if (t.cover || t.art || !t.album || t.previewOnly) continue;
+    const b = await twinCover(t); if (!b || t.cover || !tracks.has(t.id)) continue;
+    t.coverOriginal = true; if (t.verified) t.artChecked = true; delete t.artNone;
+    await setCover(t, b);
+  }
 }
 // Раньше сорвавшаяся загрузка считалась ответом «обложки нет», и трек оставался с буквой. Такие ищем снова
 const artLost = t => t.verified && t.artChecked && !t.cover && !t.previewOnly && Date.now() - (t.artNone || 0) > (Date.now() - (t.addedAt || 0) < 45 * 864e5 ? 1 : 14) * 864e5;
@@ -2541,6 +2552,7 @@ async function coverHunt() {
   hunting = true;
   try {
     for (;;) {
+      await fillFromAlbum();
       if (!navigator.onLine) break;
       // сначала треки совсем без обложки, потом перепроверка альбомов у остальных
       const list = [engine.track, ...order.map(id => tracks.get(id))].filter(x => x && tracks.has(x.id)); // играющий первым
@@ -4550,6 +4562,7 @@ async function boot() {
   db.persist();
   if (tgCfg?.session && tgCfg.chatId && navigator.onLine) { startSync(); if ([...tracks.values()].some(t => t.chanPending)) chanQueue(); }
   setTimeout(yearAuto, 1200);
+  fillFromAlbum().catch(e => console.warn('twins', e));
   identHunt();
   tempoHunt();
 }
