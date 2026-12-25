@@ -1,5 +1,5 @@
 // Свайпы на телефоне: большой плеер закрывается вниз, обложка листает треки, мини-плеер открывается вверх.
-const IGNORE = 'button, input, select, a, .track, .ptr, .vdeck, .lyrics, .menu, .pop';
+const IGNORE = 'button, input, select, a, .track, .ptr, .vdeck, .kstage, .lyrics, .menu, .pop'; // .vdeck и .kstage сами разбирают жесты: иначе один свайп листает дважды
 
 function drag(el, { onMove, onEnd, ignore = IGNORE }) {
   let s = null;

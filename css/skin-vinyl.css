@@ -168,5 +168,5 @@ html body #full .pmlib { display: inline-flex !important; align-items: center; g
 html body #full .pmlib svg { width: 23px; height: 23px; fill: currentColor; } html body #full .pmlib:active { transform: scale(.97); }
 @media (max-width: 999px) and (max-height: 480px) { html body #full .pmlib { top: 14px; left: auto; right: calc(20px + env(safe-area-inset-right)); } #full .vname { padding-right: 160px; } }
 @media (min-width: 1000px) { html body #full .pmlib { top: 24px; left: auto; right: 32px; height: 52px; padding: 0 24px 0 20px; font-size: 17px; } }
-html.cut:has(#full.open) { background: var(--vb) !important; } html.cut #full::after { display: none; }
+html.cut:has(#full.open), html.cut:has(#full.open) body { background: var(--vb) !important; } html.cut #full::after { display: none; }
 html body.pmode .app { background: var(--vd) !important; } html body { --acc: var(--vl) !important; }

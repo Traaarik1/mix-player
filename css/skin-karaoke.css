@@ -164,7 +164,7 @@ html body #full .pmlib { display: inline-flex !important; align-items: center; g
   html body #full .pmlib { top: 26px; right: 32px; height: 52px; padding: 0 22px 0 18px; font-size: 17px; } body.pmode.libshut #full { --libw: 0px; } body.pmode .app { border-left: 0; box-shadow: none; backdrop-filter: none; }
 }
 @media (min-width: 1000px) and (max-width: 1500px) { body:not(.libshut) #full .kctl { padding-right: 0; } body:not(.libshut) #full .kfoot { position: static; margin: 6px -8px 0; justify-content: flex-start; } }
-html.cut:has(#full.open) { background: var(--kb) !important; } html.cut #full::after { display: none; }
+html.cut:has(#full.open), html.cut:has(#full.open) body { background: var(--kb) !important; } /* полосу под страницей iPhone красит цветом body */ html.cut #full::after { display: none; }
 
 /* ---------- библиотека: афиша, крупные узкие названия ---------- */
 body .main { text-shadow: none !important; } html body h1#viewTitle { font: 900 56px/.95 "K Sofia", var(--ui) !important; text-transform: uppercase; letter-spacing: 0 !important; } html body h1#viewTitle .sub { text-transform: none; margin-top: 6px; } @media (max-width: 760px) { html body h1#viewTitle { font-size: 46px !important; } }

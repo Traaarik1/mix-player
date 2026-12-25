@@ -777,6 +777,7 @@ body:not(.playing) .stack { transform: none; }
 @media (max-width: 1320px) and (min-width: 901px) { :where(body:not(.pmode)) #miniBtn { display: none; } }
 
 .row { touch-action: pan-y; }
+#bar .np { touch-action: none; } /* иначе браузер забирает свайп по мини-плееру себе */
 .row.swiping { background: var(--velvet-2); box-shadow: -120px 0 0 var(--accent); }
 .row.swiping.armed { box-shadow: -120px 0 0 var(--amber); }
 

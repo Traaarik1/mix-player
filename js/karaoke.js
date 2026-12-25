@@ -281,7 +281,7 @@ function move(e) {
 let tapAt = 0;
 function drop(e, cancel) {
   if (!drag || e.pointerId !== drag.id) return; const d = drag; drag = null; box.style.translate = '';
-  if (d.ax === 'y') { closeList(); if (d.rows) { c.commit(cancel || d.k == null ? null : Math.max(0, d.rows[d.k][0].t - .05)); mode = ''; tick(c.engine.position, c.engine.duration, true); } return; }
+  if (d.ax === 'y') { closeList(); if (d.rows) { c.commit(cancel || d.k == null ? null : Math.max(0, d.rows[d.k][0].t - .05)); mode = ''; tick(c.engine.position, c.engine.duration, true); } else if (!cancel && e.clientY - d.y > 130) c.$('#closeFull').click(); return; } // текста нет: тянуть нечего, значит, человек закрывает плеер
   if (d.ax === 'x') { const dx = e.clientX - d.x; if (!cancel && Math.abs(dx) > 60) c[dx < 0 ? 'next' : 'prev'](); return; }
   if (!cancel) { const n = Date.now(); if (n - tapAt < 340) { tapAt = 0; c.like(box); } else tapAt = n; }
 }
