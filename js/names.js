@@ -88,6 +88,8 @@ export function askNames(artist) {
   const full = String(artist || ''), one = [...namesOf(full).values()].filter(n => n !== full).slice(0, 2);
   return /[,;]/.test(full) ? [...one, full] : [full, ...one];
 }
+// Гости, подписанные в самом названии: «Windows (feat. Big Baby Tape)» → «Big Baby Tape». Если артист не указан, это единственная зацепка
+export const guestOf = title => cleanTag(/(?:^|[\s([])(?:feat|ft)\.?\s+([^)\]]+)/i.exec(String(title || ''))?.[1] || '');
 export function sameArtist(a, b) {
   const x = [...namesOf(a).keys()], y = [...namesOf(b).keys()];
   if (x.some(p => y.some(q => p === q || near(p, q)))) return true;

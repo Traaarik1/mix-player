@@ -1,7 +1,7 @@
 // Тексты песен из LRCLIB (бесплатно, без ключа). Синхронный текст приходит в формате LRC.
 // На одну песню там десятки записей от разных людей: с таймкодами и без, от других версий, с переводом вместо текста, со сдвигом на пару секунд.
 // Поэтому берём не первую попавшуюся, а ту, что подходит по длине и с временем которой согласны остальные.
-import { splitVersion, sameArtist, sameTitle, sameVersion, askNames } from './names.js';
+import { splitVersion, sameArtist, sameTitle, sameVersion, askNames, guestOf } from './names.js';
 
 const API = 'https://lrclib.net/api';
 
@@ -67,6 +67,19 @@ function readRecord(x, want) {
   return { x, name, dur, lines: said.length > 1 && said.at(-1).t > said[0].t ? lines : null, plain, cyr: cyr(plain) };
 }
 
+// Артист не подписан. Одного названия мало: «Windows» есть у двух десятков групп, и чужой текст хуже, чем никакого.
+// Верим записям с гостем из названия и близкой длиной, а без гостя — только если почти все записи с таким названием, в том числе нашей длины, у одного артиста
+function trusted(recs, title, D) {
+  if (!D) return [];
+  const guest = guestOf(title), gap = r => r.dur ? Math.abs(r.dur - D) : 99;
+  if (guest) return recs.filter(r => sameArtist(r.x.artistName, guest) && gap(r) <= 6);
+  const near = recs.filter(r => gap(r) <= 2), by = r => recs.filter(x => sameArtist(x.x.artistName, r.x.artistName));
+  const his = near.map(by).reduce((a, b) => b.length > a.length ? b : a, []), nearHis = near.filter(r => his.includes(r));
+  if (!his.length || nearHis.length < near.length * .75) return [];
+  const short = bare(title).split(/\s+/).length < 2;
+  return his.length >= (short ? 3 : 1) && his.length >= recs.length * (short ? .8 : .6) ? his : [];
+}
+
 // чем ближе длина записи к длине нашего файла, тем больше ей веры. Числа подобраны на 600 записях: tests/lyr-eval.mjs
 const closeness = gap => gap <= .6 ? 1.5 : gap <= 1.1 ? 1 : gap <= 2.1 ? .5 : gap <= 3.1 ? .2 : gap <= 6 ? .1 : .05;
 
@@ -105,6 +118,7 @@ const stretch = (lines, k) => lines.map(l => ({ ...l, t: l.t * k, ...(l.words ? 
 export function pickLyrics(list, want) {
   const D = +want.duration || 0, mine = splitVersion(want.title).kinds, ids = new Set();
   let recs = list.filter(x => x && !ids.has(x.id) && ids.add(x.id)).map(x => readRecord(x, want)).filter(Boolean);
+  if (!want.artist) recs = trusted(recs, want.title, D);
   // перевод или запись латиницей вместо настоящего текста: оставляем ту азбуку, на которой записей больше
   const c = recs.filter(r => r.cyr).length, l = recs.filter(r => r.cyr === false).length;
   if (c && l) { const ru = c * 2 >= l; recs = recs.filter(r => r.cyr == null || r.cyr === ru); }
@@ -130,7 +144,7 @@ export function pickLyrics(list, want) {
 // Возвращает { synced, plain } | { instrumental } | { none }. partial — часть запросов не ответила, стоит спросить ещё раз.
 // textOnly — нужны только слова (поиск по строчке): хватит первого ответа
 export async function findLyrics({ title, artist, duration }, { textOnly = false } = {}) {
-  const v = splitVersion(title), who = artist ? askNames(artist) : [''], list = []; let failed = 0, asked = 0;
+  const v = splitVersion(title), who = artist || guestOf(title) ? askNames(artist || guestOf(title)) : [''], list = []; let failed = 0, asked = 0;
   const ask = (path, params) => { asked++; return get(path, params).then(l => { list.push(...l); }, e => { failed++; console.warn('lyrics', e.message); }); };
   const want = { title, artist, duration }, enough = p => p && (p.instrumental || p.sure || textOnly && p.plain), done = p => { const { sure, ...out } = p; return out; };
   const steps = [
@@ -139,6 +153,8 @@ export async function findLyrics({ title, artist, duration }, { textOnly = false
     () => ask('search', { q: `${who[0]} ${v.base}${v.tag ? ' ' + v.tag : ''}`.trim() }),
     ...(v.tag ? [() => ask('search', { q: `${who[0]} ${v.base}`.trim() })] : []),
     ...who.slice(1).map(a => () => ask('search', { track_name: v.base, artist_name: a })),
+    // только что добавленную запись LRCLIB находит не по любому запросу: пробуем ещё «название артист», но только если текста со временем пока нет
+    ...(who[0] ? who.slice(0, 2).map(a => () => best?.synced ? null : ask('search', { q: `${v.base} ${a}` })) : []),
   ];
   let best = null;
   for (const step of steps) { await step(); best = pickLyrics(list, want); if (enough(best)) return done(best); }

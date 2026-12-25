@@ -95,6 +95,9 @@ async function loadFresh(artist, k, days) {
 // Точный поиск: артист и название по отдельности
 export const findDeezer = (artist, title, limit = 25) => searchDeezer(`artist:"${String(artist).replace(/"/g, ' ')}" track:"${String(title).replace(/"/g, ' ')}"`, limit);
 
+// Все, кто записан на песне: в поиске Deezer виден только первый
+export const deezerArtists = async id => ((await jsonp(`https://api.deezer.com/track/${id}?x=1`))?.contributors || []).map(x => x.name).filter(Boolean);
+
 // Весь трек-лист альбома: чтобы показать, каких песен не хватает
 async function deezerAlbum(id) {
   const a = await jsonp(`https://api.deezer.com/album/${id}?x=1`);

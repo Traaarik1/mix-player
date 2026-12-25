@@ -7,7 +7,7 @@ import { findLyrics } from './lyrics.js';
 import { lyricScroller } from './lyscroll.js';
 import { withTimeout, withStall, netError } from './net.js';
 import { identify, findCover, fit, readings, scoreCandidate, sameName, IDENT_VER } from './identify.js';
-import { albumKeyOf, albumName, cleanArtist, cleanName, cleanTag, cleanTitle, splitArtist, officialName, parseFileName, sameSong, trashAlbum } from './names.js';
+import { albumKeyOf, albumName, cleanArtist, cleanName, cleanTag, cleanTitle, guestOf, splitArtist, officialName, parseFileName, sameSong, trashAlbum } from './names.js';
 import { findRelease } from './release.js';
 import { applyRelease, clearAlbum, findAlbum, genreOf, groupAlbums, needsAlbum, tagAlbumOf } from './albums.js';
 import { buildTaste, nextWave, artistParts, creditsOf, soloArtists, sameTrack, analyzeAudio, normKey, artistAliases } from './wave.js';
@@ -3024,12 +3024,13 @@ async function chanQueue() {
 // ---------- текст песни ----------
 let lyricsOn = false, lyr = null, lyrFor = null, lyrLine = -1, lyLines = [], lySpans = null;
 const lyView = lyricScroller($('#lyrics'), $('#lyBack'), { busy: () => !!layer.firstElementChild || !!String(getSelection()) });
-const LY_V = 2, lyDur = t => t.duration || t.bounds?.d || 0; // LY_V растёт, когда подбор текста стал точнее: сохранённые тексты Mix подберёт заново
+const LY_V = 3, lyDur = t => t.duration || t.bounds?.d || 0; // LY_V растёт, когда подбор текста стал точнее: сохранённые тексты Mix подберёт заново
+const lyNeed = t => t.artist ? 2 : 3; // в версии 3 изменился только подбор для песен без артиста: раньше им доставался текст любой песни с тем же названием
 // К новым песням тексты появляются в первые дни, поэтому про недавно добавленные спрашиваем чаще
 const justAdded = t => Date.now() - (t.addedAt || 0) < 30 * 864e5;
 // Сохранённый текст пора спросить ещё раз: подобран по-старому или под другую длину, либо без таймкодов, а с тех пор их могли добавить
 function lyStale(d, t) {
-  if (d.v !== LY_V || lyDur(t) && Math.abs((d.dur || 0) - lyDur(t)) > 2) return true;
+  if ((d.v || 0) < lyNeed(t) || lyDur(t) && Math.abs((d.dur || 0) - lyDur(t)) > 2) return true;
   return !d.synced && !d.instrumental && Date.now() - (d.at || 0) > (d.partial ? 10 * 60e3 : justAdded(t) ? 3 * 36e5 : 4 * 864e5);
 }
 const lyWords = d => d?.synced ? d.synced.map(l => l.text).join('\n') : d?.plain || '';
@@ -3038,7 +3039,7 @@ async function loadLyrics(force) {
   if (!force && lyrFor === t.id) return;
   lyrFor = t.id; lyr = null; paintLyrics('loading');
   const key = 'ly:' + t.id, sig = t.title + '|' + t.artist, here = () => lyrFor === t.id && t.title + '|' + t.artist === sig;
-  const saved = await db.get('kv', key), old = saved?.sig === sig ? saved : null;
+  const saved = await db.get('kv', key), old = saved?.sig === sig && (t.artist || saved.v >= 3) ? saved : null;
   if (!here()) return;
   if (old) { lyr = old; paintLyrics(); if (!navigator.onLine || !lyStale(old, t)) return; } // старый текст виден сразу, новый заменит его, когда найдётся
   else if (!navigator.onLine) { paintLyrics('offline'); lyrFor = null; return; }
@@ -4521,7 +4522,9 @@ addEventListener('pagehide', saveResume);
 document.addEventListener('visibilitychange', () => { if (document.hidden) saveResume(); });
 setTimeout(async () => { news = await db.get('kv', 'news3').catch(() => null) || news; renderNav(); setTimeout(newsHunt, 20000); }, 1500);
 setInterval(() => newsHunt(), 3 * 36e5);
-setTimeout(async () => { const l = await db.get('kv', 'lyidx').catch(() => null); if (l) lyIndex = new Map(l); setTimeout(lyricsHunt, 30000); }, 2000);
+setTimeout(async () => { const l = await db.get('kv', 'lyidx').catch(() => null); if (l) lyIndex = new Map(l);
+  if (l && settings.lyIdxV !== 1) { for (const id of lyIndex.keys()) if (!tracks.get(id)?.artist) lyIndex.delete(id); await db.put('kv', 'lyidx', [...lyIndex]).catch(() => {}); settings.lyIdxV = 1; saveSettings(); } // песням без артиста доставались чужие слова
+  setTimeout(lyricsHunt, 30000); }, 2000);
 setInterval(() => lyricsHunt(), 30 * 60e3);
 function goBack() {
   const p = navStack.pop(); if (!p) return false;
@@ -4574,6 +4577,7 @@ async function boot() {
       // старый поиск часто не находил русские треки: проверяем их заново
       if (!t.verified && t.ident && t.ident.v !== IDENT_VER) delete t.ident;
       else if (retryName(t)) delete t.ident; // каталоги пополняются
+      else if (settings.guestV !== 1 && !t.verified && !t.artist && guestOf(t.title) && ['none', 'found'].includes(t.ident?.status)) delete t.ident; // артиста теперь находим и по гостю из названия
       if (redo && t.fixedBy !== 'manual' && t.ident?.status !== 'kept' && !t.previewOnly) {
         // раньше хватало похожего звука (тот же бит, концертная запись), чтобы сменить песню. Такие возвращаем и ищем заново
         if (t.orig && t.sound?.st === 'ok' && !(t.sound.s >= SAME) && !sameSong(t.orig, t, 999)) { delete t.conf; delete t.sound; undoGuess(t); }
@@ -4599,6 +4603,7 @@ async function boot() {
     if (resetFix) { settings.fixReset = 1; saveSettings(); }
     if (retidy) { settings.tidyV = 1; saveSettings(); }
     if (recheck) { settings.acoustRecheck = 3; saveSettings(); }
+    if (settings.guestV !== 1) { settings.guestV = 1; saveSettings(); }
     if (redo) { settings.identRedo = IDENT_VER; saveSettings(); }
   } catch (e) {
     window.__mixErr?.('Не открывается хранилище: ' + e.message + '. Без него плеер не сможет сохранять музыку.');

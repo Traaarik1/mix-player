@@ -1,8 +1,8 @@
 // Определяем, что это за трек: как песня называется и кто её поёт. По звуку (AcoustID, AudD) и по написанному (каталоги).
 // С какого она альбома, решает release.js; сравнение имён и чистка мусора — в names.js.
-import { freshTracks, searchItunes, searchDeezer, findDeezer } from './covers.js';
+import { freshTracks, searchItunes, searchDeezer, findDeezer, deezerArtists } from './covers.js';
 import { artistParts, normKey } from './wave.js';
-import { askNames, cleanArtist, cleanName, cleanTag, cleanTitle, parseFileName, isJunkName, splitVersion, sameTitle, sameArtist, sameVersion, sameSong, officialName, near } from './names.js';
+import { askNames, cleanArtist, cleanName, cleanTag, cleanTitle, parseFileName, isJunkName, guestOf, splitVersion, sameTitle, sameArtist, sameVersion, sameSong, officialName, near } from './names.js';
 import { mb } from './release.js';
 export { cleanName, cleanTag, parseFileName };
 
@@ -153,6 +153,13 @@ export async function identify(t, blob, key, { audd, around = [] } = {}) {
     if (who && consider(r, await quiet(findDeezer(who, base(r.title))))) return done(best, r, 1, true);
     if (consider(r, await quiet(searchDeezer(`${who} ${r.title}`.trim(), 15)))) return done(best, r, 1, true);
   }
+  // Артист не подписан, но в названии есть гость: «Windows (feat. Big Baby Tape)». Ищем у гостя песню с тем же названием и длиной и смотрим, с кем он её записал
+  const guest = rs.some(r => r.artist && r.from !== 'swap') ? '' : guestOf(t.title);
+  if (guest) for (const r of rs.filter(r => r.duration && !r.artist)) for (const who of askNames(guest)) {
+    const c = [...await quiet(findDeezer(who, base(r.title))), ...await quiet(searchDeezer(`${who} ${base(r.title)}`, 15))].find(c => sameTitle(r.title, c.title) && sameVersion(r.title, c.title) && sameArtist(c.artist, who) && Math.abs(r.duration - c.duration) <= 6);
+    const all = c ? await quiet(deezerArtists(c.dzId)) : [], main = all.filter(n => !sameArtist(n, guest));
+    if (main.length) { const artist = [...main, ...all.filter(n => !main.includes(n))].join(', '); return done({ ...c, artist }, { ...r, artist }, .97, true); }
+  }
   // Песня с только что вышедшего альбома: в поиске её ещё нет, а в списке релизов артиста уже есть
   for (const r of rs) if (r.artist && r.from !== 'swap') for (const who of askNames(r.artist).slice(0, 2)) if (consider(r, await quiet(freshTracks(who)))) return done(best, r, 1, true);
   // Артист не подписан, но рядом добавлена пачка песен одного артиста: берём, только если на его новом альбоме есть песня с тем же названием и длиной
@@ -176,6 +183,7 @@ export async function identify(t, blob, key, { audd, around = [] } = {}) {
     if (r) return { ...officialName(t, r), album: '', art: r.art || null, preview: r.preview || null, source: 'sound', score: .95, auto: true };
   }
   if ((!best || top < .6) && asked && failed === asked) throw new Error('lrclib недоступен'); // это сбой сервиса, а не «трек не найден»
+  if (guest && best && !sameArtist(best.artist, guest)) return null; // другая песня с тем же названием: гостя на ней нет
   return best && top >= .6 ? done(best, own, top, false) : null; // похоже, но не точно — только предлагаем
 }
 export { sameSong };
