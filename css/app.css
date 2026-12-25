@@ -1553,3 +1553,6 @@ body:not(.hasglass) .full .fullbg .orbs span:nth-child(n+4) { width: 18vmax !imp
 .pfbar i { display: block; height: 100%; border-radius: inherit; background: var(--accent, #fff); }
 /* Волна на телефоне: описание и настройки под кнопкой, а не узким столбиком справа */
 @media (max-width: 900px) { .wavehero { flex-direction: column; align-items: flex-start; } }
+
+.np > .ib { flex: none; } .np > .ttl { min-width: 0; }
+@media (pointer: coarse) { .shelfall { padding: 14px 6px; margin: -14px 0; } }

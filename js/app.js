@@ -2839,7 +2839,7 @@ let listSub = '';
 function paintSub() {
   if (['fix', 'wave', 'wish', 'artists'].includes(view)) return;
   const left = identRunning ? identState.total - identState.done : 0;
-  $('#viewSub').textContent = listSub + (left > 0 ? `. Распознаю названия: осталось ${left}` : '');
+  $('#viewSub').textContent = [listSub, left > 0 ? `Распознаю названия: осталось ${left}` : ''].filter(Boolean).join('. ');
 }
 function renderFix() {
   $('#viewTitle').firstChild.textContent = 'Проверка названий';
@@ -2848,7 +2848,7 @@ function renderFix() {
   const auto = identState.fixed ? `Исправлено само: ${identState.fixed}. ` : '';
   const snd = [...tracks.values()], sLeft = snd.filter(needsSound).length, sOk = snd.filter(t => t.sound?.st === 'ok').length, notDl = snd.filter(t => !t.downloaded && !t.previewOnly).length;
   const albLeft = albumsLeft();
-  $('#viewSub').textContent = auto + (identRunning ? `Распознаю треки: ${identState.done} из ${identState.total}` : found.length ? `Проверь сомнительные: ${found.length}` : '')
+  $('#viewSub').textContent = auto + (identRunning ? `Распознаю треки: ${identState.done} из ${identState.total}.` : found.length ? `Проверь сомнительные: ${found.length}.` : '')
     + ` Сверено по звуку: ${sOk}${sLeft ? `, осталось ${sLeft}` : ''}${notDl ? `. Не скачано: ${notDl}, проверятся после скачивания` : ''}.${albLeft ? ` Уточняю альбомы: осталось ${albLeft}.` : ''}`;
   $('#playAll').hidden = true;
   let bar = $('.fixbar');
@@ -4457,6 +4457,7 @@ setSkinCtx({ engine, coverHTML, hydrateIn,
 function setLayout() {
   skinOff(); // тема возвращает кнопки на место, иначе раскладка их не найдёт
   const classic = settings.skin === 'classic', on = !classic && matchMedia('(min-width: 1000px)').matches;
+  if (classic && document.body.classList.contains('pmode')) $('#full').classList.remove('open'); // сменил тему в настройках: остаёмся в настройках, плеер их не закрывает
   document.body.classList.toggle('pmode', on);
   // телефон: плеер — главный экран, библиотека открывается кнопкой «Библиотека» и закрывается, когда выбрал трек
   const mob = !classic && !on; const was = document.body.classList.contains('pmob');

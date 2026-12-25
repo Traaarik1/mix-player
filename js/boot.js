@@ -45,6 +45,8 @@
   var warn = console.warn;
   console.warn = function () { try { log('warn', [].map.call(arguments, function (x) { return x && x.message ? x.message : typeof x === 'object' ? JSON.stringify(x) : x; }).join(' ')); } catch (e) {} return warn.apply(console, arguments); };
   addEventListener('error', function (e) {
+    // браузер просто перенёс замер размеров на следующий кадр, плееру это не мешает
+    if (/^ResizeObserver loop/.test(e.message || '')) return;
     var el = e.target;
     if (el && el !== window && (el.src || el.href)) {
       // шрифты и картинки не критичны; ломает плеер только скрипт
