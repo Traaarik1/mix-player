@@ -1,5 +1,8 @@
 // Чтение ID3v2-тегов (название, артист, альбом, обложка) прямо из mp3-файла.
 import { joinArtists } from './names.js';
+const SITE = /(?:https?:\/\/|www\.)\S+|[\w-]{2,}\.(?:fm|ru|net|com|org|su|cc|io|me|online|site|pro|info|top|club|xyz|biz|tv|ua|kz|mobi)(?![\p{L}\p{N}])/iu;
+export const hasSite = s => SITE.test(String(s || ''));
+const flat = b => new TextDecoder('latin1').decode(b).replace(/\0/g, '');
 const be32 = (b, o) => (b[o] << 24 | b[o + 1] << 16 | b[o + 2] << 8 | b[o + 3]) >>> 0;
 const syncsafe = (b, o) => (b[o] & 127) << 21 | (b[o + 1] & 127) << 14 | (b[o + 2] & 127) << 7 | (b[o + 3] & 127);
 
@@ -43,7 +46,8 @@ export async function readTags(blob) {
       else if (id === 'TPE1') out.artist = text(body.subarray(1), body[0], true);
       else if (id === 'TALB') out.album = text(body.subarray(1), body[0]);
       else if ((id === 'TDRC' || id === 'TYER') && !out.released) out.released = text(body.subarray(1), body[0]).slice(0, 10);
-      else if (id === 'APIC' && !out.cover) out.cover = picture(body);
+      else if (id === 'APIC' && !out.cover) { out.cover = picture(body); if (SITE.test(flat(body.subarray(12, 90)).split(/ÿØ|PNG/)[0])) out.site = true; }
+      if (!out.site && /^(?:T(?!SSE|ENC|SRC)|W|COMM)/.test(id) && SITE.test(flat(body.subarray(0, 400)))) out.site = true; // сайт, с которого скачали файл, часто оставляет свой адрес
     } catch {}
   }
   return out;

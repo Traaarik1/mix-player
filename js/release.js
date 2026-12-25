@@ -12,7 +12,9 @@ export async function mb(path) {
   const wait = mbLast + 1100 - Date.now();
   mbLast = Math.max(Date.now(), mbLast + 1100);
   if (wait > 0) await new Promise(r => setTimeout(r, wait));
-  const r = await fetch('https://musicbrainz.org/ws/2/' + path + '&fmt=json', { signal: AbortSignal.timeout(15000) });
+  const ask = () => fetch('https://musicbrainz.org/ws/2/' + path + '&fmt=json', { signal: AbortSignal.timeout(15000) });
+  let r = await ask();
+  if (r.status === 503) { mbLast = Date.now() + 4000; await new Promise(r => setTimeout(r, 4000)); r = await ask(); } // часто отказывает случайно: один раз переспросим
   if (r.status === 503 || r.status === 429) { mbOff = Date.now() + 60000; throw busy(); }
   return r.ok ? r.json() : null;
 }

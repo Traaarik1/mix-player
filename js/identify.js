@@ -1,8 +1,8 @@
 // Определяем, что это за трек: как песня называется и кто её поёт. По звуку (AcoustID, AudD) и по написанному (каталоги).
 // С какого она альбома, решает release.js; сравнение имён и чистка мусора — в names.js.
 import { freshTracks, searchItunes, searchDeezer, findDeezer } from './covers.js';
-import { normKey } from './wave.js';
-import { askNames, cleanName, cleanTag, parseFileName, isJunkName, splitVersion, sameTitle, sameArtist, sameVersion, sameSong, officialName, near } from './names.js';
+import { artistParts, normKey } from './wave.js';
+import { askNames, cleanArtist, cleanName, cleanTag, cleanTitle, parseFileName, isJunkName, splitVersion, sameTitle, sameArtist, sameVersion, sameSong, officialName, near } from './names.js';
 import { mb } from './release.js';
 export { cleanName, cleanTag, parseFileName };
 
@@ -56,7 +56,8 @@ async function lrclib(term) {
   const list = await r.json();
   // Эту базу заполняют люди: названиям с перепутанными полями и альбомам вроде «YouTube Search» верить нельзя, поэтому альбом отсюда не берём
   return (Array.isArray(list) ? list : []).slice(0, 20).filter(x => x.trackName && x.artistName && x.artistName.length <= 60)
-    .map(x => ({ title: x.trackName, artist: x.artistName, album: '', duration: x.duration || 0, art: null, preview: null, from: 'lrclib' }));
+    .map(x => { const artist = cleanArtist(x.artistName) || x.artistName; return { x, artist, title: cleanTitle(x.trackName, artist) }; })
+    .map(({ x, artist, title }) => ({ title, artist, album: '', duration: x.duration || 0, art: null, preview: null, from: 'lrclib' }));
 }
 async function musicbrainz(r) {
   const q = s => '"' + s.replace(/["\\]/g, ' ') + '"';
@@ -86,7 +87,9 @@ async function acoustid(fp, duration, key) {
 // Запасной источник обложек: MusicBrainz + Cover Art Archive (бесплатно, без ключа)
 export async function findCover(artist, title) {
   const esc = s => String(s).replace(/["\\]/g, ' ');
-  const j = await mb(`recording?query=${encodeURIComponent(`recording:"${esc(base(title))}"` + (artist ? ` AND artist:"${esc(artist)}"` : ''))}&limit=5`);
+  // «A, B» целиком там не находится: каждый артист записан отдельно, поэтому требуем всех по очереди
+  const who = artistParts(artist), names = who.filter((p, i) => i || !who.slice(1).some(q => ` ${p.key} `.includes(` ${q.key} `)));
+  const j = await mb(`recording?query=${encodeURIComponent(`recording:"${esc(base(title))}"` + names.map(p => ` AND artist:"${esc(p.name)}"`).join(''))}&limit=5`);
   const ids = [...new Set((j?.recordings || []).filter(x => x.score >= 90).flatMap(x => (x.releases || []).map(y => y['release-group']?.id)).filter(Boolean))].slice(0, 3);
   for (const id of ids) {
     const url = `https://coverartarchive.org/release-group/${id}/front-500`;
@@ -99,8 +102,12 @@ export async function findCover(artist, title) {
 // Теги, имя файла, подпись к посту; «Название - Артист» вместо «Артист - Название»; русское, записанное латиницей
 export function readings(t) {
   const duration = t.duration || t.bounds?.d || 0, out = [], seen = new Set();
-  const add = (artist, title, from) => {
-    artist = cleanTag(artist); title = cleanTag(title);
+  const add = (who, name, from) => {
+    const artist = cleanArtist(who), title = cleanTitle(name, artist);
+    put(artist, title, from);
+    if (/^\d/.test(cleanTag(name)) && title !== cleanTag(name)) put(artist, cleanTag(name), from); // вдруг цифра всё-таки часть названия
+  };
+  const put = (artist, title, from) => {
     const k = normKey(artist) + '|' + title.toLowerCase();
     if (!title || seen.has(k) || isJunkName(artist + ' ' + title)) return;
     seen.add(k); out.push({ artist, title, duration, from });

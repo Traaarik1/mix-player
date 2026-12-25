@@ -1,6 +1,11 @@
 [
   {
     "added": "2026-12-25",
+    "ru": "<b>Настоящие обложки вместо логотипов сайтов</b>: Mix сам разбирает кривые подписи файлов и ищет обложку заново.",
+    "en": "<b>Real covers instead of website logos</b>: Mix sorts out messy file tags and looks for the cover again."
+  },
+  {
+    "added": "2026-12-25",
     "ru": "<b>Свежие альбомы</b>: Mix узнаёт альбом в день выхода и сам перепроверяет недавно добавленные треки.",
     "en": "<b>Fresh albums</b>: Mix recognizes an album on release day and rechecks recently added tracks by itself."
   },

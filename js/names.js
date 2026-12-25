@@ -90,8 +90,11 @@ export function askNames(artist) {
 }
 export function sameArtist(a, b) {
   const x = [...namesOf(a).keys()], y = [...namesOf(b).keys()];
-  return x.some(p => y.some(q => p === q || near(p, q)));
+  if (x.some(p => y.some(q => p === q || near(p, q)))) return true;
+  const p = glued(a), q = glued(b); // «Yung Trappa ЛСП» и «YUNG TRAPPA feat. ЛСП»: те же имена, только без разделителя
+  return !!p && p === q;
 }
+const glued = s => key(String(s || '').replace(/(^|\s)(?:feat|ft)\.?(?=\s)|[,;&/]/gi, ' '));
 // Та же запись: название, хотя бы один артист, та же версия и (если известна) близкая длительность
 export function sameSong(a, b, gap = 12) {
   return sameTitle(a.title, b.title) && sameArtist(a.artist, b.artist) && sameVersion(a.title, b.title)
@@ -115,7 +118,26 @@ export function cleanTag(s) {
   return tidy(brackets(x).replace(NOISE_TAIL, '$1'));
 }
 // Несколько артистов в теге пишут через «/», «;» или нулевой байт: «Aarne/Toxi$» → «Aarne, Toxi$». Короткие куски — это одно имя: AC/DC
-export const joinArtists = s => String(s || '').split(/\s*[;\0]\s*/).flatMap(p => /^[^/]{3,}(?:\/[^/]{3,})+$/.test(p) ? p.split('/') : [p]).map(p => p.trim()).filter(Boolean).join(', ');
+export const joinArtists = s => String(s || '').split(/\s*[;\0|•\\]\s*/).flatMap(p => /^[^/]{3,}(?:\/[^/]{3,})+$/.test(p) ? p.split('/') : [p]).map(p => p.trim()).filter(Boolean).join(', ');
+// Альбом, вписанный в скобки у артиста: «Кузнецкий Сквад (Кузнецкий Тейп)». Без явного слова не трогаем: в скобках бывает и второй артист
+const ALBUMISH = has('\\p{L}*тейп|mixtape|альбом|album|ep|lp');
+export function splitArtist(s) {
+  let album = '';
+  const bare = cleanTag(s).replace(/\s*[([]([^)\]]+)[)\]]\s*$/, (all, x) => { if (!ALBUMISH(x)) return all; album = x.replace(/^\s*(?:альбом|album)\s*:?\s*/i, '').trim(); return ''; });
+  const seen = new Set(), names = joinArtists(bare).split(', ').filter(n => { const k = key(n); if (k && seen.has(k)) return false; seen.add(k); return true; });
+  return { artist: names.join(', '), album };
+}
+export const cleanArtist = s => splitArtist(s).artist;
+// Название без номера трека («7.Рич Форевер 2»), без артиста, который уже подписан рядом, и без гостя, который уже есть среди артистов
+export function cleanTitle(title, artist = '') {
+  const was = cleanTag(title) || String(title || '').trim();
+  let s = was.replace(/^\d{1,2}\s*[.)]\s*(?=\p{L}{2})/u, '').replace(/^0\d\s+[-–—]\s+(?=\p{L})/u, '');
+  if (!artist) return s || was;
+  const d = /^(.+?\S)\s+[-–—]\s+(\S.*)$/.exec(s);
+  if (d && [...namesOf(d[1]).keys()].every(k => [...namesOf(artist).keys()].includes(k)) && !splitVersion('x (' + d[2] + ')').kinds.length) s = d[2];
+  s = s.replace(/\s*[([]\s*(?:feat|ft)\.?\s+([^)\]]+)[)\]]/i, (all, x) => artistParts(x).length && artistParts(x).every(p => sameArtist(p.name, artist)) ? '' : all).trim();
+  return s || was;
+}
 // «01. Кино - Группа крови (muzmo.ru).mp3» → { artist: 'Кино', title: 'Группа крови' }
 export function parseFileName(name) {
   const raw = String(name || '').replace(/\.[^.]{1,5}$/, '').replace(/_/g, ' ').replace(/\s+/g, ' ').trim();
