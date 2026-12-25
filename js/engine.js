@@ -75,17 +75,20 @@ const FADE_OUT = Float32Array.from({ length: N }, (_, i) => Math.cos(i / (N - 1)
 const scaled = (curve, k) => k === 1 ? curve : curve.map(v => v * k);
 const noop = () => {};
 
-// Секунда тишины в WAV для медиа-элемента
+export const isIOS = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+
+// Дорожка для медиа-элемента: к ней браузер привязывает кнопки клавиатуры и экрана блокировки.
+// На компьютере секунды мало: Chrome не отдаёт кнопки звуку короче 5 секунд, Firefox короче 3, а полную тишину Firefox звуком не считает.
+// Поэтому там 12 секунд гула 30 Гц на −70 дБ: его не слышно. На iPhone всё как было: секунда тишины.
 function silence() {
-  const sr = 48000, buf = new ArrayBuffer(44 + sr * 2), v = new DataView(buf);
-  [...'RIFF'].forEach((c, i) => v.setUint8(i, c.charCodeAt(0))); v.setUint32(4, 36 + sr * 2, true);
+  const sr = isIOS ? 48000 : 8000, n = isIOS ? sr : sr * 12, buf = new ArrayBuffer(44 + n * 2), v = new DataView(buf);
+  [...'RIFF'].forEach((c, i) => v.setUint8(i, c.charCodeAt(0))); v.setUint32(4, 36 + n * 2, true);
   [...'WAVEfmt '].forEach((c, i) => v.setUint8(8 + i, c.charCodeAt(0))); v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true);
   v.setUint32(24, sr, true); v.setUint32(28, sr * 2, true); v.setUint16(32, 2, true); v.setUint16(34, 16, true);
-  [...'data'].forEach((c, i) => v.setUint8(36 + i, c.charCodeAt(0))); v.setUint32(40, sr * 2, true);
+  [...'data'].forEach((c, i) => v.setUint8(36 + i, c.charCodeAt(0))); v.setUint32(40, n * 2, true);
+  if (!isIOS) for (let i = 0; i < n; i++) v.setInt16(44 + i * 2, Math.round(Math.sin(i / sr * 30 * 2 * Math.PI) * 10), true);
   return URL.createObjectURL(new Blob([buf], { type: 'audio/wav' }));
 }
-
-export const isIOS = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
 
 // Декодированный трек занимает ≈23 МБ в минуту (48 кГц, стерео, float32), а iOS без предупреждения
 // убивает вкладку при нехватке памяти. На телефонах держим меньше, а очень длинное декодируем с меньшей частотой.
