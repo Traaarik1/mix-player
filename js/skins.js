@@ -4,6 +4,7 @@
 // <i data-slot="#id" data-off="старый класс" data-on="новый класс"> — сюда переедет элемент; data-when="pmode" — только на компьютере.
 import * as vinyl from './vinyl.js';
 import * as karaoke from './karaoke.js';
+import * as slice from './slice.js';
 const heart = 'M12 20S4 15 4 9.3A4.3 4.3 0 0 1 12 7a4.3 4.3 0 0 1 8 2.3C20 15 12 20 12 20Z';
 const line = b => `<g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${b}</g>`;
 const solid = d => `<path fill="currentColor" stroke="none" d="${d}"/>`;
@@ -23,7 +24,9 @@ export const SKINS = {
   classic: { name: 'Классическая' }, // те же кнопки и стили, но главный экран — библиотека, а плеер открывается по нажатию (setLayout в app.js)
   vinyl: {
     name: 'Вертушка', icons: THIN, mod: vinyl, ownBg: true, rowH: 70, nowExtra: 38, foot: '.vfoot',
-    player: `<div class="vdeck" data-sk="deck"></div>
+    player: `<div class="vdeck" data-sk="deck"></div><div class="vbar"><label data-when="mob"><span class="vk" data-k="bass" role="slider" tabindex="0" aria-label="Бас"><b></b></span><small>Бас</small></label><label data-when="mob"><span class="vk" data-k="mid" role="slider" tabindex="0" aria-label="Середина"><b></b></span><small>Середина</small></label><label data-when="mob"><span class="vk" data-k="high" role="slider" tabindex="0" aria-label="Верха"><b></b></span><small>Верха</small></label></div><div class="vspks" aria-hidden="true"><div class="vspk"></div><div class="vspk"></div></div>
+      <div class="vamp" data-when="pmode"><div class="vvu"><svg viewBox="0 0 120 64" aria-hidden="true"><g data-vu></g></svg></div><div class="vvu"><svg viewBox="0 0 120 64" aria-hidden="true"><g data-vu></g></svg></div><i class="vled"></i><label class="vt3 vbass"><span class="vk" data-k="bass" role="slider" tabindex="0" aria-label="Бас"><b></b></span><small>Бас</small></label><label class="vt3 vmid"><span class="vk" data-k="mid" role="slider" tabindex="0" aria-label="Середина"><b></b></span><small>Середина</small></label><label class="vt3 vhigh"><span class="vk" data-k="high" role="slider" tabindex="0" aria-label="Верха"><b></b></span><small>Верха</small></label><label class="vt3 vvolume"><span class="vk" data-k="vol"><b></b><i data-slot="#vol" data-when="pmode"></i></span><small>Громкость</small></label></div>
+      <button class="vstart" data-act="toggle" data-when="pmode" title="Играть / пауза"><small>Пуск<br>Стоп</small></button><span class="vlogo" data-when="pmode" aria-hidden="true"><b>Mix</b>Stereo</span>
       <div class="vinfo"><div class="vname"><i data-slot="#fTitle" data-off="ftitle" data-on="vt"></i><i data-slot="#fArtist" data-off="fartist" data-on="vw"></i></div>
         <div class="vmove" aria-hidden="true"><b data-sk="vtime"></b><span data-sk="vdiff"></span></div>
         <i data-slot="#lyPeek" data-off="lypeek" data-on="vpeek"></i>
@@ -31,7 +34,7 @@ export const SKINS = {
       <div class="vctl"><button class="vgo" data-act="toggle" title="Играть / пауза"><svg><use data-sk="icon" href="#i-play"/></svg></button><button class="ib" data-act="prev" title="Назад"><svg><use href="#i-prev"/></svg></button><button class="ib" data-act="next" title="Дальше"><svg><use href="#i-next"/></svg></button>
         <button class="vnext" data-act="next" title="Включить следующий"><span class="vtxt"><b data-sk="ntitle"></b><small><span data-sk="nartist"></span><span data-sk="nin"></span></small></span><span class="vslv" data-sk="ncover"></span></button></div>
       <div class="vfoot"><i data-slot="#fLike"></i><i data-slot="#fAdd" data-off="btn" data-on="ib"></i><i data-slot=".full .fadd [data-act=lyrics]"></i><i data-slot="#fQueue"></i><i data-slot="#fEq"></i><i data-slot="#fSleep"></i><button class="ib" data-foot="shuffle" data-act="shuffle" title="Перемешивать"><svg><use href="#i-shuffle"/></svg></button><button class="ib" data-foot="repeat" data-act="repeat" title="Повторять"><svg><use href="#i-repeat"/></svg></button><i data-slot="#miniBtn" data-when="pmode"></i></div>
-      <div class="vvol" data-when="pmode"><span class="vknob" data-sk="knob"><i data-slot="#vol" data-when="pmode"></i></span><small>Громкость</small></div>`,
+      <div class="vfade" data-when="pmode" role="slider" tabindex="0" aria-label="Скорость"><i></i><span class="vgrip"><canvas></canvas><canvas></canvas></span><small>Скорость</small></div>`,
   },
   karaoke: {
     name: 'Караоке', icons: THIN, mod: karaoke, ownBg: true, rowH: 70, foot: '.kfoot',
@@ -43,6 +46,15 @@ export const SKINS = {
       <div class="kctl"><button class="ib" data-act="prev" title="Назад"><svg><use href="#i-prev"/></svg></button><button class="kgo" data-act="toggle" title="Играть / пауза"><svg><use data-sk="icon" href="#i-play"/></svg></button><button class="ib" data-act="next" title="Дальше"><svg><use href="#i-next"/></svg></button><i data-slot="#fMix" data-off="mixchip" data-on="kmix"></i>
         <button class="kafter" data-act="next" title="Включить следующий"><span class="kan"><b data-sk="ntitle"></b><small data-sk="nin"></small></span><span class="kac" data-sk="ncover"></span></button></div>
       <div class="kfoot"><i data-slot="#fLike"></i><i data-slot="#fAdd" data-off="btn" data-on="ib"></i><i data-slot=".full .fadd [data-act=lyrics]"></i><i data-slot="#fQueue"></i><i data-slot="#fEq"></i><i data-slot="#fSleep"></i><button class="ib" data-foot="shuffle" data-act="shuffle" title="Перемешивать"><svg><use href="#i-shuffle"/></svg></button><button class="ib" data-foot="repeat" data-act="repeat" title="Повторять"><svg><use href="#i-repeat"/></svg></button><i data-slot="#miniBtn" data-when="pmode"></i><span class="kvol" data-when="pmode"><i data-slot="#vol" data-when="pmode"></i></span></div>`,
+  },
+  slice: {
+    name: 'Срез', icons: THIN, mod: slice, ownBg: true, foot: '.sfoot', toneNow: true,
+    player: `<div class="sbox" data-sk="slices"><canvas aria-hidden="true"></canvas><div class="slab"><b data-sk="sname"></b><span data-sk="shz"></span><button data-sk="sreset" hidden>Сбросить</button></div><div class="shzs" aria-hidden="true"><span>60</span><span>150</span><span>400</span><span>1к</span><span>2,4к</span><span>6к</span><span>15к</span></div></div>
+      <div class="shead"><i data-slot="#lyPeek" data-off="lypeek" data-on="speek"></i><i data-slot="#fTitle" data-off="ftitle" data-on="st"></i><div class="sline"><i data-slot="#fArtist" data-off="fartist" data-on="swho"></i><i data-slot="#fMix" data-off="mixchip" data-on="smix"></i><div class="stime"><i data-slot=".full [data-pos]"></i><i data-slot=".full [data-dur]"></i></div></div></div>
+      <i data-slot=".full [data-seek]" data-off="track" data-on="strk"></i>
+      <div class="skeys"><button class="ib" data-foot="shuffle" data-act="shuffle" title="Перемешивать"><svg><use href="#i-shuffle"/></svg></button><button data-act="prev" title="Назад"><svg><use href="#i-prev"/></svg></button><button class="splay" data-act="toggle" title="Играть / пауза"><span class="scut" data-sk="scut" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span><svg><use data-sk="icon" href="#i-play"/></svg></button><button data-act="next" title="Включить следующий"><svg><use href="#i-next"/></svg></button><button class="ib" data-foot="repeat" data-act="repeat" title="Повторять"><svg><use href="#i-repeat"/></svg></button></div>
+      <div class="sfoot"><i data-slot="#fLike"></i><i data-slot="#fAdd" data-off="btn" data-on="ib"></i><i data-slot=".full .fadd [data-act=lyrics]"></i><i data-slot="#fQueue"></i><i data-slot="#fEq"></i><i data-slot="#fSleep"></i><i data-slot="#miniBtn" data-when="pmode"></i></div>
+      <div class="svol" data-when="pmode"><i data-slot="#vol" data-when="pmode"></i></div>`,
   },
 };
 

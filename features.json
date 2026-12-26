@@ -1,5 +1,15 @@
 [
   {
+    "added": "2026-12-26",
+    "ru": "<b>«Вертушка» ожила</b>: громкость, скорость, бас, середина и верха крутятся мышкой, колёсиком и пальцем, двойное нажатие возвращает на место. Динамики и стрелки двигаются от самой музыки. Настройки → «Тема».",
+    "en": "<b>Turntable, now hands-on</b>: turn volume, speed, bass, mids and treble with the mouse, wheel or finger; double-click resets. Speakers and meters move with the music. Settings → Theme."
+  },
+  {
+    "added": "2026-12-26",
+    "ru": "<b>Тема «Срез»</b>: обложка нарезана на полосы, каждую тянет своя частота. Потяни полосу пальцем вверх или вниз, и это эквалайзер. Настройки → «Тема».",
+    "en": "<b>Slice theme</b>: the cover is cut into strips and each one follows its own frequency. Drag a strip up or down to use it as an equalizer. Settings → Theme."
+  },
+  {
     "added": "2026-12-25",
     "ru": "<b>Настоящие обложки вместо логотипов сайтов</b>: Mix сам разбирает кривые подписи файлов и ищет обложку заново.",
     "en": "<b>Real covers instead of website logos</b>: Mix sorts out messy file tags and looks for the cover again."

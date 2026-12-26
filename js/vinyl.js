@@ -1,10 +1,14 @@
 // Тема «Вертушка»: пластинка нарезана из громкости самой песни, игла едет от края к середине.
 // Песню двигают иглой или самой пластинкой. Фон и конверты берут цвет обложки.
 import { fitRound } from './fit.js';
+import { paint, shade, lin, hexLin } from './scene.js';
+import * as ctl from './vctl.js';
 import { mainColor, pairOf, fallback, seen, css, colorOf } from './tone.js';
 const R_OUT = .955, LAB = .3, R_IN = LAB + .055;   // всё в долях радиуса пластинки
-const PX = .893, PY = -1.116, L = 1.395;           // где стоит ось иглы и длина руки
-const D = Math.hypot(PX, PY), TO_C = Math.atan2(-PY, -PX), REST = -6.5, DEG = 180 / Math.PI;
+let PX, PY, L, D, TO_C, REST; const DEG = 180 / Math.PI;
+// где стоит ось иглы и длина руки: на компьютере корпус шире, на телефоне рука ближе к пластинке
+function place(wide) { [PX, PY, L, REST] = wide ? [1.2, -.87, 1.5, -1] : [.893, -1.116, 1.395, -6.5]; D = Math.hypot(PX, PY); TO_C = Math.atan2(-PY, -PX); }
+place(false);
 const TURN = 60;                                   // один оборот пальцем двигает песню на минуту
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const ringOf = p => R_OUT - (R_OUT - R_IN) * p;
@@ -15,42 +19,48 @@ const ready = img => img.complete && img.naturalWidth ? Promise.resolve() : new 
 async function toneOfImg(img) { try { await ready(img); return mainColor(img); } catch { return null; } }
 
 // ---------- пластинка ----------
-function cut(canvas, peaks, h, s, bright, size) {
-  const k = Math.min(2, devicePixelRatio || 1), w = Math.round(size * 2 * k); canvas.width = canvas.height = w;
-  const g = canvas.getContext('2d'); g.translate(w / 2, w / 2); g.scale(w / 2, w / 2);
-  const px = 1 / size, P = [...(peaks || '55555555')].map(Number), n = P.length, sat = Math.min(60, s * 100);
-  if (!bright) { g.fillStyle = `hsl(${h} ${sat * .6}% 7%)`; g.beginPath(); g.arc(0, 0, 1, 0, 7); g.fill(); }
-  for (let r = R_OUT; r > R_IN; r -= 1.15 * px) {
-    const t = (R_OUT - r) / (R_OUT - R_IN) * (n - 1), i = Math.floor(t), v = ((P[i] * (1 - t + i) + (P[i + 1] ?? P[i]) * (t - i)) - 1) / 8;
-    const j = .82 + .36 * Math.abs(Math.sin(r * 911) * Math.sin(r * 317)), a = clamp(v * j, 0, 1);
-    g.strokeStyle = bright ? `hsl(${h} ${sat}% ${20 + a * 44}%)` : `hsl(${h} ${sat * .7}% ${9 + a * 15}%)`; g.lineWidth = (.6 + a * .3) * px;
-    g.beginPath(); g.arc(0, 0, r, 0, 7); g.stroke();
-  }
-  if (!bright) { g.strokeStyle = 'rgb(255 255 255/.26)'; g.lineWidth = 1.2 * px; g.beginPath(); g.arc(0, 0, 1 - px, 0, 7); g.stroke(); }
-}
-const ARM = `<svg viewBox="-60 -80 120 400" aria-hidden="true"><defs><linearGradient id="vArm" x1="0" x2="1"><stop offset="0" stop-color="#8b857c"/><stop offset=".42" stop-color="#fffdf8"/><stop offset="1" stop-color="#8f897f"/></linearGradient></defs>
-  <g class="vshade"><path d="M0 0L17 214L0 300" /></g>
-  <path d="M0 0V-38" stroke="#24201d" stroke-width="24" stroke-linecap="round"/><path d="M-11-30H11M-11-37H11" stroke="#5b544d" stroke-width="1.5"/>
-  <path d="M0 0L17 214L0 300" stroke="#4d473f" stroke-width="10.500"/><path d="M0 0L17 214L0 300" stroke="#ece7de" stroke-width="7"/><path d="M-1.5 0L15.500 214L-1 299" stroke="#fff" stroke-width="1.8"/>
-  <g transform="translate(17 214) rotate(11.200)"><path d="M-10 34H10L12 84Q0 94-12 84Z" fill="#1d1917" stroke="#55504a" stroke-width="1"/><path d="M12 62L25 56" stroke="#d9d3c8" stroke-width="3.500" stroke-linecap="round"/><circle cy="80" r="3.500" fill="#ff5a36"/></g>
-  <circle r="21" fill="url(#vArm)"/><circle r="9" fill="#24201d"/></svg>`;
 
 let coverEye = null; // картинка сначала приходит маленькой, потом большой: подгоняем под круг каждую
 const fitAll = l => { for (const m of l) for (const i of m.type === 'attributes' ? [m.target] : m.addedNodes) if (i.tagName === 'IMG') fitRound(i); };
-let c, deck, arm, discs, cur = 0, id = null, key = '', size = 0, last = 99, drag = null, tone = null, ro = null, look = 0, pad;
+let scene, armC, armS, sha; let c, deck, arm, discs, cur = 0, id = null, key = '', size = 0, last = 99, drag = null, tone = null, ro = null, look = 0, pad;
 const root = document.documentElement;
 const fmt = s => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
 function aim(p) { const r = ringOf(p); setArm(angOf(r)); discs[cur].style.setProperty('--cut', (r * 100 / 1).toFixed(2) + '%'); }
-function setArm(a) { arm.style.rotate = a.toFixed(3) + 'deg'; last = a; }
+function setArm(a) { arm.style.rotate = sha.style.rotate = a.toFixed(3) + 'deg'; last = a; }
 function press(d) { // нарезать пластинку заново: новая песня, другой размер экрана или дождались громкости
   const t = c.engine.track; if (!t || !size) return;
   const k = [t.id, t.peaks?.length, Math.round(size), tone?.h | 0, tone?.s?.toFixed(2)].join(); if (d.dataset.k === k) return; d.dataset.k = k;
-  const [a, b] = d.querySelectorAll('canvas'); cut(a, t.peaks, tone?.h || 0, tone?.s || 0, false, size); cut(b, t.peaks, tone?.h || 0, tone?.s || 0, true, size);
+  const P = [...(t.peaks || '55555555')].map(Number), pk = new Float32Array(64).map((_, i) => { const x = i / 63 * (P.length - 1), n = Math.floor(x); return Math.max(.02, ((P[n] * (1 - x + n) + (P[n + 1] ?? P[n]) * (x - n)) - 1) / 8); });
+  [...d.querySelectorAll('canvas:not(.vdust)')].forEach((x, played) => paint(x, { w: size * 2, h: size * 2, off: [size, size], R: size, kind: 1, played, pk, ...inks() }));
 }
 function paintTone(q) {
   const m = pairOf(q), sh = [q[0], Math.min(q[1], .5) * .8]; tone = { h: q[0], s: q[1] };
   for (const [k, v] of Object.entries({ '--vb': m.bg, '--vi': m.ink, '--vd': css(...sh, .1), '--vd2': css(...sh, .16), '--vl': css(q[0], Math.min(.8, q[1] * 1.2), .8) })) root.style.setProperty(k, v);
-  root.classList.toggle('vlight', m.dark); if (discs) press(discs[cur]);
+  root.classList.toggle('vlight', m.dark); if (discs) { press(discs[cur]); gear(); }
+}
+// цвета сцены: корпус почти чёрный с оттенком обложки, колонки и диффузоры цветнее
+function inks() { const h = tone?.h || 0, s = Math.min(.62, tone?.s || 0); return { cTab: hexLin(getComputedStyle(root).getPropertyValue('--vb').trim() || '#333'), cBody: lin(h, s * .35, .13), cSpk: lin(h, s * .3, .155), cCone: lin(h, s * .5, .3), cAcc: lin(h, Math.min(.75, s * 1.3), .62) }; }
+let gearKey = ''; const LAMP = [-1.12, .66];
+function gear() {
+  if (!deck || !size) return; const full = c.$('#full'), W = full.clientWidth, H = full.clientHeight; if (!pad.offsetWidth || !pad.getClientRects().length) return; const wide = matchMedia('(min-width: 1000px)').matches, o = full.getBoundingClientRect(); if (!W || !H) return;
+  const k = [W, H, Math.round(size), tone?.h | 0, tone?.s?.toFixed(2), ...['.vamp', '.vspks', '.vbar'].flatMap(x => { const r = c.$('#full').querySelector(x)?.getBoundingClientRect(); return r ? [r.left | 0, r.top | 0, r.width | 0] : []; }), pad.getBoundingClientRect().left | 0].join(); if (k === gearKey) return; gearKey = k;
+  const at = e => { const r = e?.getBoundingClientRect(); return r && r.width ? [r.left - o.left + r.width / 2, r.top - o.top + r.height / 2, r.width / 2, r.height / 2] : null; };
+  const pd = at(pad), rel = b => b ? [(b[0] - pd[0]) / size, (b[1] - pd[1]) / size, b[2] / size, b[3] / size] : [0, 0, 0, 0], drv = [], sp = [...full.querySelectorAll('.vspk')].map(at).filter(Boolean).map(rel);
+  for (const [x, y, w, h] of sp) { const r = w * .8, t = w * .4, two = h / w > 2.5, gap = (h * 2 - w * .95 - t * 2 - r * (two ? 4 : 2)) / (two ? 4 : 3); let q = y - h + gap + t; drv.push(x, q, t, 1); q += t + gap + r; drv.push(x, q, r, 0); if (two) drv.push(x, q + r * 2 + gap, r, 0); }
+  const b = at(full.querySelector('.vbar')); const grl = [0, 0, 0, 0]; if (b && !wide) { const [x, y, w, h] = rel(b), r = h * .8; for (const e of [-1, 1]) drv.push(x + e * (w - r - 14 / size), y, r, 0);  }
+  const A = rel(at(full.querySelector('.vamp'))), kn = [], vus = [...full.querySelectorAll('.vvu')].map(at).filter(Boolean).flatMap(rel); for (const e of full.querySelectorAll('.vk')) { const q = at(e); if (q) { const z = rel(q); kn.push(z[0], z[1], z[2], wide ? .14 : 0); } } while (kn.length < 16) kn.push(0); while (vus.length < 8) vus.push(0);
+  const cones = []; for (let i = 0; i < drv.length; i += 4) cones.push(drv.slice(i, i + 4));
+  while (drv.length < 24) drv.push(0); while (sp.length < 2) sp.push([0, 0, 0, 0]);
+  const U = { R: size, kind: 0, L, wide: wide ? 1 : 0, pv: [PX, PY], body: rel(at(deck.querySelector('.vbody'))), 'kn[0]': kn, amp: A, 'vu[0]': vus, btn: rel(at(full.querySelector('.vstart'))), lamp: LAMP, ex: -1, lit: 0, slot: rel(at(full.querySelector('.vfade i'))), 'spk[0]': sp.flat(), 'drv[0]': drv, grl, ...inks() };
+  full.classList.toggle('vflat', !paint(scene, { ...U, w: W, h: H, off: [pd[0], pd[1]] }));
+  // вырезки той же сцены: диффузор выдвинут, лампа горит. Проявляются поверх, и свет на них настоящий
+  const patch = (x, y, r, more) => { const e = document.createElement('canvas'), q = Math.ceil(r * size), X = Math.floor(pd[0] + x * size) - q, Y = Math.floor(pd[1] + y * size) - q; e.className = 'vpatch'; Object.assign(e.style, { left: X + 'px', top: Y + 'px', width: q * 2 + 'px', height: q * 2 + 'px' }); paint(e, { ...U, ...more, w: q * 2, h: q * 2, off: [pd[0] - X, pd[1] - Y] }); return e; };
+  full.querySelectorAll('.vpatch').forEach(e => e.remove());
+  const mv = cones.map(q => { const e = patch(q[0], q[1], q[2] * .885, { ex: 1 }); e.classList.add('vconeup'); return [e, q[3]]; }); let lampE = null; if (wide) { lampE = patch(LAMP[0] + .13, LAMP[1] - .06, .5, { lit: 1 }); lampE.classList.add('vlampon'); }
+  scene.after(...mv.map(x => x[0]), ...(lampE ? [lampE] : [])); ctl.cones(mv);
+  const gp = full.querySelector('.vgrip'); if (gp && wide) { const gw = Math.ceil(size * .2), gh = Math.ceil(size * .14), [a, b] = gp.querySelectorAll('canvas'); for (const x of [a, b]) Object.assign(x.style, { width: gw + 'px', height: gh + 'px', left: -gw / 2 + 'px', top: -gh / 2 + 'px' }); paint(b, { ...U, kind: 5, w: gw, h: gh, off: [gw / 2, gh / 2] }); shade(b, a, size * .012); }
+  const aw = size * .6, ah = size * (L + .5); paint(armC, { w: aw, h: ah, off: [aw / 2, size * .36], R: size, kind: 2, L, wide: 0, ...inks() }); shade(armC, armS, size * .02);
+  for (const x of [armC, armS]) Object.assign(x.style, { width: aw + 'px', height: ah + 'px', left: -aw / 2 + 'px', top: -size * .36 + 'px' });
 }
 const label = async d => {
   const t = c.engine.track, box = d.querySelector('.vlab'), my = ++look; box.innerHTML = t ? c.coverHTML(t) : ''; if (!t) return;
@@ -61,7 +71,7 @@ const label = async d => {
 const calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches || document.body.classList.contains('lite');
 
 export function track(t) {
-  if (!deck) return; const k = t ? [t.id, !!t.cover, t.art].join() : ''; 
+  if (!deck) return; ctl.sync(); const k = t ? [t.id, !!t.cover, t.art].join() : ''; 
   deck.classList.toggle('vempty', !t);
   if (k === key) { if (t) press(discs[cur]); return; }
   const swap = id && t && t.id !== id && !calm(); key = k; id = t?.id || null;
@@ -75,14 +85,14 @@ export function track(t) {
   const e = 'cubic-bezier(.45,.05,.25,1)', back = t.id === c.prevId?.();
   old.animate([{ translate: '0 0' }, { translate: `${back ? 135 : -135}% -8%` }], { duration: 620, delay: 120, easing: e, fill: 'forwards' });
   nu.animate([{ translate: `${back ? -135 : 135}% 8%` }, { translate: '0 0' }], { duration: 680, delay: 220, easing: e, fill: 'backwards' });
-  deck.tm = setTimeout(() => { if (!deck) return; old.hidden = true; for (const x of old.querySelectorAll('canvas')) x.width = x.height = 0; old.dataset.k = ''; deck.classList.remove('vswap'); tick(c.engine.position, c.engine.duration, true); }, 920);
+  deck.tm = setTimeout(() => { if (!deck) return; old.hidden = true; for (const x of old.querySelectorAll('canvas:not(.vdust)')) x.width = x.height = 0; old.dataset.k = ''; deck.classList.remove('vswap'); tick(c.engine.position, c.engine.duration, true); }, 920);
 }
 export function tick(pos, dur, force) {
   if (!deck || deck.classList.contains('vswap') || !c.engine.track || !dur) return;
   const p = clamp(pos / dur, 0, 1), a = angOf(ringOf(p));
   if (force || Math.abs(a - last) > .05) aim(p);
 }
-export function state() { if (deck && c.engine.track) press(discs[cur]); }
+export function state() { if (deck && c.engine.track) press(discs[cur]); ctl.run(); }
 
 // ---------- палец на пластинке и на игле ----------
 function grab(e) {
@@ -122,25 +132,25 @@ const local = e => { const r = pad.getBoundingClientRect(); return [(e.clientX -
 function hover(e) { const [x, y] = local(e), a = (last + 90) / DEG, vx = x - PX, vy = y - PY, al = vx * Math.cos(a) + vy * Math.sin(a), of = Math.abs(-vx * Math.sin(a) + vy * Math.cos(a)); deck.classList.toggle('vhand', Math.hypot(x, y) < 1 || (al > .35 && al < L + .16 && of < .13)); }
 let tapAt = 0;
 function tap() { const n = Date.now(); if (n - tapAt < 340) { tapAt = 0; c.like(deck); } else tapAt = n; }
-// громкость крутится ручкой: внутри настоящий ползунок, он работает и с клавиатуры
-const knob = () => { const v = c.$('#vol'), k = c.part('knob'); if (v && k) k.style.setProperty('--turn', -135 + v.value * 2.7 + 'deg'); };
 
 export function on(ctx) {
   c = ctx; deck = c.part('deck'); if (!deck) return; key = ''; id = null; cur = 0; last = 99;
-  const disc = '<div class="vdisc"><canvas></canvas><canvas class="vcut"></canvas><div class="vlab"></div></div>';
-  deck.innerHTML = `<div class="vplate"></div><div class="vpad">${disc}${disc}<div class="vshine"></div><i class="vpin"></i></div><div class="vbase"></div><div class="varm">${ARM}</div>`;
-  discs = [...deck.querySelectorAll('.vdisc')]; discs[1].hidden = true; arm = deck.querySelector('.varm'); pad = deck.querySelector('.vpad'); setArm(REST);
+  const disc = '<div class="vdisc"><canvas></canvas><canvas class="vcut"></canvas><div class="vlab"></div><canvas class="vdust"></canvas></div>';
+  place(matchMedia('(min-width: 1000px)').matches); scene = document.createElement('canvas'); scene.className = 'vscene'; c.$('#full').prepend(scene); gearKey = '';
+  deck.innerHTML = `<div class="vbody"></div><div class="vpad">${disc}${disc}<div class="vshine"></div><i class="vpin"></i></div><div class="varm vsha"><canvas></canvas></div><div class="varm vtop"><canvas></canvas></div>`;
+  discs = [...deck.querySelectorAll('.vdisc')]; deck.querySelectorAll('.vdust').forEach((x, i) => ctl.dust(x, i)); discs[1].hidden = true; arm = deck.querySelector('.vtop'); sha = deck.querySelector('.vsha'); armC = arm.firstChild; armS = sha.firstChild; pad = deck.querySelector('.vpad'); setArm(REST);
   deck.onpointerdown = grab; deck.onpointermove = move; deck.onpointerup = e => drop(e); deck.onpointercancel = e => drop(e, true);
-  ro = new ResizeObserver(() => { const s = pad.offsetWidth / 2; if (s && Math.abs(s - size) > 1) { size = s; press(discs[cur]); } }); ro.observe(pad); size = pad.offsetWidth / 2;
+  ro = new ResizeObserver(() => { const s = pad.offsetWidth / 2; if (s && Math.abs(s - size) > 1) { size = s; place(matchMedia('(min-width: 1000px)').matches); press(discs[cur]); gear(); if (c.engine.track) tick(c.engine.position, c.engine.duration, true); else setArm(REST); } clearTimeout(ro?.tm); if (ro) ro.tm = setTimeout(() => deck && gear(), 120); }); ro.observe(pad); for (const e of c.$('#full').querySelectorAll('.vamp, .vspks, .vbar')) ro.observe(e); ro.observe(c.$('#full')); size = pad.offsetWidth / 2;
   const np = document.querySelector('.np-cover'); coverEye = new MutationObserver(fitAll);
   for (const x of [np, ...deck.querySelectorAll('.vlab')]) if (x) coverEye.observe(x, { childList: true, subtree: true, attributes: true, attributeFilter: ['src'] });
   const i = np?.querySelector('img'); if (i) fitRound(i);
-  c.$('#vol').addEventListener('input', knob); knob(); setTimeout(knob, 600);
+  ctl.on(c, calm);
 }
 export function off() {
+  ctl.off(); c?.$('#full')?.querySelectorAll('.vpatch').forEach(e => e.remove());
   coverEye?.disconnect(); coverEye = null; for (const i of document.querySelectorAll('.np-cover img')) i.style.content = '';
-  ro?.disconnect(); clearTimeout(deck?.tm); if (drag && c) c.commit(null); c?.$('#vol')?.removeEventListener('input', knob);
-  deck = null; discs = null; drag = null; ro = null; look++;
+  ro?.disconnect(); clearTimeout(deck?.tm); if (drag && c) c.commit(null);
+  scene?.remove(); scene = null; deck = null; discs = null; drag = null; ro = null; look++;
   for (const k of ['--vb', '--vi', '--vd', '--vd2', '--vl']) root.style.removeProperty(k); root.classList.remove('vlight');
 }
 // ---------- корешки в библиотеке: цвет настоящей обложки ----------

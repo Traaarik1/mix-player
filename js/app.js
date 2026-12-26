@@ -17,7 +17,7 @@ import { artistWeights, matchTaste } from './taste.js';
 import { registerSW, artworkFor, keepAwake, needsIosInstallHint } from './pwa.js';
 import { openMini, canMini } from './mini.js';
 import { setupGestures, setupRowSwipe, setupEdgeBack } from './gestures.js';
-import { setLang, defaultLang } from './i18n.js';
+import { setLang, defaultLang, tr } from './i18n.js';
 import { count, countOf, dashboard, GC } from './counter.js';
 import { checkSound, soundName, SAME, SOUND_V } from './soundcheck.js';
 
@@ -279,7 +279,7 @@ let toneNow = null, toneAnim = 0;
 function setToneVars(h, s) {
   const r = document.documentElement.style, put = (a, b) => { r.setProperty('--h', a.toFixed(1)); r.setProperty('--s', b.toFixed(1) + '%'); if (skin()) r.setProperty('--a', hslFor(a, Math.min(84, b), 64, 1, l => contrast(l, .012) >= 5.5)); };
   cancelAnimationFrame(toneAnim);
-  if (!toneNow || matchMedia('(prefers-reduced-motion: reduce)').matches) { toneNow = [h, s]; put(h, s); return; }
+  if (!toneNow || skin()?.toneNow || matchMedia('(prefers-reduced-motion: reduce)').matches) { toneNow = [h, s]; put(h, s); return; }
   const [h0, s0] = toneNow, dh = ((h - h0 + 540) % 360) - 180, t0 = performance.now(), D = 1200; // по кругу цветов коротким путём
   const step = now => {
     const k = Math.min(1, (now - t0) / D), e = k < .5 ? 2 * k * k : 1 - (-2 * k + 2) ** 2 / 2;
@@ -4464,6 +4464,10 @@ const pmHome = { vol: $('#vol').parentNode, mini: $('#miniBtn').parentNode, tabs
 setSkinCtx({ engine, coverHTML, hydrateIn,
   preview: p => { dragging = { pos: p }; paintProgress(); },
   commit: p => { dragging = null; if (p != null) engine.seek(p); paintProgress(); },
+  // ручки «Вертушки» и полосы «Среза»: тот же эквалайзер и та же скорость, что в окнах «Эквалайзер» и «Переход»
+  eq: () => settings.eq.slice(), setEq: g => { settings.eq = g.slice(); settings.eqPreset = g.some(v => v) ? '' : 'Ровно'; engine.setEq(settings.eq); saveSettings(); },
+  art: async t => (t.cover ? await coverUrl(t.id).catch(() => '') : t.art) || '', hue: t => toneFor(t)[0], word: s => settings.lang === 'en' ? tr(s) : s, // для «Среза»
+  setSpeed: r => { settings.speed = r; engine.setSpeed(r); saveSettings(); paintMixChip?.(); },
   lyr: () => engine.track && lyrFor === engine.track.id ? lyr : null, wordTimes, loadLyrics: () => loadLyrics().catch(() => {}), speed: () => engine.baseRate || 1, next: () => claim(next)?.(), prev: () => claim(prev)?.(), // для темы «Караоке»
   prevId: () => curId && neighbour(curId, 1)?.id, // листаем назад: прежняя песня стоит следующей
   like: box => { if (!engine.track) return; if (!$('#fLike').classList.contains('on')) $('#fLike').click(); const h = document.createElement('div'); h.className = 'bigheart'; h.innerHTML = '<svg><use href="#i-heart"/></svg>'; box.append(h); setTimeout(() => h.remove(), 900); } });
