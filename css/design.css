@@ -988,3 +988,20 @@ body.pmode.noplay #fTitle { font-size: 28px !important; line-height: 1.2; -webki
 }
 /* хвосты букв «р», «у», «ф» в названии не обрезаются */
 html:not([data-skin]) body .full .ftitle { padding-bottom: .16em; margin-bottom: -.16em; }
+
+/* ---------- панели, фон списков и шапка по DESIGN.md ---------- */
+/* очередь, эквалайзер, меню и окна: тёмно-серые с лёгким тоном обложки */
+:root { --sheet: hsl(var(--h) calc(var(--s) * .16) 12.5%); }
+body .pop, body .menu { background: var(--sheet); border-color: var(--hair-2); }
+.queuepop .qtools { padding: 0 12px; }
+@media (max-width: 900px) {
+  /* обложка за списком темнее, чтобы строки читались; в большом плеере она прежняя */
+  body:not(.pmode):not(.calm) #fx { opacity: .34; }
+  /* «+» маленький, рядом с поиском */
+  .head-tools { grid-template-columns: minmax(0, 1fr) 44px; }
+  .head-tools .search { grid-column: 1; }
+  .head-tools .search:has(~ #addFiles[hidden]) { grid-column: 1 / -1; }
+  .head-tools #addFiles { grid-column: 2; grid-row: 1; width: 44px; height: 44px; min-height: 44px; padding: 0; justify-content: center; }
+  .head-tools .sortsel { grid-column: 1 / -1; }
+  .pop .eqhead { padding-right: 0; }
+}

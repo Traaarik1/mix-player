@@ -8,7 +8,7 @@ $root = $PSScriptRoot
 $sw = Join-Path $root 'sw.js'
 
 $files = New-Object System.Collections.ArrayList
-foreach ($f in 'index.html', 'manifest.webmanifest') { [void]$files.Add($f) }
+foreach ($f in 'index.html', 'song.html', 'manifest.webmanifest') { [void]$files.Add($f) }
 foreach ($pat in @(@('css', '*.css'), @('fonts', '*.woff2'), @('icons', '*.png'), @('js', '*.js'), @('vendor', '*.js'), @('vendor', '*.wasm'))) {
   $dir = Join-Path $root $pat[0]
   if (Test-Path $dir) {

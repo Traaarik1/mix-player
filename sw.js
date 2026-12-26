@@ -2,10 +2,11 @@
 // Свои файлы: сначала сеть (так обновления приходят сами), при её отсутствии или задержке — кэш.
 // Шрифты и зафиксированные модули esm.sh: сначала кэш. Всё остальное (Telegram, LRCLIB, iTunes, AcoustID, аудио) не трогаем.
 // VERSION и список ниже обновляет deploy.ps1.
-const VERSION = '2026-12-26-1229';
+const VERSION = '2026-12-26-1300';
 // PRECACHE:BEGIN
 const APP = [
   'index.html',
+  'song.html',
   'manifest.webmanifest',
   'css/app.css',
   'css/design.css',
@@ -14,6 +15,7 @@ const APP = [
   'css/skin-karaoke.css',
   'css/skin-slice.css',
   'css/skin-vinyl.css',
+  'css/song.css',
   'fonts/onest-cyr.woff2',
   'fonts/onest-lat.woff2',
   'fonts/sofia-cyr.woff2',
@@ -34,6 +36,7 @@ const APP = [
   'js/covers.js',
   'js/daymix.js',
   'js/db.js',
+  'js/disc.js',
   'js/engine.js',
   'js/fit.js',
   'js/gestures.js',
@@ -57,6 +60,7 @@ const APP = [
   'js/similar.js',
   'js/skins.js',
   'js/slice.js',
+  'js/song.js',
   'js/soundcheck.js',
   'js/sun.js',
   'js/sync.js',
@@ -69,6 +73,7 @@ const APP = [
   'js/vinyl.js',
   'js/wave.js',
   'js/year.js',
+  'js/yt.js',
   'vendor/chromaprint/chromaprint.js',
   'vendor/paper/empty-pixel.js',
   'vendor/paper/get-shader-color-from-string.js',

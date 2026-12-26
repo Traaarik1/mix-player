@@ -1,6 +1,11 @@
 [
   {
     "added": "2026-12-26",
+    "ru": "<b>«Поделиться песней»</b>: карточка-пластинка с обложкой и волной самой песни или карточка со строчкой. По ссылке друг слушает весь трек с YouTube или отрывок и находит песню в своём сервисе. «…» у трека → «Поделиться песней».",
+    "en": "<b>Share a song</b>: a record card with the cover and the song’s own waveform, or a card with a lyric line. The link lets a friend play the full track from YouTube or a preview and find it in their service. “…” → “Share song”."
+  },
+  {
+    "added": "2026-12-26",
     "ru": "<b>«Вертушка» ожила</b>: громкость, скорость, бас, середина и верха крутятся мышкой, колёсиком и пальцем, двойное нажатие возвращает на место. Динамики и стрелки двигаются от самой музыки. Настройки → «Тема».",
     "en": "<b>Turntable, now hands-on</b>: turn volume, speed, bass, mids and treble with the mouse, wheel or finger; double-click resets. Speakers and meters move with the music. Settings → Theme."
   },

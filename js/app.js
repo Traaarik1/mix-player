@@ -19,6 +19,7 @@ import { openMini, canMini } from './mini.js';
 import { setupGestures, setupRowSwipe, setupEdgeBack } from './gestures.js';
 import { setLang, defaultLang, tr } from './i18n.js';
 import { count, countOf, dashboard, GC } from './counter.js';
+import { songLink } from './share.js';
 import { checkSound, soundName, SAME, SOUND_V } from './soundcheck.js';
 
 const $ = (s, el = document) => el.querySelector(s);
@@ -1123,18 +1124,29 @@ function shareSheet(o) {
 const picOf = async t => !t ? null : t.cover ? coverUrl(t.id).catch(() => null) : t.art || null;
 // та же песня в Deezer: сначала точный поиск, потом обычный
 async function dzFind(t) { const same = l => l.find(s => sameTrack(s, t)); return same(await findDeezer(t.artist, t.title, 5).catch(() => [])) || same(await searchDeezer(cleanTag(t.artist) + ' ' + t.title.replace(/[([].*?[)\]]/g, ''), 5).catch(() => [])) || null; }
-async function shareNowCard() {
-  const t = engine.track; if (!t) { toast('Сначала включи трек'); return; }
-  const { c, g } = cardBase();
-  const src = t.cover ? await coverUrl(t.id).catch(() => null) : t.art;
-  const img = await loadImg(src);
-  g.save(); g.shadowColor = 'rgba(0,0,0,.45)'; g.shadowBlur = 60; g.beginPath(); g.roundRect(140, 300, 800, 800, 48); g.fillStyle = '#222'; g.fill(); g.restore();
-  if (img) { g.save(); g.beginPath(); g.roundRect(140, 300, 800, 800, 48); g.clip(); g.drawImage(img, 140, 300, 800, 800); g.restore(); }
-  g.fillStyle = 'rgba(255,255,255,.75)'; g.font = '600 40px system-ui, sans-serif'; g.fillText('Сейчас слушаю', 140, 230);
-  g.fillStyle = '#fff'; g.font = '800 72px system-ui, sans-serif';
-  const y = wrapText(g, t.title, 140, 1220, 800, 84);
-  g.fillStyle = 'rgba(255,255,255,.8)'; g.font = '600 50px system-ui, sans-serif'; wrapText(g, t.artist || '', 140, y + 10, 800, 60, 1);
-  await shareCanvas(c, 'Сейчас слушаю');
+// громкость песни по кругу: готовая волна трека, а если его нет на устройстве, то волна отрывка
+async function ringOf(t, f, D) {
+  if (/^\d{40,}$/.test(t.peaks || '')) return D.ring([...t.peaks].map(Number));
+  if (!f?.preview) return null;
+  try { const b = await (await fetch(f.preview, { signal: AbortSignal.timeout(9000) })).arrayBuffer(); return D.ring((await new OfflineAudioContext(1, 22050, 22050).decodeAudioData(b)).getChannelData(0)); } catch { return null; }
+}
+async function shareSong(t) {
+  if (!t) { toast('Сначала включи трек'); return; }
+  const info = { title: t.title, artist: t.artist, dzId: null, yt: t.yt || null, w: null };
+  const { d, set } = shareSheet({ title: 'Поделиться песней', name: 'Песня', text: t.title + (t.artist ? ', ' + t.artist : ''), url: () => songLink(SITE, info),
+    extra: `<div class="presets shkind"><button class="chip on" data-k="disc">Пластинка</button><button class="chip" data-k="line" hidden>Строчка</button></div><select class="inp shline" hidden aria-label="Строчка из песни"></select>
+      <div class="shfull"><b>Весь трек</b><small>Ищу на YouTube…</small><form hidden><input class="inp" name="y" placeholder="Ссылка с YouTube" autocomplete="off" inputmode="url"><button class="btn">Готово</button></form><a target="_blank" rel="noopener" hidden href="https://www.youtube.com/results?search_query=${encodeURIComponent((t.artist || '') + ' ' + t.title)}">Найти на YouTube</a><button class="shother" hidden>Другая ссылка</button></div>` });
+  const [D, Y, img, ly, f] = await Promise.all([import('./disc.js'), import('./yt.js'), picOf(t).then(loadImg), db.get('kv', 'ly:' + t.id).catch(() => null), dzFind(t).catch(() => null)]); if (!d.isConnected) return;
+  info.dzId = f?.dzId || null; const note = $('.shfull small', d), form = $('.shfull form', d), find = $('.shfull a', d), other = $('.shother', d); other.onclick = () => { other.hidden = true; form.hidden = find.hidden = false; form.y.focus(); };
+  const full = (id, name) => { info.yt = id; form.hidden = find.hidden = !!id; other.hidden = !id; note.textContent = id ? 'Друг послушает песню целиком: ' + (name || 'официальное видео на YouTube') : 'Сам не нашёл. Вставь ссылку с YouTube, и друг послушает песню целиком. Без неё будет отрывок.'; };
+  const keep = id => { t.yt = id; if (tracks.has(t.id)) saveTrack(t); };
+  if (info.yt) full(info.yt); else Y.ytFind(info.dzId, jsonp).catch(() => null).then(async id => { const name = id ? await Y.ytName(id) : null; if (!d.isConnected) return; if (id && name !== null) keep(id); full(name !== null ? id : null, name); });
+  form.onsubmit = async e => { e.preventDefault(); const id = Y.ytId(form.y.value); if (!id) { toast('Это не ссылка на видео YouTube'); return; } note.textContent = 'Проверяю видео…'; const name = await Y.ytName(id); if (!d.isConnected) return; if (name === null) { full(null); toast('Это видео нельзя включить на другом сайте'); return; } keep(id); full(id, name); };
+  const ring = await ringOf(t, f, D); if (!d.isConnected) return; if (ring) info.w = D.pack(ring);
+  const all = [...new Set((ly?.synced?.length ? ly.synced.map(l => l.text) : String(ly?.plain || '').split('\n')).map(s => String(s || '').trim()).filter(s => s.length > 5 && s.length < 110))], sel = $('.shline', d), chips = $$('.shkind .chip', d);
+  if (all.length) { chips[1].hidden = false; sel.replaceChildren(...all.map(s => Object.assign(document.createElement('option'), { textContent: s, value: s }))); if (engine.track?.id === t.id && ly.synced?.length) { const now = ly.synced.findLast(l => l.t <= engine.position && all.includes(l.text?.trim())); if (now) sel.value = now.text.trim(); } }
+  let kind = 'disc'; const draw = () => set(kind === 'line' ? D.lineCard(t, img, ring, sel.value) : D.discCard(t, img, ring));
+  chips.forEach(c => { c.onclick = () => { kind = c.dataset.k; chips.forEach(x => x.classList.toggle('on', x === c)); sel.hidden = kind !== 'line'; draw(); }; }); sel.onchange = draw; draw();
 }
 // ---------- итоги года сторисами ----------
 const yearCtx = {
@@ -1142,7 +1154,7 @@ const yearCtx = {
   artistOf: l => { const t = tracks.get(l.id); return (t && creditIndex().get(t.id)?.[0]) || (l.artist ? { key: normKey(l.artist), name: l.artist } : null); },
   coverHTML: t => coverHTML(t), hydrateIn, blob: id => db.get('blobs', id), get engine() { return engine; }, volume: () => settings.vol, loadImg, searchArtists, excerpt: dzFind,
   coverKey: id => { const t = tracks.get(id); return !t || !(t.cover || t.art) ? null : t.album ? normKey(t.album) + '|' + normKey(t.artist || '') : t.art || t.id; },
-  pic: id => picOf(tracks.get(id)), busy: () => !!layer.firstElementChild,
+  pic: id => picOf(tracks.get(id)), busy: () => !!layer.firstElementChild, shareSong,
   shareYear: (y, card) => shareSheet({ title: 'Поделиться итогами', note: 'Уйдут карточка и ссылка на Mix.', name: 'Мой ' + y + ' в Mix', text: settings.lang === 'en' ? 'My ' + y + ' in Mix' : 'Мой ' + y + ' в Mix', url: () => SITE, card }),
   savePlaylist: (y, ids) => { const id = 'year' + y, name = settings.lang === 'en' ? 'My ' + y : 'Мой ' + y; let p = lib.playlists.find(q => q.id === id); if (p) p.ids = ids; else lib.playlists.push(p = { id, name, ids }); saveLib(); renderNav(); toast('Плейлист сохранён'); },
 };
@@ -1187,7 +1199,8 @@ function render() {
       hc.className = 'hcover n' + ts.length; hc.innerHTML = ts.map(t => coverHTML(t)).join(''); }
     else hc?.remove();
     head.classList.toggle('plview', !!pl); }
-  $('.head-tools').hidden = view === 'profile' || view.startsWith('friend:') || view === 'fix' || view === 'wave' || view === 'wish' || view === 'settings';
+  $('.head-tools').hidden = view === 'profile' || view.startsWith('friend:') || view === 'fix' || view === 'wave' || view === 'wish' || view === 'settings' || view === 'news' || view === 'stats' || view === 'dups';
+  $('#addFiles').hidden = view === 'artists';
   $('.fixbar')?.remove();
   if (view !== 'all') { $('#shelf').hidden = true; $('#shelf').innerHTML = ''; }
   $('#sort').hidden = ['artists', 'recent', 'albums', 'news', 'stats', 'dups', 'settings'].includes(view) || !!smartName(view) || view === 'profile' || view.startsWith('friend:') || view.startsWith('collab:') || view.startsWith('album:');
@@ -2322,7 +2335,7 @@ function openMenu(id, x, y) {
     <button data-m="qadd">В очередь</button>
     <button data-m="toPl">Добавить в плейлист</button>
     <button data-m="radio">Радио по этому треку</button>
-    <button data-m="card">Поделиться «Сейчас слушаю»</button>
+    <button data-m="card">Поделиться песней</button>
     <button data-m="rename">Изменить название</button>
     ${inPl ? '<button data-m="fromPl">Убрать из плейлиста</button>' : ''}
     <hr>
@@ -2341,7 +2354,7 @@ function openMenu(id, x, y) {
     } else if (a === 'toPl') pickPlaylist(id);
     else if (a === 'rename') openFind(t);
     else if (a === 'radio') startRadio(id);
-    else if (a === 'card') { if (engine.track?.id !== id) await playId(id); shareNowCard(); }
+    else if (a === 'card') shareSong(t);
     else if (a === 'fromPl') { inPl.ids = inPl.ids.filter(q => q !== id); saveLib(); render(); }
     else if (a === 'orig') {
       // Mix ошибся: возвращаем как было и больше этот трек сам не трогаем
@@ -4196,7 +4209,7 @@ document.addEventListener('click', async e => {
   else if (a === 'import') openImport();
   else if (a === 'setMix') openMix();
   else if (a === 'offline') downloadAll(viewIds());
-  else if (a === 'nowCard') shareNowCard();
+  else if (a === 'nowCard') shareSong(engine.track);
   else if (a === 'yearCard') openYear();
   else if (a?.startsWith('speed:')) { settings.speed = +a.slice(6); engine.setSpeed(settings.speed); saveSettings(); toast(settings.speed === 1 ? 'Обычная скорость' : settings.speed > 1 ? 'Speed up' : 'Slowed'); layer.querySelectorAll('[data-act^="speed:"]').forEach(b => b.classList.toggle('on', +b.dataset.act.slice(6) === settings.speed)); paintMixChip?.(); }
   else if (a === 'syncNow') { cloud ? cloud.push().then(r => { toast(r?.ok === false ? 'Синхронизация не удалась: ' + (r.error || 'нет связи') : 'Синхронизировано'); if (view === 'settings') render(); }) : (initCloud().then(() => cloud?.push()).catch(() => toast('Сначала подключи Telegram'))); }

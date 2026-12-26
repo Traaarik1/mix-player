@@ -1009,7 +1009,7 @@ input[type=range] { background: linear-gradient(90deg, var(--c1), var(--c2)) 0 /
 @media (pointer: coarse), (max-width: 900px) {
   *, *::before, *::after { -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
   .bar { background: rgb(20 15 32 / .96) !important; }
-  .pop, .menu, .modal .dialog, .sheet { background-color: #221a35 !important; }
+  .pop, .menu, .modal .dialog, .sheet { background-color: var(--sheet) !important; }
   .orbs span::after { display: none; }
   body:has(#layer > *) .backdrop, body:has(#layer > *) .fullbg .orbs { display: none !important; } /* открыто окно — шары не рисуем */
 }

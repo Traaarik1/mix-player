@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://api.deezer.com; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' https: data: blob:; media-src https:; connect-src 'self' https:; frame-src https://www.youtube-nocookie.com; object-src 'none'; base-uri 'self'; form-action 'none'">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Песня в Mix</title>
+  <meta property="og:title" content="Тебе прислали песню">
+  <meta property="og:description" content="Открой, чтобы послушать отрывок и найти её в своём сервисе">
+  <meta property="og:image" content="https://traaarik1.github.io/mix-player/icons/icon-512.png">
+  <link rel="stylesheet" href="css/fonts.css">
+  <link rel="stylesheet" href="css/song.css">
+</head>
+<body>
+  <main>
+    <button id="disc" aria-label="Послушать отрывок"><canvas id="cv" width="1000" height="1000"></canvas><canvas id="rot" width="720" height="720"></canvas></button>
+    <div id="video" hidden></div>
+    <div id="info"><h1 id="title"></h1><p id="artist"></p>
+      <div id="acts"><button id="full" hidden>Слушать весь трек</button><a id="find" target="_blank" rel="noopener" hidden>Найти весь трек на YouTube</a><button id="play" hidden>Отрывок 30 секунд</button></div>
+      <p id="note" hidden></p>
+      <nav id="links"></nav><a id="mix" href="./">Прислано из Mix, бесплатного плеера своей музыки</a></div>
+  </main>
+  <script type="module" src="js/song.js"></script>
+</body>
+</html>

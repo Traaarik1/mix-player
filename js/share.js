@@ -1,5 +1,6 @@
-// Карточки итогов года. Сам звук никуда не отправляется.
+// Карточки итогов года и ссылка на страницу песни. Сам звук никуда не отправляется.
 import { pairOf } from './tone.js';
+export const songLink = (site, t) => site + 'song.html#' + new URLSearchParams({ t: t.title || '', a: t.artist || '', ...(t.dzId ? { d: t.dzId } : {}), ...(t.yt ? { y: t.yt } : {}), ...(t.w ? { w: t.w } : {}) }).toString().replace(/\+/g, '%20');
 
 export function lines(g, text, max, n) { // перенос по словам, последняя строка с многоточием
   const out = ['']; for (const w of String(text).split(/\s+/)) { const s = out.at(-1), x = s ? s + ' ' + w : w; if (!s || g.measureText(x).width <= max) out[out.length - 1] = x; else out.push(w); }
