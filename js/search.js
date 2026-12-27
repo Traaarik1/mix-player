@@ -9,7 +9,15 @@ export function sound(w) {
   const latin = /[a-z]/.test(w);
   let s = w.replace(/[а-яёіїєґ]/g, c => RU[c]);
   if (latin) s = s.replace(/(.)\1+/g, (m, c) => c === 'o' ? 'u' : c === 'e' ? 'i' : c).replace(/tch/g, 'ch').replace(/s(?:ch|hch)/g, 'sh').replace(/zh/g, 'j').replace(/kh/g, 'h').replace(/ph/g, 'f').replace(/th/g, 't').replace(/ck/g, 'k').replace(/c(?=[eiy])/g, 's').replace(/c(?!h)/g, 'k').replace(/q/g, 'k').replace(/x/g, 'ks').replace(/w/g, 'v').replace(/y/g, 'i').replace(/(?<=.{3})e$/, '');
-  return s.replace(/(.)\1+/g, '$1');
+  return s.replace(/dj/g, 'j').replace(/(.)\1+/g, '$1');
+}
+// Английские слова по-русски пишут на слух: «квин», «фьючер», «лайтс». Второе прочтение того же слова
+const EAR = { michael: 'майкл', world: 'ворлд', wrld: 'ворлд', one: 'ван', og: 'оджи', a: 'э', of: 'оф', the: 'зе', love: 'лав', luv: 'лав', imagine: 'имеджин', dragons: 'драгонс', xxxtentacion: 'тентасьон', future: 'фьючер', blood: 'блад', young: 'янг', money: 'мани', heart: 'харт', girl: 'герл', boy: 'бой', night: 'найт', beyonce: 'бейонсе', prodigy: 'продиджи', beatles: 'битлз', eyes: 'айз', guys: 'гайз', two: 'ту', by: 'бай', my: 'май', your: 'ёр', you: 'ю' };
+export function ear(w) {
+  if (!/^[a-z]+$/.test(w)) return ''; if (EAR[w]) return sound(EAR[w]);
+  const s = w.replace(/igh/g, 'ai').replace(/tion/g, 'shn').replace(/ture(?=s?$)/, 'cher').replace(/qu/g, 'kv').replace(/ay|ai/g, 'ei').replace(/o[wu]/g, 'au').replace(/ea/g, 'i').replace(/^wh?/, 'u').replace(/g(?=[ei])/g, 'j')
+    .replace(/i([bdfgklmnprstvz])e(?=s?$)/, 'ai$1').replace(/a([bcdfgklmnprstvz])e(?=s?$)/, (m, c) => 'ei' + (c === 'c' ? 's' : c)).replace(/u([bdfgklmnprstvz])e(?=s?$)/, 'iu$1').replace(/o([bdfgklmnprstvz])e(?=s?$)/, 'ou$1');
+  return s === w ? '' : sound(s);
 }
 const VOWEL = /[aeiou]/, cost = c => VOWEL.test(c) ? .5 : 1;
 const PAIR = new Set(['bp', 'pb', 'dt', 'td', 'gk', 'kg', 'vf', 'fv', 'zs', 'sz', 'jz', 'zj', 'gh', 'hg']);
@@ -47,20 +55,27 @@ const memo = new Map();
 function read(text) {
   let r = memo.get(text); if (r) return r;
   const plain = fold(text), w = wordsOf(plain).map(sound).filter(Boolean);
-  r = { plain, w, line: ' ' + w.join(' '), glued: w.join('') };
+  const raw = wordsOf(plain), too = raw.map(ear).filter(x => x && !w.includes(x)), at = []; let n = 0; for (const x of w) { at.push(n); n += x.length; } // at: где в слитной записи начинаются слова
+  r = { plain, w, all: w.concat(too), line: ' ' + w.concat(too).join(' '), glued: w.join(''), at, first: raw.map(x => x[0]).join('') };
   if (memo.size > 20000) memo.clear(); memo.set(text, r); return r;
 }
-// 2 — нашлось как написано или на другом алфавите, 1 — похоже, с опечаткой, 0 — нет
+// служебные слова в запросе не обязательны: «король шут», «the weeknd», «feat»
+const SMALL = new Set(['и', 'and', 'the', 'feat', 'ft', 'фит', 'песня', 'трек'].map(sound));
+// 2 — нашлось как написано или на другом алфавите, 1 — похоже, с опечаткой, .5 — первые буквы («киш»), 0 — нет
 export function match(query, text) {
   const q = read(query), t = read(text);
   if (!q.w.length) return query.trim() && String(text).toLowerCase().includes(query.trim().toLowerCase()) ? 2 : 0;
   if (t.plain.includes(q.plain)) return 2;
   const short = w => w.length < 4; // короткое слово ищем только с начала слов: иначе «мот» есть почти везде
-  if (q.w.every(w => t.line.includes(short(w) ? ' ' + w : w))) return 2;
+  const main = q.w.filter(w => !SMALL.has(w)), need = main.length ? main : q.w;
+  if (need.every(w => t.line.includes(short(w) ? ' ' + w : w))) return 2;
   const g = q.glued; if (g.length > 4 && t.glued.includes(g)) return 2; // «bigbaby tape»
-  if (q.w.every(w => { const max = allow(w.length); return t.line.includes(short(w) ? ' ' + w : w) || max && t.w.some(x => alike(w, x, max)); })) return 1;
+  if (g.length > 1 && t.at.some((p, i) => { if (!t.glued.startsWith(g, p)) return false; const e = p + g.length; return e === t.glued.length || t.at.includes(e, i); })) return 2; // «acdc», «би2», «jayz»
+  if (need.every(w => { const max = allow(w.length); return t.line.includes(short(w) ? ' ' + w : w) || max && t.all.some(x => alike(w, x, max)); })) return 1;
   // пробел лишний или пропущен: «гонфладд» и GONE.Fludd
   if (g.length > 6 && t.w.some((x, i) => q.w.length > 1 && x.length >= g.length - 1 && typos(g, x, 1) <= 1 || t.w[i + 1] && Math.abs(x.length + t.w[i + 1].length - g.length) < 3 && typos(g, x + t.w[i + 1], 1) <= 1)) return 1;
+  if (g.length > 8 && q.w.length < 3 && t.at.some(p => typos(g, t.glued.slice(p, p + g.length + 1), 2) <= 2)) return 1; // «бигбейбитейп»
+  if (q.w.length === 1 && q.plain.length > 2 && q.plain.length < 6 && t.first.includes(q.plain.trim())) return .5;
   return 0;
 }
 // забыл сменить раскладку: «rbpfhe» вместо «кизару»
@@ -72,11 +87,11 @@ export function otherLayout(s) {
 // Что подошло под запрос. Точное впереди; похожее добавляем, только если точного почти нет
 export function search(query, items, textOf) {
   const go = q => {
-    const sure = [], alike = [];
-    for (const x of items) { const m = match(q, textOf(x)); if (m) (m > 1 ? sure : alike).push(x); }
-    return { sure, alike };
+    const sure = [], alike = [], last = [];
+    for (const x of items) { const m = match(q, textOf(x)); if (m) (m > 1 ? sure : m === 1 ? alike : last).push(x); }
+    return { sure, alike, last };
   };
   let r = go(query); const none = !r.sure.length && !r.alike.length;
-  if (none && query.trim().length > 2) { const o = go(otherLayout(query)); if (o.sure.length) r = { sure: o.sure, alike: [] }; }
+  if (none && query.trim().length > 2) { const o = go(otherLayout(query)); if (o.sure.length || o.alike.length) return o.sure.length ? o.sure : o.alike; return r.last; }
   return r.sure.length > 2 ? r.sure : [...r.sure, ...r.alike];
 }

@@ -7,7 +7,7 @@ import { findLyrics } from './lyrics.js';
 import { lyricScroller } from './lyscroll.js';
 import { withTimeout, withStall, netError } from './net.js';
 import { identify, findCover, fit, readings, scoreCandidate, sameName, IDENT_VER } from './identify.js';
-import { search as findIn } from './search.js';
+import { search as findIn, match as fits, otherLayout } from './search.js';
 import { albumKeyOf, albumName, cleanArtist, cleanName, cleanTag, cleanTitle, guestOf, splitArtist, officialName, parseFileName, sameSong, toLatin, trashAlbum } from './names.js';
 import { findRelease } from './release.js';
 import { applyRelease, clearAlbum, findAlbum, genreOf, groupAlbums, needsAlbum, tagAlbumOf } from './albums.js';
@@ -490,12 +490,20 @@ function paintWebSearch() {
   webT = setTimeout(async () => {
     webQ = q;
     $('#extra').innerHTML = '<div class="sechead"><div><b>В интернете</b><small>Ищу…</small></div></div>';
-    const [it, dz, ar] = await Promise.all([searchItunes(q, 25, 'RU').catch(() => []), searchDeezer(q, 40).catch(() => []), searchArtists(q).catch(() => []).then(async a => { const l = toLatin(q); return l && !findIn(q, a, x => x.name).length ? a.concat(await searchArtists(l).catch(() => [])) : a; })]);
+    const ask = s => Promise.all([Promise.race([searchItunes(s, 25, 'RU').catch(() => []), new Promise(ok => setTimeout(ok, 3500, []))]), searchDeezer(s, 40).catch(() => []), searchArtists(s).catch(() => [])]), name = s => s.artist + ' ' + s.title;
+    let [it, dz, ar] = await ask(q), qx = q;
+    // каталог не понял запрос: пробуем другую раскладку и латиницу
+    if (!findIn(q, [...it, ...dz], name).length && !findIn(q, ar, x => x.name).length) for (const s of new Set([toLatin(q), otherLayout(q)])) {
+      if (!s || s === q || webQ !== q) continue; const [a, b, c] = await ask(s);
+      if (findIn(s, [...a, ...b], name).length || findIn(s, c, x => x.name).length) { it = [...a, ...it]; dz = [...b, ...dz]; ar = [...c, ...ar]; qx = s; break; }
+    }
+    // «кизару»: песни нашлись, а сам артист в каталоге записан латиницей, берём его имя из песен
+    if (!ar.some(x => fits(qx, x.name) > 1)) { const nm = [...it, ...dz].find(s => fits(qx, s.artist) > 1)?.artist || toLatin(qx); if (nm) { const more = await searchArtists(nm).catch(() => []); const sure = more.filter(x => fits(qx, x.name) > 1); ar = sure.length ? sure : ar.concat(more); } }
     if (webQ !== q || query !== q) return;
     const ly = lyricHits(q);
     const lyHTML = ly.length ? `<div class="sechead"><div><b>Найдено по тексту песни</b><small>Среди твоих треков</small></div></div><ol class="toplist">${ly.map(x => { const t = tracks.get(x.id); return `<li data-stat-play="${esc(t.id)}">${coverHTML(t)}<span class="ttl"><span class="t">${esc(t.title)} — ${esc(t.artist || '')}</span><span class="a">…${esc(x.snip)}…</span></span></li>`; }).join('')}</ol>` : '';
     const groups = artistGroups(), qk = normKey(q);
-    const arts = findIn(q, ar, x => x.name).concat(ar.filter(x => qk.includes(normKey(x.name)))).filter((x, i, a) => a.indexOf(x) === i).slice(0, 6);
+    const arts = findIn(qx, ar, x => x.name).concat(ar.filter(x => qk.includes(normKey(x.name)))).filter((x, i, a) => a.indexOf(x) === i).slice(0, 6);
     const artHTML = arts.length ? `<div class="sechead"><div><b>Авторы</b><small>Нажми — откроется вся дискография</small></div></div><ul class="rows"><li class="artists">${arts.map(x => {
       const mine = groups.find(g => g.key === normKey(x.name));
       return `<button class="artist" data-view="${mine ? 'artist:' + esc(mine.key) : 'webartist:' + esc(encodeURIComponent(x.name))}">${x.pic ? `<img class="cov" src="${esc(x.pic)}" alt="" loading="lazy" style="border-radius:50%">` : '<span class="cov">?</span>'}<b>${esc(x.name)}</b><small>${mine ? tracksWord(mine.n) + ' у тебя' : 'нет в библиотеке'}</small></button>`;
@@ -504,9 +512,8 @@ function paintWebSearch() {
     let list = [...it, ...dz].filter(s => { const k = key(s); if (seen.has(k)) return false; seen.add(k); return true; })
       .filter(s => !mine.some(t => sameTrack(s, t)));
     // выше то, где нашлись все слова запроса (Мияги = Miyagi: сравниваем в транслите)
-    const qw = q.split(/\s+/).map(normKey).filter(Boolean);
-    const fit = s => { const w = (normKey(s.artist) + ' ' + normKey(s.title)); return qw.filter(x => w.includes(x)).length; };
-    list.sort((x, y) => fit(y) - fit(x)); list.splice(40);
+    const fit = new Map(list.map(s => [s, fits(qx, name(s))]));
+    list.sort((x, y) => fit.get(y) - fit.get(x)); list.splice(40);
     if (!list.length) { $('#extra').innerHTML = (lyHTML + artHTML) || '<div class="sechead"><div><b>В интернете</b><small>Ничего не нашлось</small></div></div>'; return; }
     paintWebList('Найдено в интернете', 'Плюс — в «Хочу скачать», «Найти» — открыть бота в Telegram с этим названием', list);
     if (artHTML) $('#extra').insertAdjacentHTML('afterbegin', artHTML);
@@ -3381,7 +3388,7 @@ function pickForTier(kind, rank) {
   const all = kind === 'tracks' ? [...tracks.values()].filter(t => !used.has(t.id)).sort((a, b) => (lib.likes.has(b.id) - lib.likes.has(a.id)) || trackName(a).localeCompare(trackName(b)))
     : albumGroups().filter(g => !used.has(g.key));
   const d = modal(`<h2>${kind === 'tracks' ? 'Трек' : 'Альбом'} в ряд ${rank}</h2><input class="inp" placeholder="Поиск" autocomplete="off"><ul class="chats pfpick"></ul>`);
-  const paint = q => { const n = normName(q); const list = all.filter(x => !n || normName(kind === 'tracks' ? trackName(x) : x.artist + ' ' + x.name).includes(n)).slice(0, 60);
+  const paint = q => { const list = (q.trim() ? findIn(q, all, x => kind === 'tracks' ? trackName(x) : x.artist + ' ' + x.name) : all).slice(0, 60);
     $('ul', d).innerHTML = list.map(x => kind === 'tracks' ? `<li><button data-pick="${esc(x.id)}">${coverHTML(x, 'ava')}<span>${esc(x.title)}<small>${esc(x.artist)}${lib.likes.has(x.id) ? ' · ♥' : ''}</small></span></button></li>`
       : `<li><button data-pick="${esc(x.key)}">${coverHTML(tracks.get(x.ids[0]), 'ava')}<span>${esc(x.name)}<small>${esc(x.artist)}</small></span></button></li>`).join('') || '<li class="pfnote">Ничего не найдено</li>'; hydrateIn(d); };
   paint(''); const inp = $('input', d); inp.oninput = () => paint(inp.value); inp.focus();
@@ -3446,8 +3453,8 @@ function pickFav(kind) {
   const d = modal(`<h2>${PF_BLOCKS[kind]}</h2><p class="pfnote" id="pfCnt"></p><input class="inp" placeholder="Поиск" autocomplete="off"><ul class="chats pfpick"></ul><div class="acts"><button class="btn" id="pfAuto">Подбирать самому</button><button class="btn primary" id="pfOk">Сохранить</button></div>`);
   const inp = $('input', d), ul = $('ul', d);
   const count = () => { $('#pfCnt', d).textContent = sel.length ? `Выбрано ${sel.length} из ${max}` : 'Ничего не выбрано: Mix подберёт по прослушиваниям'; };
-  const paint = () => { const n = normName(inp.value);
-    ul.innerHTML = all.filter(x => !n || normName(x.a + ' ' + x.b).includes(n)).sort((x, y) => sel.includes(y.id) - sel.includes(x.id)).slice(0, 60).map(x => `<li><button data-fav="${esc(x.id)}" aria-pressed="${sel.includes(x.id)}">${x.t ? coverHTML(x.t, 'ava') : ''}<span>${esc(x.a)}<small>${esc(x.b)}</small></span><i class="pfok">✓</i></button></li>`).join('') || '<li class="pfnote">Ничего не найдено</li>'; hydrateIn(d); count(); };
+  const paint = () => { const n = inp.value.trim();
+    ul.innerHTML = (n ? findIn(n, all, x => x.a + ' ' + x.b) : all.slice()).sort((x, y) => sel.includes(y.id) - sel.includes(x.id)).slice(0, 60).map(x => `<li><button data-fav="${esc(x.id)}" aria-pressed="${sel.includes(x.id)}">${x.t ? coverHTML(x.t, 'ava') : ''}<span>${esc(x.a)}<small>${esc(x.b)}</small></span><i class="pfok">✓</i></button></li>`).join('') || '<li class="pfnote">Ничего не найдено</li>'; hydrateIn(d); count(); };
   paint(); inp.oninput = paint;
   ul.onclick = e => { const b = e.target.closest('[data-fav]'); if (!b) return; const id = b.dataset.fav;
     if (sel.includes(id)) sel = sel.filter(x => x !== id); else if (sel.length >= max) { toast(`Не больше ${max}`); return; } else sel.push(id);
@@ -4078,7 +4085,7 @@ async function openTg() {
   let list = [];
   try { const tg = await ensureTg(); list = await tg.chats(); }
   catch { $('#chl', d).innerHTML = '<li class="err" style="padding:10px">Не удалось получить список чатов. Проверь интернет и попробуй ещё раз.</li>'; return; }
-  const draw = q => $('#chl', d).innerHTML = list.filter(c => !q || c.title.toLowerCase().includes(q.toLowerCase())).map(c =>
+  const draw = q => $('#chl', d).innerHTML = (q.trim() ? findIn(q, list, c => c.title) : list).map(c =>
     `<li><button data-c="${esc(c.id)}"><span class="ava" style="--ch:${hash(c.title)}">${esc(c.title[0]?.toUpperCase() || '?')}</span><span>${esc(c.title)}<small>${c.isChannel ? 'Канал' : c.title === 'Избранное' ? 'Твои сохранённые сообщения' : 'Группа'}</small></span></button></li>`).join('');
   draw('');
   $('#chq', d).oninput = e => draw(e.target.value);
