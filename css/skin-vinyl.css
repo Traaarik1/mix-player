@@ -85,7 +85,7 @@ body.playing #full.open .vdeck:not(.vscrub) .vlab > * { animation-play-state: ru
 #full.ly .vdeck { display: none; } #full.ly .vpeek { display: none; }
 #full.ly .lyrics { flex: 1 1 0; min-height: 0; height: auto; } #full.ly .vinfo { flex: none; }
 #full .lyrics :is(p, p i, .msg, .src, small.tr) { color: color-mix(in srgb, var(--vi) 58%, transparent) !important; }
-#full .lyrics.plain p, #full .lyrics.free p { color: color-mix(in srgb, var(--vi) 90%, transparent) !important; }
+#full .lyrics.free p { color: color-mix(in srgb, var(--vi) 90%, transparent) !important; }
 #full .lyrics :is(p.now, p.now i.sung, p.now:not(:has(i))) { color: var(--vi) !important; }
 #full .lyback { background: var(--vi); color: var(--vb); align-self: center; }
 
@@ -172,6 +172,8 @@ html.cut:has(#full.open), html.cut:has(#full.open) :is(body, .app) { background:
 html body.pmode .app { background: var(--vd) !important; } html body { --acc: var(--vl) !important; }
 
 /* ---------- сцена: корпус, диск и колонки одной картинкой ---------- */
+/* только на компьютере: на телефоне остаётся простой проигрыватель (js/vinyl-phone.js) */
+@media (min-width: 1000px) {
 #full .vscene { position: absolute; inset: 0; width: 100%; height: 100%; z-index: 0; pointer-events: none; }
 #full :is(.vinfo, .vctl, .vfoot) { z-index: 2; }
 #full .vplate { display: none; } #full .vspks, #full .vfade { display: none; }
@@ -247,3 +249,4 @@ html body.pmode .app { background: var(--vd) !important; } html body { --acc: va
 #full.vflat .vbody { background: linear-gradient(160deg, #3a3633, #2a2725); border-radius: 12px; box-shadow: 0 24px 50px rgb(0 0 0 / .4); } #full.vflat .vpad { border-radius: 50%; background: repeating-radial-gradient(circle, #1b1a19 0 2px, #232120 2px 4px); box-shadow: 0 0 0 calc(var(--R) * .06) #111; }
 #full.vflat .vk { background: conic-gradient(from 20deg, #8d8a86, #4a4845, #9a9793, #55524f, #8d8a86); box-shadow: 0 0 0 4px #171514, 0 6px 12px rgb(0 0 0 / .5); } #full.vflat .vfade i { background: #0c0b0a; border-radius: 4px; } #full.vflat .vgrip::before { content: ""; position: absolute; left: -16px; top: -8px; width: 32px; height: 16px; border-radius: 3px; background: linear-gradient(#aaa, #555 48%, #eee 50%, #555 52%, #777); } #full.vflat :is(.vamp, .vstart, .vspk) { background: linear-gradient(160deg, #34312f, #242120); border-radius: 8px; box-shadow: 0 16px 34px rgb(0 0 0 / .35); }
 #full.vflat .vspk { background: radial-gradient(circle at 50% 62%, #171514 0 6%, #4b4540 6.5% 24%, #111 25% 29%, #6d6964 30% 31.5%, transparent 32%), radial-gradient(circle at 50% 20%, #4b4540 0 5%, #111 6% 10%, #6d6964 10.5% 11.5%, transparent 12%), linear-gradient(160deg, #34312f, #242120); } #full.vflat .varm::before { content: ""; position: absolute; left: -3px; top: 0; width: 6px; height: calc(var(--R) * 1.15); border-radius: 4px; background: linear-gradient(90deg, #777, #ddd, #777); }
+}

@@ -176,9 +176,10 @@ export class Engine extends EventTarget {
       b.frequency.value = f; b.Q.value = 1.1; b.gain.value = this.eqGains[i];
       return b;
     });
+    this.head = ctx.createGain(); this.head.gain.value = this.headroom(this.eqGains); // запас под эквалайзер, чтобы усиленный бас не хрипел
     this.master = ctx.createGain();
     this.master.gain.value = this.volume * this.volume;
-    let node = this.bus;
+    this.bus.connect(this.head); let node = this.head;
     for (const f of this.filters) { node.connect(f); node = f; }
     node.connect(this.master);
     this.route = audioRoute();
@@ -251,7 +252,7 @@ export class Engine extends EventTarget {
     try { ab = await blob.arrayBuffer(); }
     catch { blob = await this.load(track); ab = await blob.arrayBuffer(); }
     // качество снижаем только если длина трека точно известна: оценка по размеру файла сильно ошибается на FLAC
-    const sec = track.duration || track.bounds?.d || Math.min(estSeconds(track, blob), 900), rate = [this.ctx.sampleRate, 22050, 11025].find(r => sec * r * 8 <= MEM.one);
+    const sec = track.duration || track.bounds?.d || Math.min(estSeconds(track, blob), 900), rate = [this.ctx.sampleRate, 44100, 32000, 24000, 16000, 11025].find(r => r <= this.ctx.sampleRate && sec * r * 8 <= MEM.one); // чем длиннее запись, тем ниже частота, но не сразу вдвое: на 32 кГц разницу почти не слышно
     if (!rate) throw Object.assign(new Error('трек слишком длинный для памяти устройства'), { code: 'too-long' });
     this.sizes.set(track.id, sec * rate * 8);
     this.evict(track.id);
@@ -675,8 +676,17 @@ export class Engine extends EventTarget {
   }
 
   setVolume(v) { this.volume = v; if (this.master) this.master.gain.setTargetAtTime(v * v, this.ctx.currentTime, 0.03); }
+  // Поднятые частоты выходят за предел громкости, и звук хрипит. Поэтому убавляем всё ровно на столько, на сколько эквалайзер поднимает самое громкое место
+  headroom(gains) {
+    if (!this.ctx || !gains.some(g => g > 0)) return 1;
+    this.probe ??= EQ_BANDS.map((f, i) => { const b = this.ctx.createBiquadFilter(); b.type = i === 0 ? 'lowshelf' : i === EQ_BANDS.length - 1 ? 'highshelf' : 'peaking'; b.frequency.value = f; b.Q.value = 1.1; return b; });
+    const n = 160, freqs = Float32Array.from({ length: n }, (_, i) => 20 * 1000 ** (i / (n - 1))), mag = new Float32Array(n), ph = new Float32Array(n), all = new Float32Array(n).fill(1);
+    this.probe.forEach((b, i) => { b.gain.value = gains[i]; b.getFrequencyResponse(freqs, mag, ph); for (let j = 0; j < n; j++) all[j] *= mag[j]; });
+    return 1 / Math.max(1, ...all);
+  }
   setEq(gains) {
     this.eqGains = gains.slice();
+    this.head?.gain.setTargetAtTime(this.headroom(gains), this.ctx.currentTime, 0.05);
     this.filters?.forEach((f, i) => f.gain.setTargetAtTime(gains[i], this.ctx.currentTime, 0.05));
   }
   // АЧХ эквалайзера для рисования кривой

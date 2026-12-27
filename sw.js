@@ -2,7 +2,7 @@
 // Свои файлы: сначала сеть (так обновления приходят сами), при её отсутствии или задержке — кэш.
 // Шрифты и зафиксированные модули esm.sh: сначала кэш. Всё остальное (Telegram, LRCLIB, iTunes, AcoustID, аудио) не трогаем.
 // VERSION и список ниже обновляет deploy.ps1.
-const VERSION = '2026-12-26-1300';
+const VERSION = '2026-12-28-0000';
 // PRECACHE:BEGIN
 const APP = [
   'index.html',
@@ -56,6 +56,7 @@ const APP = [
   'js/recap.js',
   'js/release.js',
   'js/scene.js',
+  'js/search.js',
   'js/share.js',
   'js/similar.js',
   'js/skins.js',
@@ -71,6 +72,7 @@ const APP = [
   'js/translate.js',
   'js/vctl.js',
   'js/vinyl.js',
+  'js/vinyl-phone.js',
   'js/wave.js',
   'js/year.js',
   'js/yt.js',

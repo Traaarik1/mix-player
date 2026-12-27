@@ -88,13 +88,13 @@ function words() { const i = band; c.part('sname').textContent = i < 0 ? c.word(
 function open(v) { if (eqOn !== v) { eqOn = v; if (v) { G = c.eq(); words(); } document.getElementById('full').classList.toggle('seq', v); } wake(); }
 function hold() { clearTimeout(eqT); eqT = setTimeout(() => { if (c && !drag) { band = -1; open(false); } }, 3500); }
 function down(e) {
-  if (e.button || drag) return; e.stopPropagation(); const r = box.getBoundingClientRect(), x0 = e.clientX, y0 = e.clientY, id = e.pointerId; G = c.eq(); const from = G.slice(); let ax = ''; drag = {};
+  if (e.button || drag) return; e.stopPropagation(); const r = box.getBoundingClientRect(), x0 = e.clientX, y0 = e.clientY, id = e.pointerId; G = c.eq(); const from = G.slice(), pull = e.pointerType !== 'mouse' && !eqOn; let ax = ''; // пальцем эквалайзер крутим только после тапа: иначе любой свайп по обложке портил бы звук drag = {};
   const move = e => { if (e.pointerId !== id) return; const dx = e.clientX - x0, dy = e.clientY - y0;
-    if (!ax && Math.hypot(dx, dy) > 8) { ax = Math.abs(dy) >= Math.abs(dx) ? 'y' : 'x'; if (ax === 'y') { try { box.setPointerCapture(id); } catch {} band = clamp((x0 - r.left) / r.width * 7 | 0, 0, 6); open(true); clearTimeout(eqT); } }
-    if (ax !== 'y') return; e.preventDefault(); const d = -dy / (H * .3) * 12; // соседние тянутся следом
+    if (!ax && Math.hypot(dx, dy) > 8) { ax = Math.abs(dy) >= Math.abs(dx) ? 'y' : 'x'; if (ax === 'y' && !pull) { try { box.setPointerCapture(id); } catch {} band = clamp((x0 - r.left) / r.width * 7 | 0, 0, 6); open(true); clearTimeout(eqT); } }
+    if (ax !== 'y' || pull) return; e.preventDefault(); const d = -dy / (H * .3) * 12; // соседние тянутся следом
     G = from.map((v, i) => clamp(Math.round(v + d * ([1, .35, .1][Math.abs(i - band)] || 0)), -12, 12)); c.setEq(G); words(); wake(); };
   const up = e => { if (e.pointerId !== id) return; removeEventListener('pointermove', move); removeEventListener('pointerup', up); removeEventListener('pointercancel', up); drag = null; if (!c) return;
-    const dx = e.clientX - x0; if (ax === 'y') { hold(); return; } if (e.type === 'pointercancel') return;
+    const dx = e.clientX - x0; if (ax === 'y') { if (!pull) hold(); else if (e.clientY - y0 > 90 && e.type !== 'pointercancel') c.close(); return; } if (e.type === 'pointercancel') return;
     if (ax === 'x') { if (Math.abs(dx) > 60) dx < 0 ? c.next() : c.prev(); return; }
     if (e.timeStamp - tap < 320) { tap = 0; c.like(box); open(false); return; } tap = e.timeStamp; band = -1; open(!eqOn); if (eqOn) hold(); };
   addEventListener('pointermove', move, { passive: false }); addEventListener('pointerup', up); addEventListener('pointercancel', up);

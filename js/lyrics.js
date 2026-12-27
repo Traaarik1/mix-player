@@ -152,6 +152,7 @@ export function pickLyrics(list, want) {
 // Возвращает { synced, plain } | { instrumental } | { none }. partial — часть запросов не ответила, стоит спросить ещё раз.
 // textOnly — нужны только слова (поиск по строчке): хватит первого ответа
 export async function findLyrics({ title, artist, duration }, { textOnly = false } = {}) {
+  const file = !artist && /^(.{2,40}?)\s+[-–—]\s+(\S.*)$/.exec(title || ''); if (file) { artist = file[1].trim(); title = file[2]; } // «Yung Trappa - Мягкие Губы» целиком в названии
   const v = splitVersion(title), who = artist || guestOf(title) ? askNames(artist || guestOf(title)) : [''], list = []; let failed = 0, asked = 0;
   const ask = (path, params) => { asked++; return get(path, params).then(l => { list.push(...l); }, e => { failed++; console.warn('lyrics', e.message); }); };
   const other = !artist ? [] : [[toLatin(who[0]), v.base], [who[0], toLatin(v.base)], [toLatin(who[0]), toLatin(v.base)]].filter(x => x[0] && x[1]).map(x => x.join(' '));

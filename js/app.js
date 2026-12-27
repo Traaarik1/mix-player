@@ -7,7 +7,8 @@ import { findLyrics } from './lyrics.js';
 import { lyricScroller } from './lyscroll.js';
 import { withTimeout, withStall, netError } from './net.js';
 import { identify, findCover, fit, readings, scoreCandidate, sameName, IDENT_VER } from './identify.js';
-import { albumKeyOf, albumName, cleanArtist, cleanName, cleanTag, cleanTitle, guestOf, splitArtist, officialName, parseFileName, sameSong, trashAlbum } from './names.js';
+import { search as findIn } from './search.js';
+import { albumKeyOf, albumName, cleanArtist, cleanName, cleanTag, cleanTitle, guestOf, splitArtist, officialName, parseFileName, sameSong, toLatin, trashAlbum } from './names.js';
 import { findRelease } from './release.js';
 import { applyRelease, clearAlbum, findAlbum, genreOf, groupAlbums, needsAlbum, tagAlbumOf } from './albums.js';
 import { buildTaste, nextWave, artistParts, creditsOf, soloArtists, sameTrack, analyzeAudio, normKey, artistAliases } from './wave.js';
@@ -332,12 +333,9 @@ function viewIds() {
   else if (view.startsWith('collab:')) ids = order.filter(id => tracks.get(id)?.collab === view.slice(7));
   else if (view === 'news' || view === 'stats' || view === 'dups' || view === 'settings') ids = [];
   else ids = (lib.playlists.find(p => p.id === view)?.ids || []).filter(id => tracks.has(id));
-  if (query) {
-    const q = query.toLowerCase();
-    ids = ids.filter(id => { const t = getT(id); return (t.title + ' ' + t.artist + ' ' + (t.album || '')).toLowerCase().includes(q); });
-  }
   if (view === 'all') ids = libFilterIds(ids);
-  return view === 'recent' ? ids : sortIds(ids);
+  if (view !== 'recent') ids = sortIds(ids);
+  return query ? findIn(query, ids, id => { const t = getT(id); return t.title + ' ' + t.artist + ' ' + (t.album || ''); }) : ids; // точное сначала, похожее следом
 }
 const ru = (a, b) => String(a || '').localeCompare(String(b || ''), 'ru', { sensitivity: 'base', numeric: true });
 function sortIds(ids) {
@@ -408,8 +406,8 @@ function artistGroups() {
       if (g) { g.n++; if (!g.cover && t.cover) g.cover = t; }
     }
   }
-  const q = query.toLowerCase();
-  return [...m.values()].filter(g => !q || g.name.toLowerCase().includes(q)).sort((x, y) => ru(x.name, y.name));
+  const all = [...m.values()].sort((x, y) => ru(x.name, y.name));
+  return query ? findIn(query, all, g => g.name) : all;
 }
 function renderArtists() {
   const groups = artistGroups(), empty = $('#empty');
@@ -432,10 +430,9 @@ function allAlbums() {
 }
 const albumByKey = k => findAlbum(allAlbums(), k);
 function albumGroups() {
-  const q = query.toLowerCase();
   // одна песня без трек-листа — обычно сингл, в список не берём; но альбом, вписанный человеком, показываем всегда
-  return allAlbums().filter(g => g.ids.length > 1 || g.total > 1 || g.list.some(t => t.albumBy)).filter(g => !q || (g.name + ' ' + g.artist).toLowerCase().includes(q))
-    .sort((x, y) => y.ids.length - x.ids.length || ru(x.artist, y.artist));
+  const all = allAlbums().filter(g => g.ids.length > 1 || g.total > 1 || g.list.some(t => t.albumBy)).sort((x, y) => y.ids.length - x.ids.length || ru(x.artist, y.artist));
+  return query ? findIn(query, all, g => g.name + ' ' + g.artist) : all;
 }
 const albumsLeft = () => { let n = 0; if (hunting) for (const t of tracks.values()) if (t.renew || wantsAlbum(t)) n++; return n; };
 function renderAlbums() {
@@ -493,12 +490,12 @@ function paintWebSearch() {
   webT = setTimeout(async () => {
     webQ = q;
     $('#extra').innerHTML = '<div class="sechead"><div><b>В интернете</b><small>Ищу…</small></div></div>';
-    const [it, dz, ar] = await Promise.all([searchItunes(q, 25, 'RU').catch(() => []), searchDeezer(q, 40).catch(() => []), searchArtists(q).catch(() => [])]);
+    const [it, dz, ar] = await Promise.all([searchItunes(q, 25, 'RU').catch(() => []), searchDeezer(q, 40).catch(() => []), searchArtists(q).catch(() => []).then(async a => { const l = toLatin(q); return l && !findIn(q, a, x => x.name).length ? a.concat(await searchArtists(l).catch(() => [])) : a; })]);
     if (webQ !== q || query !== q) return;
     const ly = lyricHits(q);
     const lyHTML = ly.length ? `<div class="sechead"><div><b>Найдено по тексту песни</b><small>Среди твоих треков</small></div></div><ol class="toplist">${ly.map(x => { const t = tracks.get(x.id); return `<li data-stat-play="${esc(t.id)}">${coverHTML(t)}<span class="ttl"><span class="t">${esc(t.title)} — ${esc(t.artist || '')}</span><span class="a">…${esc(x.snip)}…</span></span></li>`; }).join('')}</ol>` : '';
     const groups = artistGroups(), qk = normKey(q);
-    const arts = ar.filter(x => normKey(x.name).includes(qk) || qk.includes(normKey(x.name))).slice(0, 6);
+    const arts = findIn(q, ar, x => x.name).concat(ar.filter(x => qk.includes(normKey(x.name)))).filter((x, i, a) => a.indexOf(x) === i).slice(0, 6);
     const artHTML = arts.length ? `<div class="sechead"><div><b>Авторы</b><small>Нажми — откроется вся дискография</small></div></div><ul class="rows"><li class="artists">${arts.map(x => {
       const mine = groups.find(g => g.key === normKey(x.name));
       return `<button class="artist" data-view="${mine ? 'artist:' + esc(mine.key) : 'webartist:' + esc(encodeURIComponent(x.name))}">${x.pic ? `<img class="cov" src="${esc(x.pic)}" alt="" loading="lazy" style="border-radius:50%">` : '<span class="cov">?</span>'}<b>${esc(x.name)}</b><small>${mine ? tracksWord(mine.n) + ' у тебя' : 'нет в библиотеке'}</small></button>`;
@@ -1143,7 +1140,7 @@ async function shareSong(t) {
   if (info.yt) full(info.yt); else Y.ytFind(info.dzId, jsonp).catch(() => null).then(async id => { const name = id ? await Y.ytName(id) : null; if (!d.isConnected) return; if (id && name !== null) keep(id); full(name !== null ? id : null, name); });
   form.onsubmit = async e => { e.preventDefault(); const id = Y.ytId(form.y.value); if (!id) { toast('Это не ссылка на видео YouTube'); return; } note.textContent = 'Проверяю видео…'; const name = await Y.ytName(id); if (!d.isConnected) return; if (name === null) { full(null); toast('Это видео нельзя включить на другом сайте'); return; } keep(id); full(id, name); };
   const ring = await ringOf(t, f, D); if (!d.isConnected) return; if (ring) info.w = D.pack(ring);
-  const all = [...new Set((ly?.synced?.length ? ly.synced.map(l => l.text) : String(ly?.plain || '').split('\n')).map(s => String(s || '').trim()).filter(s => s.length > 5 && s.length < 110))], sel = $('.shline', d), chips = $$('.shkind .chip', d);
+  const all = [...new Set((ly?.synced || []).map(l => l.text).map(s => String(s || '').trim()).filter(s => s.length > 5 && s.length < 110))], sel = $('.shline', d), chips = $$('.shkind .chip', d);
   if (all.length) { chips[1].hidden = false; sel.replaceChildren(...all.map(s => Object.assign(document.createElement('option'), { textContent: s, value: s }))); if (engine.track?.id === t.id && ly.synced?.length) { const now = ly.synced.findLast(l => l.t <= engine.position && all.includes(l.text?.trim())); if (now) sel.value = now.text.trim(); } }
   let kind = 'disc'; const draw = () => set(kind === 'line' ? D.lineCard(t, img, ring, sel.value) : D.discCard(t, img, ring));
   chips.forEach(c => { c.onclick = () => { kind = c.dataset.k; chips.forEach(x => x.classList.toggle('on', x === c)); sel.hidden = kind !== 'line'; draw(); }; }); sel.onchange = draw; draw();
@@ -3047,14 +3044,14 @@ async function chanQueue() {
 // ---------- текст песни ----------
 let lyricsOn = false, lyr = null, lyrFor = null, lyrLine = -1, lyLines = [], lySpans = null;
 const lyView = lyricScroller($('#lyrics'), $('#lyBack'), { busy: () => !!layer.firstElementChild || !!String(getSelection()) });
-const LY_V = 4, lyDur = t => t.duration || t.bounds?.d || 0; // LY_V растёт, когда подбор текста стал точнее: сохранённые тексты Mix подберёт заново
+const LY_V = 5, lyDur = t => t.duration || t.bounds?.d || 0; // LY_V растёт, когда подбор текста стал точнее: сохранённые тексты Mix подберёт заново
 const lyNeed = t => t.artist ? 2 : 3; // в версии 3 изменился только подбор для песен без артиста: раньше им доставался текст любой песни с тем же названием
 // К новым песням тексты появляются в первые дни, поэтому про недавно добавленные спрашиваем чаще
 const justAdded = t => Date.now() - (t.addedAt || 0) < 30 * 864e5;
 // Сохранённый текст пора спросить ещё раз: подобран по-старому или под другую длину, либо без таймкодов, а с тех пор их могли добавить
 function lyStale(d, t) {
   if ((d.v || 0) < lyNeed(t) || lyDur(t) && Math.abs((d.dur || 0) - lyDur(t)) > 2) return true;
-  if (!d.synced && !d.instrumental && (d.v || 0) < 4) return true; // в версии 4 ищем и под другим написанием имени: у кого текста не было, спросим сразу
+  if (!d.synced && !d.instrumental && (d.v || 0) < 5) return true; // в версии 5 имя артиста берём и из названия файла, а текст без времени не показываем: у кого времени не было, спросим сразу
   return !d.synced && !d.instrumental && Date.now() - (d.at || 0) > (d.partial ? 10 * 60e3 : justAdded(t) ? 3 * 36e5 : 4 * 864e5);
 }
 const lyWords = d => d?.synced ? d.synced.map(l => l.text).join('\n') : d?.plain || '';
@@ -3082,14 +3079,14 @@ async function loadLyrics(force) {
 const lySrc = () => lyr?.from === 'lastwave' ? 'Текст: <a href="https://clashgram.org" target="_blank" rel="noopener">Lastwave Lyrics</a>' : 'Текст: LRCLIB';
 function paintLyrics(state) {
   const el = $('#lyrics'), msg = s => `<div class="msg">${s}</div>`;
-  el.classList.remove('plain'); lyrLine = -1; lySpans = null;
+  lyrLine = -1; lySpans = null;
   if (state === 'loading') el.innerHTML = msg('Ищу текст…');
   else if (state === 'offline') el.innerHTML = msg('Текст загрузится, когда появится интернет.');
   else if (state === 'error') el.innerHTML = msg('Сервис текстов сейчас не отвечает. Попробуй чуть позже.');
   else if (!lyr || lyr.none) el.innerHTML = msg(engine.track && justAdded(engine.track) ? 'Текста этой песни пока нет в базе. Mix проверит ещё раз сам.' : 'Текста этой песни пока нет в базе.');
   else if (lyr.instrumental) el.innerHTML = msg('Это инструментальный трек, слов нет.');
-  else if (lyr.synced) el.innerHTML = lyr.synced.map((l, i) => `<p data-t="${l.t}"${l.text ? '' : ' class="gap"'}>${l.text ? esc(l.text) : '•••'}</p>`).join('') + '<div class="src">Удерживай строчку, чтобы добавить её в профиль. ' + lySrc() + '</div>';
-  else { el.classList.add('plain'); el.innerHTML = lyr.plain.split('\n').map(s => `<p>${esc(s) || '&nbsp;'}</p>`).join('') + '<div class="src">Текст без привязки ко времени. ' + lySrc() + '</div>'; }
+  else if (!lyr.synced) el.innerHTML = msg('Текста с привязкой ко времени для этой песни пока нет. Mix проверит ещё раз сам.');
+  else el.innerHTML = lyr.synced.map((l, i) => `<p data-t="${l.t}"${l.text ? '' : ' class="gap"'}>${l.text ? esc(l.text) : '•••'}</p>`).join('') + '<div class="src">Удерживай строчку, чтобы добавить её в профиль. ' + lySrc() + '</div>';
   lyLines = [...el.querySelectorAll('p')];
   lyView.reset();
   addTranslation();
@@ -3097,8 +3094,8 @@ function paintLyrics(state) {
 // перевод под каждой строкой, если включён в настройках
 let trFor = '';
 async function addTranslation() {
-  const to = settings.lyTrans, t = engine.track; if (!to || !t || !lyr || lyr.none || lyr.instrumental) return;
-  const ps = [...$('#lyrics').querySelectorAll('p')], src = lyr.synced ? lyr.synced.map(l => l.text) : lyr.plain.split('\n');
+  const to = settings.lyTrans, t = engine.track; if (!to || !t || !lyr || !lyr.synced) return;
+  const ps = [...$('#lyrics').querySelectorAll('p')], src = lyr.synced.map(l => l.text);
   const { translateLines, alreadyIn, cleanSaved } = await import('./translate.js');
   // переводим построчно: в смешанных песнях (русский рэп с английскими строками) пропускаем только строки на нужном языке
   const need = src.map(l => l && /[a-zа-яё]/i.test(l) && !alreadyIn([l], to) ? l : '');
@@ -3144,7 +3141,6 @@ let peekWho = '';
 function paintPeek(pos) {
   const el = $('#lyPeek'); if (!el) return;
   const mine = lyrFor === engine.track?.id;
-  if (mine && !lyr?.synced && lyr?.plain) { if (peekLine !== -3) { peekLine = -3; el.hidden = false; const P = lyr.plain.split('\n').filter(x => x.trim()).slice(0, 3); el.innerHTML = P.map((x, k) => `<p${k === 0 ? ' class="now"' : ''}>${esc(x)}</p>`).join(''); } return; }
   const L = lyr?.synced && mine ? lyr.synced.filter(l => l.text) : null;
   if (!L || !L.length) { if (peekLine !== -2) { peekLine = -2; el.innerHTML = ''; el.hidden = true; } return; }
   let i = -1; for (let k = 0; k < L.length && L[k].t <= pos + .25; k++) i = k;
@@ -4480,6 +4476,7 @@ setSkinCtx({ engine, coverHTML, hydrateIn,
   // ручки «Вертушки» и полосы «Среза»: тот же эквалайзер и та же скорость, что в окнах «Эквалайзер» и «Переход»
   eq: () => settings.eq.slice(), setEq: g => { settings.eq = g.slice(); settings.eqPreset = g.some(v => v) ? '' : 'Ровно'; engine.setEq(settings.eq); saveSettings(); },
   art: async t => (t.cover ? await coverUrl(t.id).catch(() => '') : t.art) || '', hue: t => toneFor(t)[0], word: s => settings.lang === 'en' ? tr(s) : s, // для «Среза»
+  close: () => closeFull(),
   setSpeed: r => { settings.speed = r; engine.setSpeed(r); saveSettings(); paintMixChip?.(); },
   lyr: () => engine.track && lyrFor === engine.track.id ? lyr : null, wordTimes, loadLyrics: () => loadLyrics().catch(() => {}), speed: () => engine.baseRate || 1, next: () => claim(next)?.(), prev: () => claim(prev)?.(), // для темы «Караоке»
   prevId: () => curId && neighbour(curId, 1)?.id, // листаем назад: прежняя песня стоит следующей
@@ -4577,6 +4574,8 @@ async function boot() {
     if (settings.layout) { if (settings.layout === 'classic' && !settings.skin) settings.skin = 'classic'; delete settings.layout; saveSettings(); } // раздел «Вид» убран, классический вид стал темой
     if (!settings.lang) { settings.lang = defaultLang(); saveSettings(); }
     document.body.classList.toggle('lite', !!settings.lite);
+    // Ручки и полосы тем легко было сдвинуть случайно, а это настоящий эквалайзер для всех песен и устройств. Один раз возвращаем ровный звук
+    if (!settings.eqFix) { settings.eqFix = 1; if (SKINS[settings.skin]?.player && !Object.values(EQ_PRESETS).some(p => p.join() === settings.eq.join())) { settings.eq = EQ_PRESETS['Ровно'].slice(); settings.eqPreset = 'Ровно'; setTimeout(() => toast('Эквалайзер снова ровный: его случайно сдвинули ручки темы'), 2500); } engine.setEq(settings.eq); saveSettings(); }
     if (settings.speed && settings.speed !== 1) engine.baseRate = settings.speed;
     if (!settings.refId) { settings.refId = Math.random().toString(36).slice(2, 10); saveSettings(); }
     { const ref = new URLSearchParams(location.search).get('ref'); if (ref && /^[a-z0-9]{4,16}$/.test(ref) && !lsGet('mixRef')) lsSet('mixRef', ref); }

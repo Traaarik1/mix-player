@@ -3,6 +3,7 @@
 // поэтому функции работают одинаково в любой теме. Стили темы лежат в css/skin-<имя>.css и грузятся, только когда она включена.
 // <i data-slot="#id" data-off="старый класс" data-on="новый класс"> — сюда переедет элемент; data-when="pmode" — только на компьютере.
 import * as vinyl from './vinyl.js';
+import * as vinylPhone from './vinyl-phone.js';
 import * as karaoke from './karaoke.js';
 import * as slice from './slice.js';
 const heart = 'M12 20S4 15 4 9.3A4.3 4.3 0 0 1 12 7a4.3 4.3 0 0 1 8 2.3C20 15 12 20 12 20Z';
@@ -24,6 +25,15 @@ export const SKINS = {
   classic: { name: 'Классическая' }, // те же кнопки и стили, но главный экран — библиотека, а плеер открывается по нажатию (setLayout в app.js)
   vinyl: {
     name: 'Вертушка', icons: THIN, mod: vinyl, ownBg: true, rowH: 70, nowExtra: 38, foot: '.vfoot',
+    phone: { mod: vinylPhone, player: `<div class="vdeck" data-sk="deck"></div>
+      <div class="vinfo"><div class="vname"><i data-slot="#fTitle" data-off="ftitle" data-on="vt"></i><i data-slot="#fArtist" data-off="fartist" data-on="vw"></i></div>
+        <div class="vmove" aria-hidden="true"><b data-sk="vtime"></b><span data-sk="vdiff"></span></div>
+        <i data-slot="#lyPeek" data-off="lypeek" data-on="vpeek"></i>
+        <div class="vclock"><i data-slot=".full [data-pos]"></i><i data-slot="#fMix" data-off="mixchip" data-on="vmix"></i><i data-slot=".full [data-dur]"></i></div></div>
+      <div class="vctl"><button class="vgo" data-act="toggle" title="Играть / пауза"><svg><use data-sk="icon" href="#i-play"/></svg></button><button class="ib" data-act="prev" title="Назад"><svg><use href="#i-prev"/></svg></button><button class="ib" data-act="next" title="Дальше"><svg><use href="#i-next"/></svg></button>
+        <button class="vnext" data-act="next" title="Включить следующий"><span class="vtxt"><b data-sk="ntitle"></b><small><span data-sk="nartist"></span><span data-sk="nin"></span></small></span><span class="vslv" data-sk="ncover"></span></button></div>
+      <div class="vfoot"><i data-slot="#fLike"></i><i data-slot="#fAdd" data-off="btn" data-on="ib"></i><i data-slot=".full .fadd [data-act=lyrics]"></i><i data-slot="#fQueue"></i><i data-slot="#fEq"></i><i data-slot="#fSleep"></i><button class="ib" data-foot="shuffle" data-act="shuffle" title="Перемешивать"><svg><use href="#i-shuffle"/></svg></button><button class="ib" data-foot="repeat" data-act="repeat" title="Повторять"><svg><use href="#i-repeat"/></svg></button><i data-slot="#miniBtn" data-when="pmode"></i></div>
+      <div class="vvol" data-when="pmode"><span class="vknob" data-sk="knob"><i data-slot="#vol" data-when="pmode"></i></span><small>Громкость</small></div>` }, // на телефоне простой проигрыватель без корпуса и ручек
     player: `<div class="vdeck" data-sk="deck"></div><div class="vbar"><label data-when="mob"><span class="vk" data-k="bass" role="slider" tabindex="0" aria-label="Бас"><b></b></span><small>Бас</small></label><label data-when="mob"><span class="vk" data-k="mid" role="slider" tabindex="0" aria-label="Середина"><b></b></span><small>Середина</small></label><label data-when="mob"><span class="vk" data-k="high" role="slider" tabindex="0" aria-label="Верха"><b></b></span><small>Верха</small></label></div><div class="vspks" aria-hidden="true"><div class="vspk"></div><div class="vspk"></div></div>
       <div class="vamp" data-when="pmode"><div class="vvu"><svg viewBox="0 0 120 64" aria-hidden="true"><g data-vu></g></svg></div><div class="vvu"><svg viewBox="0 0 120 64" aria-hidden="true"><g data-vu></g></svg></div><i class="vled"></i><label class="vt3 vbass"><span class="vk" data-k="bass" role="slider" tabindex="0" aria-label="Бас"><b></b></span><small>Бас</small></label><label class="vt3 vmid"><span class="vk" data-k="mid" role="slider" tabindex="0" aria-label="Середина"><b></b></span><small>Середина</small></label><label class="vt3 vhigh"><span class="vk" data-k="high" role="slider" tabindex="0" aria-label="Верха"><b></b></span><small>Верха</small></label><label class="vt3 vvolume"><span class="vk" data-k="vol"><b></b><i data-slot="#vol" data-when="pmode"></i></span><small>Громкость</small></label></div>
       <button class="vstart" data-act="toggle" data-when="pmode" title="Играть / пауза"><small>Пуск<br>Стоп</small></button><span class="vlogo" data-when="pmode" aria-hidden="true"><b>Mix</b>Stereo</span>
@@ -68,8 +78,8 @@ export function paintFoot(ids) {
 const $ = s => document.querySelector(s);
 let ctx = null;
 export const setSkinCtx = x => { ctx = x; };
-export const skinCall = (fn, ...a) => { try { return SKINS[on]?.mod?.[fn]?.(...a); } catch (e) { console.error(e); } };
-let on = '', moved = [], frame = [], oldIcons = [];
+export const skinCall = (fn, ...a) => { try { return mod?.[fn]?.(...a); } catch (e) { console.error(e); } };
+let on = '', mod = null, moved = [], frame = [], oldIcons = [];
 export const skin = () => on ? SKINS[on] : null; // null — основная тема
 export const part = name => document.querySelector(`[data-sk="${name}"]`);
 
@@ -83,13 +93,13 @@ export function skinOff() {
   }
   for (const n of frame) n.remove();
   for (const [s, html] of oldIcons) s.innerHTML = html;
-  moved = []; frame = []; oldIcons = []; on = '';
+  moved = []; frame = []; oldIcons = []; on = ''; mod = null;
   delete document.documentElement.dataset.skin;
 }
 export function skinOn(id) {
   skinOff();
-  const s = SKINS[id]; if (!s?.player) { styles(''); return; }
-  on = id; document.documentElement.dataset.skin = id; styles(id);
+  const s = { ...SKINS[id], ...(document.body.classList.contains('pmode') ? {} : SKINS[id]?.phone) }; if (!s?.player) { styles(''); return; }
+  on = id; mod = s.mod; document.documentElement.dataset.skin = id; styles(id);
   const box = document.createElement('template'), pmode = document.body.classList.contains('pmode'); box.innerHTML = s.player;
   frame = [...box.content.children].filter(n => !n.dataset.slot);
   const slots = [...box.content.querySelectorAll('[data-slot]')];

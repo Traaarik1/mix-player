@@ -249,7 +249,7 @@ html body #full .kprog .wbars i { background: color-mix(in srgb, var(--fg) 30%, 
 
 /* весь текст списком */
 #full.ly :is(.kstage, .kline) { display: none; } #full.ly .khead { order: -1; } #full.ly .lyrics { flex: 1 1 0; min-height: 0; height: auto; order: 0; } #full.ly :is(.kprog, .kctl, .kfoot) { order: 1; }
-#full .lyrics :is(p, p i, .msg, .src, small.tr) { color: color-mix(in srgb, var(--fg) 58%, transparent) !important; } #full .lyrics.plain p, #full .lyrics.free p { color: color-mix(in srgb, var(--fg) 90%, transparent) !important; } #full .lyrics :is(p.now, p.now i.sung, p.now:not(:has(i))) { color: var(--fg) !important; }
+#full .lyrics :is(p, p i, .msg, .src, small.tr) { color: color-mix(in srgb, var(--fg) 58%, transparent) !important; } #full .lyrics.free p { color: color-mix(in srgb, var(--fg) 90%, transparent) !important; } #full .lyrics :is(p.now, p.now i.sung, p.now:not(:has(i))) { color: var(--fg) !important; }
 #full .lyback { background: var(--fg); color: var(--bg); align-self: center; }
 
 html body #full .pmlib { display: inline-flex !important; align-items: center; gap: 9px; top: calc(32px + env(safe-area-inset-top)); left: auto; right: 20px; height: 48px; padding: 0 18px 0 14px; border: 0; border-radius: 24px; background: var(--fg); color: var(--bg); font: 600 15px/1 var(--ui); box-shadow: none; z-index: 5; } html body #full .pmlib svg { width: 21px; height: 21px; fill: currentColor; } html body #full .pmlib:active { transform: scale(.97); }

@@ -890,8 +890,7 @@ body.pmode.noplay #fTitle { font-size: 28px !important; line-height: 1.2; -webki
 /* поля сверху и снизу — чтобы первая и последняя строки тоже вставали на место поющейся */
 .lyrics::before { content: ""; display: block; height: 38%; }
 .lyrics::after { content: ""; display: block; height: 56%; }
-.lyrics.plain::before, .lyrics:not(:has(p))::before { height: 12%; }
-.lyrics.plain::after { height: 18%; }
+.lyrics:not(:has(p))::before { height: 12%; }
 .lyrics p { margin: 0 0 .6em; font: 700 clamp(23px, 8.2cqi, 42px)/1.22 var(--ui); letter-spacing: -.02em; color: rgb(255 255 255 / .36); cursor: pointer; transform-origin: 0 50%; overflow-wrap: break-word;
   -webkit-user-select: text; user-select: text; transition: color .3s var(--ease-out); }
 .lyrics i { font-style: normal; transition: color .2s var(--ease-out); }
@@ -902,7 +901,6 @@ body.pmode.noplay #fTitle { font-size: 28px !important; line-height: 1.2; -webki
 /* листаешь сам — все строки читаются, а не только текущая */
 .lyrics.free p { color: rgb(255 255 255 / .74); }
 .lyrics.free p.now, .lyrics.free p.now i { color: #fff; }
-.lyrics.plain p { font-size: clamp(18px, 1.8vw, 24px); font-weight: 600; line-height: 1.45; margin-bottom: .1em; color: rgb(255 255 255 / .84); cursor: default; }
 .lyrics p small.tr { display: block; margin-top: 4px; font-size: .62em; font-weight: 400; line-height: 1.35; color: rgb(255 255 255 / .5); letter-spacing: 0; }
 .lyrics p.now small.tr, .lyrics.free small.tr { color: rgb(255 255 255 / .75); }
 .lyrics .msg { color: var(--mist); font: 600 18px var(--ui); }
