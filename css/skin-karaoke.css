@@ -124,7 +124,9 @@ body.noplay #full :is(.khead, .kline, .kstage, .kprog, .kctl, .kfoot) { display:
 #full .kstage { position: relative; flex: 1 1 0; min-height: 0; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; cursor: grab; }
 #full .kstage:active { cursor: grabbing; }
 #full .kscene { position: absolute; inset: 0; }
-#full .kw { position: absolute; white-space: nowrap; line-height: 1 !important; transform-origin: 0 0; scale: var(--sx, 1) 1; rotate: var(--ro, 0deg); color: color-mix(in srgb, var(--fg) 46%, var(--bg)); }
+#full .kw { position: absolute; white-space: nowrap; line-height: 1 !important; transform-origin: 0 0; scale: var(--sx, 1) 1; rotate: var(--ro, 0deg); color: color-mix(in srgb, var(--fg) var(--dim, 46%), var(--bg)); }
+/* обложка, вплетённая в фон */
+#full { isolation: isolate; } #full .kcloth { position: absolute; inset: 0; width: 100%; height: 100%; z-index: -1; pointer-events: none; border-radius: 0; } #full .kcl2, #full.kinv .kcloth { visibility: hidden; } #full.kinv .kcl2 { visibility: visible; } #full.kwoven { --dim: 58%; } body.noplay #full .kcloth { display: none; }
 #full .kw i { display: block; font: inherit; line-height: 1; } #full .kfill { position: absolute; inset: 0; color: var(--fg); clip-path: inset(-40% 108% -40% -8%); }
 #full .kall .kfill { clip-path: none; }
 /* у рукописных букв хвосты длиннее самой буквы, а Safari обрезает рисунок по краю блока: блок больше буквы на треть кегля */

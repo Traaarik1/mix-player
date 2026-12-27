@@ -1,6 +1,11 @@
 [
   {
     "added": "2026-12-28",
+    "ru": "<b>Обложка вплетена в фон «Караоке»</b>, как рисунок в ткань. На компьютере короткие строки стали крупнее.",
+    "en": "<b>The cover is woven into the Karaoke background</b>, like a pattern in fabric. Short lines are bigger on a computer."
+  },
+  {
+    "added": "2026-12-28",
     "ru": "<b>Тема «Срез» нарезана целиком</b>: название, кнопки и перемотка двигаются под музыку вместе с обложкой.",
     "en": "<b>The Slice theme is sliced all over</b>: the title, buttons and seek bar move to the music with the cover."
   },

@@ -1,6 +1,7 @@
 // Тема «Караоке»: главный на экране текст. У каждой строки своя раскладка, шрифт и размер, одинаковых подряд нет.
 // Спетое слово светлое, остальные бледные, текущее закрашивается по мере пения. Текст тянут пальцем, и песня едет за ним.
 import more from './kstyles.js';
+import { weave } from './cloth.js';
 import { pairOf, fallback, seen, css, colorOf } from './tone.js';
 const F = {
   tall: ['"K Sofia"', 900, .7, .02, 1], wide: ['"K Unb"', 800, .73, .2], ital: ['"K Play"', 700, .74, .24, 0, 'italic'], hand: ['"K Cav"', 700, .66, .3],
@@ -226,7 +227,7 @@ function draw(ws, sc, state, prev = '') { // state: 'on' поётся, 'pre' е�
   el.innerHTML = P.map(p => { const kk = p.k || k, t = esc(p.t || up(kk, ws[p.i].w)), st = `left:${p.x.toFixed(1)}px;top:${p.y.toFixed(1)}px;font:${font(kk, p.fs.toFixed(2)).replace(/"/g, "'")};${p.sx && Math.abs(p.sx - 1) > .01 ? `--sx:${p.sx.toFixed(4)};` : ''}${p.rot ? `--ro:${p.rot}deg;` : ''}${p.bh ? `width:${p.w.toFixed(1)}px;height:${p.bh.toFixed(1)}px;` : ''}--n:${p.i}`;
     return p.ghost ? `<span class="kw kghost" aria-hidden="true" style="${st}">${t}</span>` : `<span class="kw${s.box ? ' kbox' : ''} ${p.cls || ''}" data-i="${p.i}" data-a="${p.a ?? 0}" data-b="${p.b ?? 1}" style="${st}"><i>${t}</i><i class="kfill" aria-hidden="true">${t}</i></span>`; }).join('');
   for (const o of box.querySelectorAll('.kscene')) { if (calm() || o.classList.contains('kout')) o.remove(); else { o.classList.add('kout'); setTimeout(() => o.remove(), 220); } }
-  c.$('#full').classList.toggle('kinv', !!sc.inv); if (!calm() && state !== 'pre') el.classList.add('kin'); box.append(el); anims = [];
+  c.$('#full').classList.toggle('kinv', !!sc.inv); box.append(el); if (W >= 620 && !s.extra && !s.rot && !MOVING.has(sc.n)) grow(el, W, H); if (!calm() && state !== 'pre') el.classList.add('kin'); anims = [];
   const more = s.extra?.(el, P, ws, { W, H, on: state === 'on', prev }) || [];
   if (state !== 'on') { if (state === 'title') el.classList.add('kall'); return; }
   const t0 = ws[0].t; // одна шкала на строку: у ещё не спетых слов задержка, отрицательное время play() сбросил бы в начало
@@ -259,14 +260,34 @@ export function state() { if (box && c.engine.track && !drag) tick(c.engine.posi
 function paintTone(q) {
   // чёрно-белая обложка: почти чёрный фон, а не серый
   q = q[1] < .1 && q[2] < .5 ? [q[0], q[1], .085] : [q[0], q[1] < .08 ? q[1] : clamp(q[1] * 1.15, .3, .86), q[2] < .24 ? .24 : q[2]]; const m = pairOf(q, 7, q[2] < .1 ? .08 : .16, .84), k = Math.min(.8, q[1]);
-  for (const [a, v] of Object.entries({ '--kb': m.bg, '--ki': m.ink, '--kd': css(q[0], k * .75, .11), '--kd2': css(q[0], k * .7, .18), '--kl': css(q[0], Math.min(.85, q[1] * 1.2), .8) })) root.style.setProperty(a, v); tone = q;
+  for (const [a, v] of Object.entries({ '--kb': m.bg, '--ki': m.ink, '--kd': css(q[0], k * .75, .11), '--kd2': css(q[0], k * .7, .18), '--kl': css(q[0], Math.min(.85, q[1] * 1.2), .8) })) root.style.setProperty(a, v); tone = q; pair = [m.bg, m.ink]; clothSoon();
+}
+// ---------- обложка в ткани фона: два полотна, обычное и для строк-вспышек, где фон и буквы меняются местами ----------
+let pair = null, pic = null, picOf = '', cloth = null, clothT = 0, clothKey = '';
+function clothSoon() { clearTimeout(clothT); clothT = setTimeout(spin, 60); }
+async function takePic(id, img, my) { // копия через fetch: иначе браузер не даёт читать точки обложки с чужого сайта
+  for (let i = 0; i < 60 && !img.getAttribute('src'); i++) await new Promise(f => setTimeout(f, 50));
+  const src = img.src, key = id + src; if (!src || key === picOf) return; let bm = null; try { bm = await createImageBitmap(await fetch(src).then(x => x.blob())); } catch {}
+  if (my !== look || !box) { bm?.close?.(); return; } pic?.close?.(); pic = bm; picOf = bm ? key : ''; clothSoon();
+}
+function spin() {
+  const F = c?.$('#full'); if (!box || !F) return; if (!pic || !pair) { cloth?.forEach(x => x.remove()); cloth = null; clothKey = ''; F.classList.remove('kwoven'); return; }
+  const W = F.clientWidth, H = F.clientHeight, key = [picOf, W, H, ...pair].join(); if (!W || !H || key === clothKey) return; clothKey = key;
+  if (!cloth) { cloth = [0, 1].map(i => { const e = document.createElement('canvas'); e.className = 'kcloth' + (i ? ' kcl2' : ''); e.setAttribute('aria-hidden', 'true'); return e; }); F.prepend(...cloth); }
+  try { weave(cloth[0], pic, W, H, pair[0], pair[1]); weave(cloth[1], pic, W, H, pair[1], pair[0]); F.classList.add('kwoven'); } catch { pic = null; spin(); }
+}
+// на широком экране короткая строка не теряется посередине: увеличиваем её, пока есть место
+function grow(el, W, H) {
+  let a = 1e9, b = 1e9, x = -1e9, y = -1e9; const o = box.getBoundingClientRect(); for (const w of el.querySelectorAll('.kw')) { const r = w.getBoundingClientRect(); a = Math.min(a, r.left); b = Math.min(b, r.top); x = Math.max(x, r.right); y = Math.max(y, r.bottom); }
+  const z = Math.min(1.7, W * .93 / (x - a), H * .94 / (y - b)); if (!(z > 1.06)) return;
+  el.style.transformOrigin = `${(a + x) / 2 - o.left}px ${(b + y) / 2 - o.top}px`; el.style.transform = `translate(${(W - a - x) / 2 + o.left}px, ${(H - b - y) / 2 + o.top}px) scale(${z.toFixed(3)})`;
 }
 export function track(t) {
   if (!box) return; const id = t?.id || null; c.$('#full').classList.toggle('kempty', !t); if (!t) { box.innerHTML = ''; mode = ''; trackId = null; return; }
   if (id !== trackId) { trackId = id; mode = ''; mini = ''; loadKey = ''; drag = null; closeList(); c.loadLyrics(); }
   else { mini = ''; }
   const ck = [t.id, !!t.cover, t.art].join('|'); if (head.dataset.k !== ck) { head.dataset.k = ck; head.innerHTML = c.coverHTML(t); c.hydrateIn(head, true); }
-  const img = head.querySelector('img'), my = ++look; paintTone(seen.get(id) || fallback(t)); if (img && !seen.has(id)) colorOf(id, img).then(q => { if (q && my === look && box) paintTone(q); });
+  const img = head.querySelector('img'), my = ++look; if (img) takePic(id, img, my); else { pic?.close?.(); pic = null; picOf = ''; } paintTone(seen.get(id) || fallback(t)); if (img && !seen.has(id)) colorOf(id, img).then(q => { if (q && my === look && box) paintTone(q); });
   tick(c.engine.position, c.engine.duration, true);
 }
 
@@ -295,11 +316,11 @@ function drop(e, cancel) {
 export function on(ctx) {
   c = ctx; box = c.part('stage'); head = c.part('cover'); if (!box) return; mode = ''; trackId = null; mini = ''; loadKey = ''; live = -9;
   box.onpointerdown = down; box.onpointermove = move; box.onpointerup = e => drop(e); box.onpointercancel = e => drop(e, true);
-  let w = 0, h = 0; ro = new ResizeObserver(() => { if (Math.abs(box.clientWidth - w) + Math.abs(box.clientHeight - h) < 2) return; w = box.clientWidth; h = box.clientHeight; if (c.engine.track) { mode = ''; tick(c.engine.position, c.engine.duration, true); } }); ro.observe(box);
+  let w = 0, h = 0; ro = new ResizeObserver(() => { clothSoon(); if (Math.abs(box.clientWidth - w) + Math.abs(box.clientHeight - h) < 2) return; w = box.clientWidth; h = box.clientHeight; if (c.engine.track) { mode = ''; tick(c.engine.position, c.engine.duration, true); } }); ro.observe(box); ro.observe(c.$('#full'));
   // раскладка считается по ширине букв, поэтому ждём стили темы, потом шрифты, и пересчитываем
   const st = document.getElementById('skinCss'), mine = box; new Promise(f => { if (!st || st.sheet) f(); else { st.addEventListener('load', f, { once: true }); st.addEventListener('error', f, { once: true }); } }).then(() => Promise.all([...ready].map(k => document.fonts.load(font(k, 40), 'АаAañ').catch(() => {})))).then(() => { if (box !== mine) return; cx = document.createElement('canvas').getContext('2d'); /* старый холст помнит запасной шрифт */ if (c.engine.track) { mode = ''; tick(c.engine.position, c.engine.duration, true); } });
 }
 export function off() {
-  ro?.disconnect(); closeList(); if (drag && c) { drag = null; c.commit(null); } setMini(''); c?.$('#full')?.classList.remove('kinv', 'kempty'); box = null; ro = null; anims = []; look++;
+  ro?.disconnect(); closeList(); if (drag && c) { drag = null; c.commit(null); } setMini(''); c?.$('#full')?.classList.remove('kinv', 'kempty', 'kwoven'); clearTimeout(clothT); cloth?.forEach(e => e.remove()); pic?.close?.(); cloth = pic = pair = null; picOf = clothKey = ''; box = null; ro = null; anims = []; look++;
   for (const k of ['--kb', '--ki', '--kd', '--kd2', '--kl']) root.style.removeProperty(k);
 }
