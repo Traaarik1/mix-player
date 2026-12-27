@@ -1,4 +1,5 @@
 // «Срез»: обложка нарезана на полосы, каждую тянет вверх своя частота. Потянул полосу пальцем, и это эквалайзер.
+import { cropOf } from './fit.js';
 let c = null, box = null, cv = null, g = null, an = null, buf = null, raf = 0, ro = null, W = 0, H = 0, N = 0, lev = [], pic = null, was = null, swap = 1, token = 0, last = 0;
 let eq = 0, eqOn = false, eqT = 0, band = -1, drag = null, tap = 0, G = [], shown = [];
 const F = [60, 150, 400, 1000, 2400, 6000, 15000], NAMES = ['Глубокий бас', 'Бас', 'Низкая середина', 'Середина', 'Голос', 'Чёткость', 'Воздух'];
@@ -11,19 +12,27 @@ export function on(ctx) {
   box.addEventListener('pointerdown', down); for (const t of ['touchstart', 'touchmove', 'touchend']) box.addEventListener(t, e => e.stopPropagation(), { passive: true });
   c.part('sreset').addEventListener('pointerdown', e => e.stopPropagation());
   c.part('sreset').addEventListener('click', e => { e.stopPropagation(); G = G.map(() => 0); c.setEq(G); band = -1; words(); hold(); });
+  title = c.$('#fTitle'); eye = new MutationObserver(slab); eye.observe(title, { childList: true, characterData: true, subtree: true, attributes: true, attributeFilter: ['data-len'] }); slab(); keys();
   track(c.engine.track);
 }
-export function off() { cancelAnimationFrame(raf); raf = 0; clearTimeout(eqT); ro?.disconnect(); try { an?.disconnect(); src?.disconnect(an); } catch {} document.getElementById('full')?.classList.remove('seq'); c = box = cv = g = an = pic = was = null; eq = 0; eqOn = false; drag = null; cut = []; token++; }
+export function off() { cancelAnimationFrame(raf); raf = 0; clearTimeout(eqT); ro?.disconnect(); eye?.disconnect(); eye = title = null; lines = []; icons = []; document.getElementById('full')?.style.removeProperty('--slats'); try { an?.disconnect(); src?.disconnect(an); } catch {} document.getElementById('full')?.classList.remove('seq'); c = box = cv = g = an = pic = was = null; eq = 0; eqOn = false; drag = null; cut = []; token++; }
 export function state() { wake(); }
+// ---------- тот же нож по названию, кнопкам и перемотке ----------
+let title = null, eye = null, lines = [], icons = [];
+function slab() { // название: семь ломтиков одного и того же текста, каждый чуть сдвинут своей частотой
+  const b = c?.part('stcut'); if (!b || !title) return; b.dataset.len = title.dataset.len || ''; b.replaceChildren(...Array.from({ length: 7 }, (_, i) => { const e = document.createElement('span'); e.className = 'st'; e.dataset.len = title.dataset.len || ''; e.textContent = title.textContent; e.style.clipPath = `inset(-20% ${(100 - (i + 1) * 100 / 7).toFixed(2)}% -20% ${(i * 100 / 7).toFixed(2)}%)`; return e; })); lines = [...b.children]; wake();
+}
+function keys() { icons = []; for (const s of c.$('#full').querySelectorAll('.skeys > button:not(.splay, .ib) svg')) { const p = document.createElement('span'); p.className = 'skcut'; for (let i = 0; i < 3; i++) { const k = s.cloneNode(true); k.style.clipPath = `inset(-20% ${[66, 34, -5][i]}% -20% ${[-5, 36, 68][i]}%)`; p.append(k); } s.after(p); icons.push([...p.children]); } }
+function bars(t) { const P = [...(t?.peaks || '45678765434567876543')].map(Number), n = Math.round(clamp(W / 8, 44, 120)), w = 1000 / n; let s = ''; for (let i = 0; i < n; i++) { const h = 24 + (P[Math.floor(i / n * P.length)] || 4) / 9 * 76; s += `<rect x='${(i * w).toFixed(1)}' y='${(100 - h).toFixed(1)}' width='${(w * .66).toFixed(1)}' height='${h.toFixed(1)}'/>`; } c.$('#full').style.setProperty('--slats', `url("data:image/svg+xml,${encodeURIComponent("<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1000 100' preserveAspectRatio='none'>" + s + '</svg>')}")`); }
 
 // ---------- картинка ----------
 export async function track(t) {
-  const my = ++token, next = await art(t); if (my !== token || !c) return;
+  bars(t); const my = ++token, next = await art(t); if (my !== token || !c) return;
   if (pic && t && !calm()) { was = pic; swap = 0; } pic = next; wake();
 }
 async function art(t) {
   const S = 600, p = document.createElement('canvas'); p.width = p.height = S; const x = p.getContext('2d'), u = t ? await c.art(t) : '';
-  if (u) try { const im = new Image(); im.crossOrigin = 'anonymous'; im.src = u; await im.decode(); const k = Math.max(S / im.width, S / im.height), w = im.width * k, h = im.height * k; x.drawImage(im, (S - w) / 2, (S - h) / 2, w, h); return p; } catch {}
+  if (u) try { const im = new Image(); im.crossOrigin = 'anonymous'; im.src = u; await im.decode(); const m = Math.min(im.width, im.height), f = cropOf(im), d = f ? f.s : m; x.drawImage(im, f ? f.x * im.width : (im.width - m) / 2, f ? f.y * im.height : (im.height - m) / 2, d, d, 0, 0, S, S); return p; } catch {}
   const h = t ? c.hue(t) : 24, q = x.createLinearGradient(0, 0, S * .4, S); q.addColorStop(0, `hsl(${h} 42% 38%)`); q.addColorStop(1, `hsl(${h} 46% 13%)`); x.fillStyle = q; x.fillRect(0, 0, S, S);
   if (t) { x.fillStyle = `hsl(${h} 60% 78%)`; x.font = '700 380px Onest, sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText((t.artist || t.title || '♪').trim()[0].toUpperCase(), S / 2, S / 2 + 20); }
   return p;
@@ -64,6 +73,7 @@ function draw() {
     if (was && e < 1) col(was, x0, x1 - x0, sx, sw, sy, sh, hb, keep, k, -e * H * 1.02);
     if (!was || e > 0) col(pic, x0, x1 - x0, sx, sw, sy, sh, hb, keep, k, was ? (1 - e) * H * 1.02 : 0);
   }
+  if (eq < .99) { g.globalAlpha = 1 - eq; const w = W / N; for (let i = 0; i < N; i++) { const x0 = Math.round(i * W / N), hi = (i ? lev[i - 1] : 0) - lev[i], sh = clamp(.16 + hi * 1.1, .1, .62), q = g.createLinearGradient(x0, 0, x0 + w, 0); q.addColorStop(0, `rgb(0 0 0 / ${sh})`); q.addColorStop(.42, 'rgb(0 0 0 / 0)'); q.addColorStop(.8, 'rgb(255 255 255 / 0)'); q.addColorStop(1, `rgb(255 255 255 / ${clamp(.1 - hi * .3, .05, .26)})`); g.fillStyle = q; g.fillRect(x0, 0, w + 1, H); } g.globalAlpha = 1; }
   // тонкие разрезы
   g.fillStyle = `rgb(0 0 0 / ${.2 * (1 - eq)})`; if (eq < .99) for (let i = 1; i < N; i++) if (i % (N / 7)) g.fillRect(Math.round(i * W / N), 0, 1, H);
   g.fillStyle = 'rgb(0 0 0 / .3)'; for (let i = 1; i < 7; i++) g.fillRect(Math.round(i * W / 7), 0, 1, H);
@@ -74,7 +84,7 @@ function draw() {
 // круг «Играть» разрезан так же, как обложка: каждую дольку двигает своя частота, на паузе они сходятся в целый круг
 let cut = [];
 const PART = [[0, 1], [1, 2], [2, 5], [5, 6], [6, 7]]; // середина шире и цельная: на ней стоит значок
-function knife() { if (!cut.length) cut = [...c.part('scut').children]; const n = N / 7; cut.forEach((e, b) => { const [p, q] = PART[b]; let m = 0; for (let i = p * n; i < q * n; i++) m += lev[i]; const y = ((b % 2 ? 1 : -1) * clamp(m / n / (q - p) * 1.5, 0, 1) * (b === 2 ? 4 : 9)).toFixed(1); if (e.y !== y) { e.y = y; e.style.transform = `translateY(${y}%)`; } }); }
+function knife() { const L = b => { let m = 0; for (let i = b * N / 7; i < (b + 1) * N / 7; i++) m += lev[i]; return clamp(m / N * 7 * 1.4, 0, 1); }; lines.forEach((e, b) => { e.style.translate = `0 ${((b % 2 ? 1 : -1) * (.012 + L(b) * .032)).toFixed(3)}em`; }); icons.forEach(k => k.forEach((e, i) => { e.style.translate = `0 ${((i % 2 ? 1 : -1) * (3 + L(i * 3) * 4)).toFixed(1)}%`; })); if (!cut.length) cut = [...c.part('scut').children]; const n = N / 7; cut.forEach((e, b) => { const [p, q] = PART[b]; let m = 0; for (let i = p * n; i < q * n; i++) m += lev[i]; const y = ((b % 2 ? 1 : -1) * clamp(m / n / (q - p) * 1.5, 0, 1) * (b === 2 ? 4 : 9)).toFixed(1); if (e.y !== y) { e.y = y; e.style.transform = `translateY(${y}%)`; } }); }
 const barY = i => { const hb = Math.min(W, H * .8); return H - hb * (.62 + shown[i] / 12 * .2); };
 function col(im, x, w, sx, sw, sy, sh, hb, keep, k, dy) {
   const low = hb * keep, top = hb * (1 - keep) * k, y = H - low - top + dy;

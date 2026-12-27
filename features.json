@@ -1,5 +1,10 @@
 [
   {
+    "added": "2026-12-28",
+    "ru": "<b>Тема «Срез» нарезана целиком</b>: название, кнопки и перемотка двигаются под музыку вместе с обложкой.",
+    "en": "<b>The Slice theme is sliced all over</b>: the title, buttons and seek bar move to the music with the cover."
+  },
+  {
     "added": "2026-12-27",
     "ru": "<b>Поиск понимает с ошибками</b> и на любом языке: «кизару» находит kizaru, «kino» находит «Кино», «е» и «ё» одинаковы.",
     "en": "<b>Search forgives typos</b> and works across alphabets: “кизару” finds kizaru, “kino” finds Кино."
