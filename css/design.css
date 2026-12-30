@@ -1003,3 +1003,12 @@ body .pop, body .menu { background: var(--sheet); border-color: var(--hair-2); }
   .head-tools .sortsel { grid-column: 1 / -1; }
   .pop .eqhead { padding-right: 0; }
 }
+
+/* ---------- своя картинка плейлиста ---------- */
+button.hcover { padding: 0; border: 0; position: relative; cursor: pointer; color: inherit; } button.hcover:disabled { cursor: default; opacity: 1; }
+.hcover > .plpen { position: absolute; right: 6px; bottom: 6px; width: 28px; height: 28px; border-radius: 50% !important; background: rgb(0 0 0 / .55); color: #fff; } .hcover .plpen svg { width: 15px; height: 15px; fill: currentColor; }
+.hcover:focus-visible { outline: 2px solid var(--t1); outline-offset: 2px; }
+body .plico { width: 22px; height: 22px; flex: none; margin: 0 -2px; border-radius: 5px; object-fit: cover; }
+.chats img.ava { object-fit: cover; border-radius: 8px; }
+.plpics { display: grid; grid-template-columns: repeat(auto-fill, minmax(72px, 1fr)); gap: 8px; max-height: 42vh; overflow-y: auto; } .plpics button { padding: 0; border: 0; background: none; border-radius: var(--r-sm); aspect-ratio: 1; }
+.plpics .cov { width: 100%; height: 100%; display: grid; place-items: center; object-fit: cover; border-radius: var(--r-sm); } .plpics button:focus-visible { outline: 2px solid var(--t1); }

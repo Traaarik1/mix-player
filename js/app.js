@@ -66,10 +66,10 @@ const logText = () => { const a = mixLog(); return a.length ? 'Mix · ' + naviga
 // При запуске файл главнее: берём его, если он новее последней правки на этом устройстве. Правка здесь → файл обновляется через 15 с.
 const LIB_FILE = 'mix-library.json';
 let libEditAt = 0, libHash = '', libPushT = 0, libFileBusy = false;
-const libSnap = () => JSON.stringify([[...lib.likes].sort(), lib.playlists.map(p => [p.id, p.name, p.ids]), [...tracks.values()].filter(t => t.fixedBy === 'manual').map(t => [t.id, t.artist, t.title]), lib.profile?.at || 0]);
+const libSnap = () => JSON.stringify([[...lib.likes].sort(), lib.playlists.map(p => [p.id, p.name, p.ids, ...(p.pic ? [p.pic] : [])]), [...tracks.values()].filter(t => t.fixedBy === 'manual').map(t => [t.id, t.artist, t.title]), lib.profile?.at || 0]);
 // Когда что меняли — по каждому лайку и плейлисту. Так устройства сливают изменения, а не затирают друг друга.
 let libMeta = { likes: {}, pls: {} }, libPrev = null;
-const plKey = p => JSON.stringify([p.name, p.ids]);
+const plKey = p => JSON.stringify([p.name, p.ids, ...(p.pic ? [p.pic] : [])]);
 const libState = () => ({ likes: new Set(lib.likes), pls: new Map(lib.playlists.map(p => [p.id, plKey(p)])) });
 function stampLib() {
   const now = Date.now(), cur = libState();
@@ -91,7 +91,7 @@ const codeOf = id => { const m = String(id).match(/^tg:(-?\d+):m(\d+)$/); return
 const idOf = c => typeof c === 'number' ? `tg:${tgCfg.chatId}:m${c}` : c;
 function libDoc() {
   const names = {}, code = id => { const c = codeOf(id), t = tracks.get(id); if (t) names[c] = `${t.artist || '?'} — ${t.title || '?'}`; return c; };
-  const likes = [...lib.likes].map(code), playlists = lib.playlists.map(p => ({ id: p.id, name: p.name, tracks: p.ids.map(code) }));
+  const likes = [...lib.likes].map(code), playlists = lib.playlists.map(p => ({ id: p.id, name: p.name, tracks: p.ids.map(code), ...(p.pic != null ? { pic: p.pic } : {}) }));
   const renamed = {}; for (const t of tracks.values()) if (t.fixedBy === 'manual') renamed[codeOf(t.id)] = { artist: t.artist, title: t.title };
   const dev = {}; for (const [k, v] of Object.entries(waveFx)) if (k.startsWith('listens:') && Array.isArray(v)) dev[k.slice(8)] = v;
   dev[deviceId] = lib.listens.slice(-3000).map(({ id, at, played, artist }) => ({ id, at, played, artist }));
@@ -124,13 +124,15 @@ async function pullLibFile() {
       const on = la > ra ? lOn : ra > la ? rOn : (lOn || rOn);
       if (on) likes.add(id); const m = la >= ra ? libMeta.likes[id] : rLA[id]; if (m) lm[id] = m;
     }
-    const rPls = new Map((doc.playlists || []).map(p => [p.id, { id: p.id || 'pl' + Math.random().toString(36).slice(2, 8), name: p.name, ids: (p.tracks || []).map(idOf) }])), rPA = doc.plsAt || {};
+    const rPls = new Map((doc.playlists || []).map(p => [p.id, { id: p.id || 'pl' + Math.random().toString(36).slice(2, 8), name: p.name, ids: (p.tracks || []).map(idOf), ...(p.pic != null ? { pic: safeAva(p.pic) } : {}) }])), rPA = doc.plsAt || {};
     const pls = [], pm = {};
     for (const id of new Set([...lib.playlists.map(p => p.id), ...rPls.keys(), ...Object.keys(libMeta.pls), ...Object.keys(rPA)])) {
       const la = libMeta.pls[id]?.[1] || 0, ra = rPA[id]?.[1] || 0, lp = lib.playlists.find(p => p.id === id), rp = rPls.get(id);
       const m = la >= ra ? libMeta.pls[id] : rPA[id]; if (m) pm[id] = m;
       if (m?.[0] === 1) continue; // плейлист удалён позже, чем правился
-      const p = la > ra ? lp || rp : ra > la ? rp || lp : lp || rp; if (p) pls.push(p);
+      const p = la > ra ? lp || rp : ra > la ? rp || lp : lp || rp; if (!p) continue;
+      if (p.pic == null) { const pic = (p === lp ? rp : lp)?.pic; if (pic != null) p.pic = pic; } // прежняя версия Mix картинку не знает: не теряем её
+      pls.push(p);
     }
     let gotListens = false; for (const [d, v] of Object.entries(doc.listens || {})) if (d !== deviceId && Array.isArray(v) && JSON.stringify(waveFx['listens:' + d]) !== JSON.stringify(v)) { waveFx['listens:' + d] = v; gotListens = true; }
     const mine = (doc.listens || {})[deviceId] || [], myLast = lib.listens.at(-1)?.at || 0, needPush = myLast > (mine.at(-1)?.at || 0) || (lib.profile?.at || 0) > (doc.profile?.at || 0);
@@ -617,6 +619,37 @@ function fillDayFresh() {
   if (!out.length) return;
   dayMix.fresh = out; db.put('kv', 'dayMix', dayMix).catch(() => {});
   if (view === 'smart:day') render();
+}
+// своя картинка плейлиста: маленький квадрат, хранится в самом плейлисте и вместе с ним попадает на другие устройства
+const plOf = id => id.startsWith('collab:') ? (settings.collabs || []).find(c => c.id === id.slice(7)) : lib.playlists.find(p => p.id === id);
+const plPic = (p, cls = 'cov') => { const s = safeAva(p?.pic); return s ? `<img class="${cls}" src="${s}" alt="">` : ''; };
+async function squarePic(blob) {
+  // фото с телефона бывает на 48 мегапикселей: сразу уменьшаем, чтобы не занять всю память
+  const bmp = await createImageBitmap(blob, { resizeWidth: 1200, resizeQuality: 'high' }).catch(() => createImageBitmap(blob)), { cropOf, drawCrop } = await import('./fit.js');
+  let q = null; try { q = cropOf(bmp, bmp.width, bmp.height, { frame: false }); } catch {}
+  const s = Math.min(bmp.width, bmp.height), c = drawCrop(bmp, q || { x: (bmp.width - s) / 2 / bmp.width, y: (bmp.height - s) / 2 / bmp.height, s }, 400); bmp.close?.();
+  let k = .86, d = c.toDataURL('image/jpeg', k); while (d.length > 60000 && k > .35) d = c.toDataURL('image/jpeg', k -= .1);
+  if (!safeAva(d)) throw new Error('pic'); return d;
+}
+function setPlPic(id, pic) {
+  const p = plOf(id); if (!p) return; p.pic = pic;
+  if (id.startsWith('collab:')) saveSettings(); else saveLib();
+  closeLayer(); render(); toast(pic ? 'Картинка плейлиста обновлена' : 'Снова обложки песен');
+}
+function openPlPic(id) {
+  const p = plOf(id); if (!p) return;
+  const own = id.startsWith('collab:') ? order.filter(x => tracks.get(x)?.collab === p.id) : p.ids, seen = new Set();
+  const pics = own.map(x => tracks.get(x)).filter(t => t && (t.cover || t.art)).filter(t => { const k = albumKeyOf(t.album) ? t.artist + '|' + albumKeyOf(t.album) : t.id; return !seen.has(k) && seen.add(k); }).slice(0, 24);
+  const d = modal(`<h2>Картинка плейлиста</h2><div class="acts"><button class="btn primary" data-pp="file">Выбрать своё фото</button>${plPic(p) ? '<button class="btn" data-pp="off">Вернуть обложки песен</button>' : ''}</div>
+    ${pics.length ? `<p class="morenote">Или обложка песни отсюда</p><div class="plpics">${pics.map(t => `<button data-ppt="${esc(t.id)}" title="${esc(t.title)}">${coverHTML(t)}</button>`).join('')}</div>` : ''}`);
+  hydrateIn(d);
+  const bad = () => toast('Не получилось открыть картинку');
+  d.onclick = async e => {
+    const b = e.target.closest('[data-pp], [data-ppt]'); if (!b) return;
+    if (b.dataset.pp === 'off') return setPlPic(id, '');
+    if (b.dataset.pp === 'file') { const inp = document.createElement('input'); inp.type = 'file'; inp.accept = 'image/*'; inp.onchange = async () => { if (inp.files[0]) try { setPlPic(id, await squarePic(inp.files[0])); } catch { bad(); } }; inp.click(); return; }
+    const t = tracks.get(b.dataset.ppt); try { setPlPic(id, await squarePic(t.cover ? await db.get('covers', t.id) : await fetchArt(t.art))); } catch { bad(); }
+  };
 }
 const mosaicHTML = ids => { const ts = ids.map(getT).filter(t => t && (t.cover || t.art)).slice(0, 4), t = getT(ids[0]); return ts.length === 4 ? `<span class="mosaic">${ts.map(x => coverHTML(x)).join('')}</span>` : t ? coverHTML(t) : '<span class="cov"></span>'; };
 function smartIds(kind) {
@@ -1197,10 +1230,11 @@ function render() {
   document.body.classList.toggle('calm', !(view === 'all' || view === 'liked' || lib.playlists.some(p => p.id === view))); // эффекты фона только во «Вся музыка», «Любимое» и плейлистах
   if (lastView !== view) { lastView = view; const m = $('#main'); m.classList.remove('vin'); void m.offsetWidth; m.classList.add('vin'); }
   // шапка плейлиста: мозаика из обложек его треков
-  { const pl = view === 'smart:day' ? { ids: dayIds() } : lib.playlists.find(p => p.id === view), head = $('.head'); let hc = $('#hcover');
-    if (pl) { if (!hc) { hc = document.createElement('div'); hc.id = 'hcover'; head.prepend(hc); }
-      const ts = pl.ids.map(getT).filter(Boolean).slice(0, 4);
-      hc.className = 'hcover n' + ts.length; hc.innerHTML = ts.map(t => coverHTML(t)).join(''); }
+  { const day = view === 'smart:day', co = view.startsWith('collab:') && plOf(view), pl = day ? { ids: dayIds() } : co ? { pic: co.pic, ids: viewIds() } : lib.playlists.find(p => p.id === view), head = $('.head'); let hc = $('#hcover');
+    if (pl) { if (!hc) { hc = document.createElement('button'); hc.id = 'hcover'; head.prepend(hc); }
+      const own = plPic(pl), ts = own ? [1] : pl.ids.map(getT).filter(Boolean).slice(0, 4);
+      hc.disabled = day; if (day) { delete hc.dataset.act; hc.removeAttribute('title'); } else { hc.dataset.act = 'plPic'; hc.title = 'Сменить картинку'; }
+      hc.className = 'hcover n' + ts.length; hc.innerHTML = (own || ts.map(t => coverHTML(t)).join('')) + (day ? '' : '<i class="plpen"><svg><use href="#i-pen"/></svg></i>'); }
     else hc?.remove();
     head.classList.toggle('plview', !!pl); }
   $('.head-tools').hidden = view === 'profile' || view.startsWith('friend:') || view === 'fix' || view === 'wave' || view === 'wish' || view === 'settings' || view === 'news' || view === 'stats' || view === 'dups';
@@ -1344,12 +1378,12 @@ function renderTabs() {
     + `<button class="${main.some(on) ? '' : 'on'}" data-act="more"><svg><use href="#i-more"/></svg><span>Ещё</span>${wishes().length + fixCount() ? '<i class="tabdot"></i>' : ''}</button>`;
 }
 function openMore() {
-  const row = (attr, icon, name, n) => `<button class="morerow" ${attr}><svg><use href="#i-${icon}"/></svg><span>${esc(name)}</span>${n ? `<em>${n}</em>` : ''}</button>`;
+  const row = (attr, icon, name, n, pic = '') => `<button class="morerow" ${attr}>${pic || `<svg><use href="#i-${icon}"/></svg>`}<span>${esc(name)}</span>${n ? `<em>${n}</em>` : ''}</button>`;
   modal(`<div class="grab"></div>
     ${row('data-view="profile"', 'artist', 'Профиль')}
     <div class="morehead">Плейлисты<button data-act="newPlaylist" title="Новый плейлист"><svg><use href="#i-plus"/></svg></button></div>
-    ${lib.playlists.map(p => row(`data-view="${esc(p.id)}"`, 'list', p.name, p.ids.length)).join('') || '<p class="morenote">Пока нет. Нажми плюс, чтобы создать первый.</p>'}
-    ${(settings.collabs || []).map(c => row(`data-view="collab:${esc(c.id)}"`, 'artist', c.title)).join('')}${row('data-act="collab"', 'plus', 'Совместный плейлист')}
+    ${lib.playlists.map(p => row(`data-view="${esc(p.id)}"`, 'list', p.name, p.ids.length, plPic(p, 'plico'))).join('') || '<p class="morenote">Пока нет. Нажми плюс, чтобы создать первый.</p>'}
+    ${(settings.collabs || []).map(c => row(`data-view="collab:${esc(c.id)}"`, 'artist', c.title, 0, plPic(c, 'plico'))).join('')}${row('data-act="collab"', 'plus', 'Совместный плейлист')}
     <div class="morehead">Слушать</div>
     ${row('data-view="news"', 'wave', 'Новинки', newsUnseen())}
     ${row('data-view="stats"', 'clock', 'Итоги')}
@@ -1375,7 +1409,7 @@ $('#nav').addEventListener('click', e => {
 });
 function renderNav() {
   renderTabs();
-  const item = (id, icon, name, n) => `<button class="${view === id || (id === 'artists' && view.startsWith('artist:')) ? 'on' : ''}" data-view="${esc(id)}"><svg><use href="#i-${icon}"/></svg>${esc(name)}${n != null ? `<span class="n">${n}</span>` : ''}</button>`;
+  const item = (id, icon, name, n, pic = '') => `<button class="${view === id || (id === 'artists' && view.startsWith('artist:')) ? 'on' : ''}" data-view="${esc(id)}">${pic || `<svg><use href="#i-${icon}"/></svg>`}${esc(name)}${n != null ? `<span class="n">${n}</span>` : ''}</button>`;
   const head = name => `<div class="nav-title navgrp">${name}</div>`;
   $('#nav').innerHTML = item('profile', 'artist', (lib.profile?.name || 'Профиль')) + (settings.friends || []).map(f => item('friend:' + f.id, 'artist', f.title)).join('') + head('Слушать') + item('wave', 'wave', 'Волна')
     + item('news', 'wave', 'Новинки', newsUnseen() || null)
@@ -1393,8 +1427,8 @@ function renderNav() {
     + item('settings', 'eq', 'Настройки')
     + fold('sm', 'Подборки', '', smartEntries().map(([k, n]) => item(k, 'list', n)).join(''))
     + fold('pl', 'Плейлисты', `<button data-act="newPlaylist" title="Новый плейлист"><svg><use href="#i-plus"/></svg></button>`,
-      (settings.collabs || []).map(c => item('collab:' + c.id, 'artist', '👥 ' + c.title)).join('')
-      + lib.playlists.map(p => item(p.id, 'list', p.name, p.ids.length || null)).join('')
+      (settings.collabs || []).map(c => item('collab:' + c.id, 'artist', '👥 ' + c.title, null, plPic(c, 'plico'))).join('')
+      + lib.playlists.map(p => item(p.id, 'list', p.name, p.ids.length || null, plPic(p, 'plico'))).join('')
       + `<button data-act="collab"><svg><use href="#i-plus"/></svg>Совместный плейлист</button>`);
 }
 
@@ -1912,7 +1946,7 @@ function renderWave() {
 function forYouHTML() {
   const rec = [...new Set(lib.history.map(h => h.id))].filter(id => tracks.has(id)).slice(0, 12);
   const tile = id => { const t = tracks.get(id); return `<button class="tile" data-play="${esc(id)}">${coverHTML(t)}<b>${esc(t.title)}</b><small>${esc(t.artist || 'Неизвестный артист')}</small></button>`; };
-  const pls = lib.playlists.map(p => { const ts = p.ids.map(id => tracks.get(id)).filter(x => x && (x.cover || x.art)).slice(0, 4), t = tracks.get(p.ids[0]); return `<button class="tile pltile" data-view="${esc(p.id)}">${ts.length >= 4 ? `<span class="mosaic">${ts.map(x => coverHTML(x)).join('')}</span>` : t ? coverHTML(t) : '<span class="cov"></span>'}<b>${esc(p.name)}</b><small>${tracksWord(p.ids.length)}</small></button>`; }).join('');
+  const pls = lib.playlists.map(p => { const ts = p.ids.map(id => tracks.get(id)).filter(x => x && (x.cover || x.art)).slice(0, 4), t = tracks.get(p.ids[0]); return `<button class="tile pltile" data-view="${esc(p.id)}">${plPic(p) ? plPic(p) : ts.length >= 4 ? `<span class="mosaic">${ts.map(x => coverHTML(x)).join('')}</span>` : t ? coverHTML(t) : '<span class="cov"></span>'}<b>${esc(p.name)}</b><small>${tracksWord(p.ids.length)}</small></button>`; }).join('');
   const shelves = smartShelves(tile), day = dayIds();
   if (!rec.length && !lib.playlists.length && !shelves && !day.length) return '';
   return `<li class="sechead foryou"><div><span class="secno">01</span><b>Для тебя</b></div></li>`
@@ -2442,7 +2476,7 @@ async function addToCollab(c, id) {
 }
 function pickPlaylist(id) {
   const cols = settings.collabs || [];
-  const d = modal(`<h2>Добавить в плейлист</h2><ul class="chats">${cols.map(c => `<li><button data-col="${esc(c.id)}"><span class="ava" style="--ch:${hash(c.title)}">👥</span><span>${esc(c.title)}<small>совместный</small></span></button></li>`).join('')}${lib.playlists.map(p => `<li><button data-p="${esc(p.id)}"><span class="ava" style="--ch:${hash(p.name)}">${esc(p.name[0].toUpperCase())}</span><span>${esc(p.name)}<small>${tracksWord(p.ids.length)}</small></span></button></li>`).join('')}
+  const d = modal(`<h2>Добавить в плейлист</h2><ul class="chats">${cols.map(c => `<li><button data-col="${esc(c.id)}">${plPic(c, 'ava') || `<span class="ava" style="--ch:${hash(c.title)}">👥</span>`}<span>${esc(c.title)}<small>совместный</small></span></button></li>`).join('')}${lib.playlists.map(p => `<li><button data-p="${esc(p.id)}">${plPic(p, 'ava') || `<span class="ava" style="--ch:${hash(p.name)}">${esc(p.name[0].toUpperCase())}</span>`}<span>${esc(p.name)}<small>${tracksWord(p.ids.length)}</small></span></button></li>`).join('')}
     <li><button data-p="new"><span class="ava" style="--ch:40">+</span><span>Новый плейлист</span></button></li></ul>`);
   d.onclick = async e => {
     const cb = e.target.closest('[data-col]');
@@ -4217,6 +4251,7 @@ document.addEventListener('click', async e => {
   else if (a?.startsWith('speed:')) { settings.speed = +a.slice(6); engine.setSpeed(settings.speed); saveSettings(); toast(settings.speed === 1 ? 'Обычная скорость' : settings.speed > 1 ? 'Speed up' : 'Slowed'); layer.querySelectorAll('[data-act^="speed:"]').forEach(b => b.classList.toggle('on', +b.dataset.act.slice(6) === settings.speed)); paintMixChip?.(); }
   else if (a === 'syncNow') { cloud ? cloud.push().then(r => { toast(r?.ok === false ? 'Синхронизация не удалась: ' + (r.error || 'нет связи') : 'Синхронизировано'); if (view === 'settings') render(); }) : (initCloud().then(() => cloud?.push()).catch(() => toast('Сначала подключи Telegram'))); }
   else if (a === 'collab') openCollab();
+  else if (a === 'plPic') openPlPic(view);
   else if (a === 'sharePl') { const pl = lib.playlists.find(p => p.id === view); if (pl) sharePlaylist(pl); }
   else if (a === 'openStats') window.open(dashboard(), '_blank', 'noopener');
   else if (a === 'setEq') openEq();
