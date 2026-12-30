@@ -6,6 +6,7 @@ import * as vinyl from './vinyl.js';
 import * as vinylPhone from './vinyl-phone.js';
 import * as karaoke from './karaoke.js';
 import * as slice from './slice.js';
+import * as cut from './cut.js';
 const heart = 'M12 20S4 15 4 9.3A4.3 4.3 0 0 1 12 7a4.3 4.3 0 0 1 8 2.3C20 15 12 20 12 20Z';
 const line = b => `<g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${b}</g>`;
 const solid = d => `<path fill="currentColor" stroke="none" d="${d}"/>`;
@@ -65,6 +66,15 @@ export const SKINS = {
       <div class="skeys"><button class="ib" data-foot="shuffle" data-act="shuffle" title="Перемешивать"><svg><use href="#i-shuffle"/></svg></button><button data-act="prev" title="Назад"><svg><use href="#i-prev"/></svg></button><button class="splay" data-act="toggle" title="Играть / пауза"><span class="scut" data-sk="scut" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span><svg><use data-sk="icon" href="#i-play"/></svg></button><button data-act="next" title="Включить следующий"><svg><use href="#i-next"/></svg></button><button class="ib" data-foot="repeat" data-act="repeat" title="Повторять"><svg><use href="#i-repeat"/></svg></button></div>
       <div class="sfoot"><i data-slot="#fLike"></i><i data-slot="#fAdd" data-off="btn" data-on="ib"></i><i data-slot=".full .fadd [data-act=lyrics]"></i><i data-slot="#fQueue"></i><i data-slot="#fEq"></i><i data-slot="#fSleep"></i><i data-slot="#miniBtn" data-when="pmode"></i></div>
       <div class="svol" data-when="pmode"><i data-slot="#vol" data-when="pmode"></i></div>`,
+  },
+  cut: {
+    name: 'Разрез', icons: THIN, mod: cut, ownBg: true, foot: '.xfoot', toneNow: true,
+    player: `<div class="xbox" data-sk="cutbox"><canvas aria-hidden="true"></canvas></div>
+      <div class="xhead"><i data-slot="#lyPeek" data-off="lypeek" data-on="xpeek"></i><i data-slot="#fTitle" data-off="ftitle" data-on="xt"></i><div class="xline"><i data-slot="#fArtist" data-off="fartist" data-on="xwho"></i><i data-slot="#fMix" data-off="mixchip" data-on="xmix"></i><div class="xtime"><i data-slot=".full [data-pos]"></i><i data-slot=".full [data-dur]"></i></div></div></div>
+      <i data-slot=".full [data-seek]" data-off="track" data-on="xtrk"></i>
+      <div class="xkeys"><button class="ib" data-foot="shuffle" data-act="shuffle" title="Перемешивать"><svg><use href="#i-shuffle"/></svg></button><button data-act="prev" title="Назад"><svg><use href="#i-prev"/></svg></button><button class="xplay" data-act="toggle" title="Играть / пауза"><i aria-hidden="true"></i><i aria-hidden="true"></i><svg><use data-sk="icon" href="#i-play"/></svg></button><button data-act="next" title="Включить следующий"><svg><use href="#i-next"/></svg></button><button class="ib" data-foot="repeat" data-act="repeat" title="Повторять"><svg><use href="#i-repeat"/></svg></button></div>
+      <div class="xfoot"><i data-slot="#fLike"></i><i data-slot="#fAdd" data-off="btn" data-on="ib"></i><i data-slot=".full .fadd [data-act=lyrics]"></i><i data-slot="#fQueue"></i><i data-slot="#fEq"></i><i data-slot="#fSleep"></i><i data-slot="#miniBtn" data-when="pmode"></i></div>
+      <div class="xvol" data-when="pmode"><i data-slot="#vol" data-when="pmode"></i></div>`,
   },
 };
 

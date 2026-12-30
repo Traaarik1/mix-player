@@ -4482,6 +4482,7 @@ setSkinCtx({ engine, coverHTML, hydrateIn,
   commit: p => { dragging = null; if (p != null) engine.seek(p); paintProgress(); },
   // ручки «Вертушки» и полосы «Среза»: тот же эквалайзер и та же скорость, что в окнах «Эквалайзер» и «Переход»
   eq: () => settings.eq.slice(), setEq: g => { settings.eq = g.slice(); settings.eqPreset = g.some(v => v) ? '' : 'Ровно'; engine.setEq(settings.eq); saveSettings(); },
+  after: () => { const n = engine.nextTrack || (curId && getT(neighbour(curId, 1))); return n && n.id !== curId ? n : null; }, before: () => engine.position > 3 ? engine.track : getT(backStack.at(-1) || (curId && neighbour(curId, -1))) || engine.track, // для «Разреза»
   art: async t => (t.cover ? await coverUrl(t.id).catch(() => '') : t.art) || '', hue: t => toneFor(t)[0], word: s => settings.lang === 'en' ? tr(s) : s, // для «Среза»
   close: () => closeFull(),
   setSpeed: r => { settings.speed = r; engine.setSpeed(r); saveSettings(); paintMixChip?.(); },
