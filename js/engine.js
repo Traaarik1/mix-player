@@ -321,7 +321,7 @@ export class Engine extends EventTarget {
       try { gain.disconnect(); src.disconnect(); bass.disconnect(); norm.disconnect(); tone.disconnect(); } catch {}
       this.live.delete(d);
       this.tails.delete(d);
-      if (this.cur !== d) return;
+      if (this.cur !== d) { this.drop(d); return; }
       d.ended = true;
       if (this.nxt) { this.promote(); return; }
       if (this.nextLoading === this.nextToken) return; // следующий ещё качается: заиграет сам
@@ -373,13 +373,8 @@ export class Engine extends EventTarget {
     // новый трек грузится дольше 0,25 с — старый глушим сразу, а не ждём конца загрузки и потом ещё наложение
     const hush = setTimeout(() => {
       if (fade > 0 && my !== this.token) return;
-      const now = this.ctx.currentTime;
-      for (const t of new Set([this.cur, ...this.tails])) {
-        if (!t || t.ended) continue;
-        t.src.onended = () => { this.live.delete(t); this.tails.delete(t); try { t.gain.disconnect(); t.src.disconnect(); } catch {} }; // иначе «конец трека» включил бы следующий
-        try { const g = t.gain.gain; g.cancelScheduledValues(now); g.setValueAtTime(this.gainNow(t, now), now); g.linearRampToValueAtTime(0, now + 0.12); t.src.stop(now + 0.13); } catch {}
-        t.ended = true;
-      }
+      this.cancelNext(); // запланированный следующий не должен вступить, пока грузится выбранный
+      for (const t of new Set([this.cur, ...this.tails, ...(this.live || [])])) if (t && !t.ended) this.kill(t, 0.12);
     }, fade > 0 ? 250 : 0); // скип (без перехода) — старый глушим сразу, даже при очень быстром перелистывании
     try { buf = await this.decode(track); }
     catch (e) { clearTimeout(hush); if (my !== this.token || e?.code === 'stale') return; this.pending = null; throw e; }
@@ -399,25 +394,15 @@ export class Engine extends EventTarget {
       d.gain.gain.setValueCurveAtTime(FADE_IN, t0, fade);
       d.fadeEnd = t0 + fade;
       const g = old.gain.gain, k = this.gainNow(old, now);
-      g.cancelScheduledValues(now); g.setValueAtTime(k, now); g.setValueAtTime(k, t0);
-      try { g.setValueCurveAtTime(scaled(FADE_OUT, k), t0, fade); } catch { g.linearRampToValueAtTime(0, t0 + fade); }
+      try { g.cancelScheduledValues(now); g.setValueAtTime(k, now); g.setValueAtTime(k, t0); g.setValueCurveAtTime(scaled(FADE_OUT, k), t0, fade); } catch { this.kill(old, fade); }
       try { old.src.stop(t0 + fade + 0.1); } catch {}
       this.tails.add(old);
       this.fade = { from: old.track, to: track, t0, dur: fade };
     } else {
       d.gain.gain.value = 1;
       // резкая смена: всё прежнее глушим сразу, иначе при быстрых скипах треки наложатся друг на друга.
-      // 20 мс на затухание только чтобы не было щелчка.
-      // резкая смена: глушим вообще всё, что сейчас звучит, а не только известные хвосты
-      for (const t of new Set([old, ...this.tails, ...this.live])) {
-        if (t === d) continue;
-        if (!t) continue;
-        const g = t.gain.gain;
-        try {
-          g.cancelScheduledValues(now); g.setValueAtTime(this.gainNow(t, now), now); g.linearRampToValueAtTime(0, now + 0.02);
-          t.src.stop(now + 0.025);
-        } catch {}
-      }
+      // 20 мс на затухание только чтобы не было щелчка. Глушим вообще всё, что сейчас звучит, а не только известные хвосты
+      for (const t of new Set([old, ...this.tails, ...this.live])) if (t && t !== d) this.kill(t, 0.02);
       this.fade = null;
     }
     this.cur = d;
@@ -428,6 +413,19 @@ export class Engine extends EventTarget {
     this.emit('state');
     this.scheduleNext();
   }
+
+  // Заглушить деку насовсем. Кривую перехода не трогаем: пока она идёт, браузер запрещает менять ту же громкость, бросает ошибку,
+  // и трек оставался играть поверх нового. Поэтому затухание ведём на соседнем узле, а остановку ставим отдельно и всегда.
+  kill(t, sec) {
+    const now = this.ctx.currentTime, g = t.norm.gain;
+    t.src.onended = () => { this.live.delete(t); this.tails.delete(t); this.drop(t); try { for (const n of [t.gain, t.src, t.bass, t.norm, t.tone]) n.disconnect(); } catch {} }; // иначе «конец трека» включил бы следующий
+    try { g.cancelScheduledValues(0); g.setValueAtTime(this.norm ? normGain(t.track.loud) : 1, now); g.linearRampToValueAtTime(0, now + sec); } catch {}
+    try { t.src.stop(now + sec + 0.005); } catch { try { t.src.disconnect(); } catch {} this.live.delete(t); }
+    this.tails.delete(t); t.ended = true;
+  }
+
+  // Доигравшая дека больше не держит распакованный трек (десятки мегабайт), от него нужна только длина
+  drop(t) { t.buf = { duration: t.buf.duration }; try { t.src.buffer = null; } catch {} }
 
   // Сколько сейчас громкости у деки. AudioParam.value в Firefox не отражает автоматизацию, поэтому считаем сами.
   gainNow(deck, now) {
@@ -447,7 +445,7 @@ export class Engine extends EventTarget {
     });
   }
   async _scheduleNext() {
-    const cur = this.cur; if (!cur) return;
+    const cur = this.cur; if (!cur || this.pending) return; // выбранный трек ещё грузится: сначала он
     const my = ++this.nextToken;
     this.nextLoading = my;
     let next = cur.track, buf = null;
@@ -466,7 +464,7 @@ export class Engine extends EventTarget {
       if (my !== this.nextToken) return;
     }
     this.nextLoading = -1;
-    if (this.cur !== cur || this.nxt) return;
+    if (this.cur !== cur || this.nxt || this.pending) return;
     if (!buf) { if (cur.ended) this.finish(); return; }
     const ctx = this.ctx, d = this.deck(next, buf), now = ctx.currentTime;
     const curEnd = cur.startCtx + (cur.end - cur.offset) / (cur.rate || 1); // когда в расписании кончится текущий (с учётом скорости)

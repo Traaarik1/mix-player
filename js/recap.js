@@ -81,7 +81,7 @@ export function openRecap(r, c, at = 0) {
   const HUES = [14, 210, 338, 46, 262, 158, 4, 228, 88, 318];
   const tone = async n => {
     if (tones.has(n)) return tones.get(n); let q = [HUES[n % 10], .62, .42]; const src = await c.pic(S[n].song).catch(() => null);
-    if (src) try { const m = mainColor(await createImageBitmap(await fetch(src).then(x => x.blob()))); if (m[1] > .16) q = [m[0], Math.min(.86, Math.max(.52, m[1] * 1.25)), Math.min(.62, Math.max(.36, m[2]))]; } catch {}
+    if (src) try { const bm = await createImageBitmap(await fetch(src).then(x => x.blob())), m = mainColor(bm); bm.close?.(); if (m[1] > .16) q = [m[0], Math.min(.86, Math.max(.52, m[1] * 1.25)), Math.min(.62, Math.max(.36, m[2]))]; } catch {}
     const p = tones.get(n - 1); if (p && Math.abs((q[0] - p[0] + 540) % 360 - 180) < 34) q = [HUES[n % 10], .62, q[2]]; if (p && Math.abs((q[0] - p[0] + 540) % 360 - 180) < 34) q[0] = (q[0] + 150) % 360; if (q[0] > 38 && q[0] < 75) q[2] = Math.max(q[2], .56); if (!tones.has(n)) tones.set(n, q); return tones.get(n);
   };
   const go = async n => {

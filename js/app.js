@@ -197,7 +197,7 @@ async function setCover(t, blob) {
 async function toneOf(blob) {
   const bmp = await createImageBitmap(blob);
   const c = document.createElement('canvas'); c.width = c.height = 28;
-  const g = c.getContext('2d', { willReadFrequently: true }); g.drawImage(bmp, 0, 0, 28, 28);
+  const g = c.getContext('2d', { willReadFrequently: true }); g.drawImage(bmp, 0, 0, 28, 28); bmp.close?.(); // не закрыть — iPhone держит распакованную обложку в памяти и потом выгружает Mix
   const px = g.getImageData(0, 0, 28, 28).data;
   let x = 0, y = 0, w = 0, sat = 0;
   for (let i = 0; i < px.length; i += 4) {
@@ -218,7 +218,7 @@ const toneFor = t => t?.tone || [t ? hash(t.title + t.artist) : 356, 80];
 async function paletteOf(blob) {
   const bmp = await createImageBitmap(blob);
   const c = document.createElement('canvas'); c.width = c.height = 32;
-  const g = c.getContext('2d', { willReadFrequently: true }); g.drawImage(bmp, 0, 0, 32, 32);
+  const g = c.getContext('2d', { willReadFrequently: true }); g.drawImage(bmp, 0, 0, 32, 32); bmp.close?.();
   const px = g.getImageData(0, 0, 32, 32).data, bins = [...Array(12)].map(() => ({ r: 0, g: 0, b: 0, w: 0 }));
   let col = 0, lum = 0;
   for (let i = 0; i < px.length; i += 4) {
@@ -2993,7 +2993,7 @@ async function makeThumb(blob) {
   const bmp = await createImageBitmap(blob);
   const c = document.createElement('canvas'); c.width = c.height = 320;
   const s = Math.min(bmp.width, bmp.height);
-  c.getContext('2d').drawImage(bmp, (bmp.width - s) / 2, (bmp.height - s) / 2, s, s, 0, 0, 320, 320);
+  c.getContext('2d').drawImage(bmp, (bmp.width - s) / 2, (bmp.height - s) / 2, s, s, 0, 0, 320, 320); bmp.close?.();
   return new Promise(r => c.toBlob(r, 'image/jpeg', .86));
 }
 async function chanQueue() {
@@ -4552,6 +4552,14 @@ setTimeout(countUsage, 5000); setInterval(countUsage, 60e3);
 setTimeout(() => { if (tgCfg?.session) initCloud().then(() => cloud?.pull?.()).catch(e => console.warn('sync', e)); }, 4000);
 setTimeout(restoreResume, 1200);
 setInterval(() => { if (engine.track && !engine.paused) saveResume(); }, 5000);
+// Если Mix исчез, пока был на экране, и не попрощался, значит, его закрыла система. Пишем в журнал, что было перед этим
+{
+  const born = Date.now(), was = lsGet('mixAlive');
+  if (was) window.__mixLog?.('warn', 'Mix перезапустился сам. Перед этим: ' + was);
+  const mark = () => { if (document.hidden) return lsSet('mixAlive', ''); const d = engine.diag(); lsSet('mixAlive', `тема ${settings.skin || 'основная'}, фон ${settings.lite ? 'экономия' : settings.bg || 'обычный'}, ${$('#full').classList.contains('open') ? 'плеер' : 'экран ' + (/^[a-z]+$/.test(view) ? view : 'списка')}, ${engine.paused ? 'пауза' : 'играет'}${engine.mix ? ', переход' : ''}, звук ${d.decodedMB} МБ, работал ${Math.round((Date.now() - born) / 6e4)} мин${sync.running ? ', шла загрузка из Telegram' : ''}${cloudStatus?.state === 'syncing' ? ', шла синхронизация' : ''}`); };
+  setInterval(mark, 2000); mark();
+  document.addEventListener('visibilitychange', mark); addEventListener('pagehide', () => lsSet('mixAlive', ''));
+}
 addEventListener('pagehide', saveResume);
 document.addEventListener('visibilitychange', () => { if (document.hidden) saveResume(); });
 setTimeout(async () => { news = await db.get('kv', 'news3').catch(() => null) || news; renderNav(); setTimeout(newsHunt, 20000); }, 1500);
