@@ -115,9 +115,10 @@ async function pullLibFile() {
     const doc = JSON.parse(await tg.downloadSyncDoc(item));
     if (doc?.app !== 'mix-library') return;
     const at = Date.parse(doc.updated) || 0;
-    for (const [c, n] of Object.entries(doc.renamed || {})) { const t = tracks.get(idOf(/^d+$/.test(c) ? +c : c)); if (t && n?.title && (t.title !== n.title || t.artist !== n.artist || t.fixedBy !== 'manual')) { Object.assign(t, { title: n.title, artist: n.artist || '', fixedBy: 'manual', conf: true, verified: true, ident: { status: 'kept' } }); saveTrack(t); } }
+    for (const [c, n] of Object.entries(doc.renamed || {})) { const t = tracks.get(idOf(/^\d+$/.test(c) ? +c : c)); if (t && n?.title && !(t.fixedBy === 'manual' && libEditAt > at) && (t.title !== n.title || t.artist !== n.artist || t.fixedBy !== 'manual')) { Object.assign(t, { title: n.title, artist: n.artist || '', fixedBy: 'manual', conf: true, verified: true, ident: { status: 'kept' } }); saveTrack(t); } }
     // Слияние по каждому треку и плейлисту: побеждает более позднее изменение; без отметки времени — ничего не удаляем
-    const rLikes = new Set((doc.likes || []).map(idOf)), rLA = {}; for (const [c, v] of Object.entries(doc.likesAt || {})) rLA[idOf(/^d+$/.test(c) ? +c : c)] = v;
+    const rLikes = new Set((doc.likes || []).map(idOf)), rLA = {}; for (const [c, v] of Object.entries(doc.likesAt || {})) rLA[idOf(/^\d+$/.test(c) ? +c : c)] = v;
+    for (const id of Object.keys(libMeta.likes)) if (/^\d+$/.test(id)) delete libMeta.likes[id]; // мусор от прежней ошибки разбора номеров
     const likes = new Set(), lm = {};
     for (const id of new Set([...lib.likes, ...rLikes, ...Object.keys(libMeta.likes), ...Object.keys(rLA)])) {
       const la = libMeta.likes[id]?.[1] || 0, ra = rLA[id]?.[1] || 0, lOn = lib.likes.has(id), rOn = rLikes.has(id);
@@ -130,8 +131,8 @@ async function pullLibFile() {
       const la = libMeta.pls[id]?.[1] || 0, ra = rPA[id]?.[1] || 0, lp = lib.playlists.find(p => p.id === id), rp = rPls.get(id);
       const m = la >= ra ? libMeta.pls[id] : rPA[id]; if (m) pm[id] = m;
       if (m?.[0] === 1) continue; // плейлист удалён позже, чем правился
-      const p = la > ra ? lp || rp : ra > la ? rp || lp : lp || rp; if (!p) continue;
-      if (p.pic == null) { const pic = (p === lp ? rp : lp)?.pic; if (pic != null) p.pic = pic; } // прежняя версия Mix картинку не знает: не теряем её
+      let p = la > ra ? lp || rp : ra > la ? rp || lp : lp || rp; if (!p) continue;
+      if (p.pic == null) { const pic = (p === lp ? rp : lp)?.pic; if (pic != null) p = { ...p, pic }; } // прежняя версия Mix картинку не знает: не теряем её
       pls.push(p);
     }
     let gotListens = false; for (const [d, v] of Object.entries(doc.listens || {})) if (d !== deviceId && Array.isArray(v) && JSON.stringify(waveFx['listens:' + d]) !== JSON.stringify(v)) { waveFx['listens:' + d] = v; gotListens = true; }
