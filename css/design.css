@@ -423,7 +423,7 @@ body .pfquote p { font-family: var(--disp); font-size: 16px; font-weight: 500; l
   body.pmode.libshut .pmlib { display: inline-flex; position: absolute; top: 20px; right: 20px; z-index: 3; align-items: center; gap: 8px; height: 40px; padding: 0 18px; border-radius: 999px; border: 1px solid rgb(255 255 255 / .12); background: rgb(255 255 255 / .08); color: var(--t1); font: 500 14px var(--ui); cursor: pointer; }
   body.pmode .pmlib svg { width: 18px; height: 18px; fill: currentColor; }
   body.pmode .fextra { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
-  body.pmode .fextra .vol { width: 120px; }
+  body.pmode .fextra .vol { width: 70px; flex: 1 1 70px; max-width: 120px; } body.pmode .fextra #volBtn { margin-right: -8px; }
   body.pmode #fx { right: var(--libw); }
 }
 .pmlib { display: none; }
@@ -1004,4 +1004,7 @@ body .plico { width: 22px; height: 22px; flex: none; margin: 0 -2px; border-radi
 .liverec { position: absolute; border-radius: 50%; background: radial-gradient(closest-side, transparent 98%, #000 99%), repeating-radial-gradient(closest-side, #141416 0 1.4%, #26262a 1.4% 2.2%); pointer-events: none; } .liverec i { position: absolute; inset: 31%; border-radius: 50%; background: #333 center/cover; box-shadow: 0 0 0 2px #0c0c0e; }
 /* живая картинка не ловит нажатия: она исчезает в момент клика, и кнопка теряла его */
 .livefx, .liverec { pointer-events: none; }
+/* громкость: полоска тонкая, а ловит мышь вся высота строки */
+#vol { height: 32px; border-radius: 0; background: linear-gradient(90deg, var(--c1), var(--c2)) 0 50% / var(--p, 50%) 5px no-repeat, linear-gradient(rgb(255 255 255 / .16) 0 0) 0 50% / 100% 5px no-repeat; }
+#volBtn.mute { color: var(--t1); }
 .rndskin { display: inline-flex; align-items: center; gap: 8px; } .rndskin svg { width: 16px; height: 16px; flex: none; fill: currentColor; }

@@ -157,7 +157,7 @@ body.playing .row.on .num { display: none; }
   border: 1px solid var(--line); margin-right: 4px; transition: color .2s, background .2s, border-color .2s; }
 .mixchip:hover { color: var(--paper); }
 .mixchip.live { color: var(--night); background: var(--amber); border-color: var(--amber); }
-.vol { width: 100px; }
+.vol { width: 112px; } #volBtn { margin-right: -6px; }
 
 input[type=range] { -webkit-appearance: none; appearance: none; height: 4px; border-radius: 4px; outline: none; cursor: pointer;
   background: linear-gradient(var(--paper), var(--paper)) 0 / var(--p, 50%) 100% no-repeat, rgb(255 255 255 / .14); }
@@ -701,7 +701,7 @@ body:not(.playing) .stack { transform: none; }
 .bar .ctrl { min-width: 0; gap: 2px; }
 .side { min-width: 0; flex-wrap: nowrap; }
 .side > * { flex: none; }
-@media (max-width: 1240px) { :where(body:not(.pmode)) .vol, :where(body:not(.pmode)) .side > svg { display: none; } }
+@media (max-width: 1240px) { :where(body:not(.pmode)) .vol, :where(body:not(.pmode)) #volBtn { display: none; } }
 @media (max-width: 1060px) and (min-width: 901px) { .np .like, #npAdd { display: none; } .btns { gap: 8px; } }
 @media (max-width: 380px) { #npAdd { display: none; } }
 

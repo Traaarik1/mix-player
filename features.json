@@ -1,6 +1,11 @@
 [
   {
     "added": "2026-12-31",
+    "ru": "<b>Громкость на компьютере</b> стала крупнее и в характере каждой темы. Значок выключает и возвращает звук, колесо мыши над ним меняет громкость.",
+    "en": "<b>Volume on a computer</b> is bigger and fits each theme. The icon mutes and brings the sound back, the mouse wheel over it changes the level."
+  },
+  {
+    "added": "2026-12-31",
     "ru": "<b>Пауза в любом месте</b>: нажми на свободное место плеера, и музыка остановится, ещё раз — продолжит. Двойное нажатие по обложке по-прежнему ставит лайк. Эквалайзер «Среза» на телефоне открывает удержание обложки.",
     "en": "<b>Pause anywhere</b>: tap any free spot in the player to pause, tap again to go on. A double tap on the cover still likes the song. On a phone, hold the cover in Slice to open its equalizer."
   },

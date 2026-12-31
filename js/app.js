@@ -4552,13 +4552,21 @@ $('#npArtist').addEventListener('click', () => { if ($('#npArtist').dataset.view
 $('.np').addEventListener('click', e => { if (isPhone() && !e.target.closest('button:not(#openFull)')) openFull(); });
 setupRowSwipe($('#rows'), id => addToQueue(id), id => pickPlaylist(id));
 setupGestures({ full: $('#full'), stack: $('#stack'), mini: $('#bar'), onClose: closeFull, onOpen: openFull, onNext: () => claim(next), onPrev: () => claim(prev) });
-$('#vol').oninput = e => { settings.vol = +e.target.value; e.target.style.setProperty('--p', settings.vol + '%'); engine.setVolume(settings.vol / 100); saveSettings(); };
+$('#vol').oninput = () => { settings.vol = +$('#vol').value; engine.setVolume(settings.vol / 100); paintVol(); saveSettings(); };
+function paintVol() {
+  const e = $('#vol'), b = volBtn, off = !settings.vol; e.style.setProperty('--p', settings.vol + '%'); e.title = tr('Громкость') + ' ' + settings.vol + '%';
+  b.classList.toggle('mute', off); b.querySelector('use').setAttribute('href', off ? '#i-mute' : '#i-vol'); b.title = tr(off ? 'Включить звук' : 'Выключить звук');
+}
+// все способы менять громкость идут через сам ползунок: его слушают и ручки тем
+const setVol = v => { $('#vol').value = Math.max(0, Math.min(100, Math.round(v))); $('#vol').dispatchEvent(new Event('input', { bubbles: true })); };
+$('#volBtn').onclick = () => { if (settings.vol) { settings.volWas = settings.vol; setVol(0); } else setVol(settings.volWas || 60); };
+for (const el of [$('#vol'), $('#volBtn')]) el.addEventListener('wheel', e => { e.preventDefault(); if (e.deltaY) setVol(settings.vol + (e.deltaY < 0 ? 5 : -5)); }, { passive: false });
 $('#openFull').onclick = openFull;
 $('#closeFull').onclick = () => { if (pmodeOn()) { document.body.classList.toggle('libshut'); return; } $('#full').classList.remove('open'); setLyrics(false); };
 // Во всех темах, кроме «Классической», плеер — главный экран: на компьютере большой плеер всегда открыт, библиотека — панель справа
 const pmodeOn = () => document.body.classList.contains('pmode') && matchMedia('(min-width: 1000px)').matches;
 const libBtn = Object.assign(document.createElement('button'), { className: 'pmlib', innerHTML: '<svg><use href="#i-list"/></svg>Библиотека' }); libBtn.dataset.act = 'pmLib';
-const pmHome = { vol: $('#vol').parentNode, mini: $('#miniBtn').parentNode, tabs: $('#tabs').parentNode, tabsNext: $('#tabs').nextSibling };
+const volBtn = $('#volBtn'), pmHome = { vol: $('#vol').parentNode, mini: $('#miniBtn').parentNode, tabs: $('#tabs').parentNode, tabsNext: $('#tabs').nextSibling };
 setSkinCtx({ engine, coverHTML, hydrateIn,
   preview: p => { dragging = { pos: p }; paintProgress(); },
   commit: p => { dragging = null; if (p != null) engine.seek(p); paintProgress(); },
@@ -4584,6 +4592,7 @@ function setLayout() {
   // в «Вертушке» кнопки библиотеки нет: на компьютере панель всегда открыта, на телефоне — полоска сверху или смахнуть вниз
   if (settings.skin === 'vinyl') { libBtn.remove(); document.body.classList.remove('libshut'); } else $('#full').append(libBtn);
   skinOn(settings.skin || ''); paintFoot(footIds());
+  if (settings.skin === 'vinyl' && on) volBtn.remove(); else $('#vol').before(volBtn); // в «Вертушке» громкость — ручка на усилителе
 }
 // Тема оформления: переставить кнопки и перерисовать всё, что от неё зависит
 // любая тема, кроме нынешней и «Классической»
@@ -4753,7 +4762,7 @@ async function boot() {
   renewTierKeys();
   handlePairLink();
   engine.cf = settings.cf; engine.trim = settings.trim; engine.norm = settings.norm !== false; engine.eqGains = settings.eq.slice(); engine.volume = settings.vol / 100;
-  $('#vol').value = settings.vol; $('#vol').style.setProperty('--p', settings.vol + '%');
+  $('#vol').value = settings.vol; paintVol();
   render(); renderTgCard(); paintState(); paintNow(); updateUsage();
   db.persist();
   if (tgCfg?.session && tgCfg.chatId && navigator.onLine) { startSync(); if ([...tracks.values()].some(t => t.chanPending)) chanQueue(); }
