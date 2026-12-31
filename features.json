@@ -1,6 +1,21 @@
 [
   {
     "added": "2026-12-31",
+    "ru": "<b>«Караоке» громче</b>: слово, которое сейчас поют, растёт вместе с громкостью песни.",
+    "en": "<b>Louder karaoke</b>: the word being sung grows with the loudness of the song."
+  },
+  {
+    "added": "2026-12-31",
+    "ru": "<b>Название в «Разрезе»</b>: режешь обложку, и в щели видно, какая песня откроется.",
+    "en": "<b>Title inside the cut</b>: slice the cover and the gap shows which song comes next."
+  },
+  {
+    "added": "2026-12-31",
+    "ru": "<b>Волна в «Срезе»</b>: удар баса пускает по полосам обложки гребень слева направо.",
+    "en": "<b>Wave in Slices</b>: each bass hit sends a crest across the cover from left to right."
+  },
+  {
+    "added": "2026-12-31",
     "ru": "<b>Громкость на компьютере</b> стала крупнее и в характере каждой темы. Значок выключает и возвращает звук, колесо мыши над ним меняет громкость.",
     "en": "<b>Volume on a computer</b> is bigger and fits each theme. The icon mutes and brings the sound back, the mouse wheel over it changes the level."
   },

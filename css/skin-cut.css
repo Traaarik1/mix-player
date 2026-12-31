@@ -53,7 +53,11 @@ html.cut { --cutbg: hsl(var(--h) calc(var(--s) * .42) 9%); } html.cut:has(#full.
 /* кнопка «Играть»: круг, разрезанный наискосок. Песня идёт: половины разошлись, пауза: круг целый */
 #full .xplay i { position: absolute; inset: 0; border-radius: 50%; background: color-mix(in oklab, var(--a) 26%, #f6f1ea); transition: translate .35s cubic-bezier(.2, .8, .2, 1); } #full .xplay i:nth-child(1) { clip-path: polygon(33% -3%, 103% -3%, 103% 53.4%); translate: calc(var(--open, 0) * 4px) calc(var(--open, 0) * -5px); } #full .xplay i:nth-child(2) { clip-path: polygon(-2% -2%, 34.6% -2%, 102% 52.6%, 102% 102%, -2% 102%); } #full .xplay:active i { translate: 0 0; }
 @media (min-width: 1000px) {
-  #full .xbox::before { background: linear-gradient(270deg, var(--ink), transparent 22%); } #full .xkeys { width: auto; justify-self: stretch; padding: 0 20px; } #full .xfoot { justify-content: space-between; padding: 0 24px 20px; } #full .xtrk { margin: 0 32px; } #full .xvol { right: auto; left: calc(var(--cv) + 24px); top: 26px; } #full #lyrics { grid-area: 1 / 2 / 2 / 3; padding: 0 28px 0 32px; margin-top: 90px; }
+  /* край обложки тоже срезан: косая острая кромка со светлой гранью */
+  #full .xbox { clip-path: polygon(0 0, 100% 0, 91% 100%, 0 100%); } #full .xbox::before { background: rgb(243 237 228 / .5); clip-path: polygon(calc(100% - 2.5px) 0, 100% 0, 91% 100%, calc(91% - 2.5px) 100%); } #full.ly .xbox { visibility: visible; }
+  #full .xpeek p { font-size: min(40px, 2.3vw, 4.6vh); font-weight: 600; line-height: 1.22; -webkit-line-clamp: 5; } #full .xkeys { width: auto; justify-self: stretch; padding: 0 20px; } #full .xfoot { justify-content: space-between; padding: 0 24px 20px; } #full .xtrk { margin: 0 32px; } #full .xvol { right: auto; left: calc(var(--cv) + 24px); top: 26px; } #full #lyrics { grid-area: 1 / 2 / 2 / 3; padding: 0 28px 0 32px; margin-top: 90px; }
 }
 #full .ib.on, #full .xkeys .ib.on { color: color-mix(in oklab, var(--a) 40%, #f6f1ea); }
 @media (prefers-reduced-motion: reduce) { #full .xplay i { transition: none; } }
+@media (max-width: 999px) and (min-height: 701px) { #full .xline { flex-wrap: wrap; gap: 2px 12px; } #full .xwho { flex: 1 0 100%; font-size: 17px; color: #fbf6f0; } #full .xmix { min-height: 26px; font-size: 14.5px; } #full .xtime { margin-left: auto; font-size: 14.5px; } }
+@media (min-width: 1000px) and (max-width: 1440px) { #full .xvol { top: 76px; } }

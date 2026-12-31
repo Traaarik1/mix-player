@@ -23,7 +23,8 @@ function slab() { // название: семь ломтиков одного и
   const b = c?.part('stcut'); if (!b || !title) return; b.dataset.len = title.dataset.len || ''; b.replaceChildren(...Array.from({ length: 7 }, (_, i) => { const e = document.createElement('span'); e.className = 'st'; e.dataset.len = title.dataset.len || ''; e.textContent = title.textContent; e.style.clipPath = `inset(-20% ${(100 - (i + 1) * 100 / 7).toFixed(2)}% -20% ${(i * 100 / 7).toFixed(2)}%)`; return e; })); lines = [...b.children]; wake();
 }
 function keys() { icons = []; for (const s of c.$('#full').querySelectorAll('.skeys > button:not(.splay, .ib) svg')) { const p = document.createElement('span'); p.className = 'skcut'; for (let i = 0; i < 3; i++) { const k = s.cloneNode(true); k.style.clipPath = `inset(-20% ${[66, 34, -5][i]}% -20% ${[-5, 36, 68][i]}%)`; p.append(k); } s.after(p); icons.push([...p.children]); } }
-function bars(t) { const P = [...(t?.peaks || '45678765434567876543')].map(Number), n = Math.round(clamp(W / 8, 44, 120)), w = 1000 / n; let s = ''; for (let i = 0; i < n; i++) { const h = 24 + (P[Math.floor(i / n * P.length)] || 4) / 9 * 76; s += `<rect x='${(i * w).toFixed(1)}' y='${(100 - h).toFixed(1)}' width='${(w * .66).toFixed(1)}' height='${h.toFixed(1)}'/>`; } c.$('#full').style.setProperty('--slats', `url("data:image/svg+xml,${encodeURIComponent("<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1000 100' preserveAspectRatio='none'>" + s + '</svg>')}")`); }
+let barsW = 0;
+function bars(t) { barsW = W; const P = [...(t?.peaks || '45678765434567876543')].map(Number), n = Math.round(clamp(W / 8, 44, 120)), w = 1000 / n; let s = ''; for (let i = 0; i < n; i++) { const h = 24 + (P[Math.floor(i / n * P.length)] || 4) / 9 * 76; s += `<rect x='${(i * w).toFixed(1)}' y='${(100 - h).toFixed(1)}' width='${(w * .66).toFixed(1)}' height='${h.toFixed(1)}'/>`; } c.$('#full').style.setProperty('--slats', `url("data:image/svg+xml,${encodeURIComponent("<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1000 100' preserveAspectRatio='none'>" + s + '</svg>')}")`); }
 
 // ---------- картинка ----------
 export async function track(t) {
@@ -37,7 +38,7 @@ async function art(t) {
   if (t) { x.fillStyle = `hsl(${h} 60% 78%)`; x.font = '700 380px Onest, sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText([...(t.artist || t.title || '♪').trim()][0].toUpperCase(), S / 2, S / 2 + 20); }
   return p;
 }
-function size() { if (!box) return; const k = Math.min(1.5, devicePixelRatio || 1); W = box.clientWidth; H = box.clientHeight; if (!W || !H) return; cv.width = Math.round(W * k); cv.height = Math.round(H * k); g.setTransform(cv.width / W, 0, 0, cv.height / H, 0, 0); N = Math.round(clamp(W / 11, 35, 63) / 7) * 7; if (lev.length !== N) lev = Array(N).fill(0); draw(); wake(); }
+function size() { if (!box) return; const k = Math.min(1.5, devicePixelRatio || 1); W = box.clientWidth; H = box.clientHeight; if (!W || !H) return; cv.width = Math.round(W * k); cv.height = Math.round(H * k); g.setTransform(cv.width / W, 0, 0, cv.height / H, 0, 0); N = Math.round(clamp(W / 11, 35, 63) / 7) * 7; if (lev.length !== N) lev = Array(N).fill(0); if (barsW !== W) bars(c.engine.track); draw(); wake(); }
 
 // ---------- звук ----------
 let src = null;
@@ -52,8 +53,19 @@ function level(i) { // частоты слева направо, каждая о
   return Math.pow(clamp((m / 255 * (1 + .4 * i / N) - .42) / .55, 0, 1), 1.25);
 }
 
+// волна по обложке: соседние полосы тянутся вместе, а каждый удар баса пускает гребень слева направо
+let wv = [], crest = [], low = 0, hitAt = 0;
+function wave(t, dt, play) {
+  let b = 0; if (play) { const m = Math.ceil(170 * an.fftSize / c.engine.ctx.sampleRate); for (let j = 2; j < m; j++) b += (buf[j] / 255) ** 2 / (m - 2); }
+  if (play && b > .12 && b > low * 1.13 && t - hitAt > 260) { hitAt = t; crest.push({ t: 0, a: clamp(.28 + (b - low) * 2, .3, .6) }); if (crest.length > 4) crest.shift(); }
+  low += (b - low) * (1 - Math.pow(.93, dt / 16)); for (const q of crest) q.t += dt / 950; crest = crest.filter(q => q.t < 1.15);
+  for (let i = 0; i < N; i++) {
+    let s = 0, w = 0; for (let d = -3; d <= 3; d++) { const v = lev[i + d]; if (v == null) continue; const k = [1, .8, .45, .18][Math.abs(d)]; s += v * k; w += k; }
+    s = s / w * .75 + lev[i] * .25; for (const q of crest) { const x = (i / N - q.t) / .085; s += q.a * (1 - q.t * .75) * Math.exp(-x * x); } wv[i] = Math.min(1.1, s);
+  }
+}
 // ---------- рисуем ----------
-const busy = () => swap < 1 || Math.abs(eq - (eqOn ? 1 : 0)) > .003 || shown.some((v, i) => Math.abs(v - G[i]) > .03) || lev.some(v => v > .004);
+const busy = () => swap < 1 || Math.abs(eq - (eqOn ? 1 : 0)) > .003 || shown.some((v, i) => Math.abs(v - G[i]) > .03) || crest.length > 0 || lev.some(v => v > .004);
 function wake() { if (!raf && c && !document.hidden) { last = 0; raf = requestAnimationFrame(frame); } }
 document.addEventListener('visibilitychange', () => { if (c) wake(); });
 function frame(t) {
@@ -61,6 +73,7 @@ function frame(t) {
   const dt = last ? Math.min(50, t - last) : 16; last = t; const play = !c.engine.paused && !calm() && document.getElementById('full').classList.contains('open') && listen();
   const up = 1 - Math.pow(.82, dt / 16), dn = 1 - Math.pow(.93, dt / 16);
   for (let i = 0; i < N; i++) { const v = play ? level(i) : 0; lev[i] += (v - lev[i]) * (v > lev[i] ? up : dn); }
+  wave(t, dt, play); if (eqOn && !drag) { const q = c.eq(); if (q.some((v, i) => v !== G[i])) { G = q.slice(); words(); } } // звук поменяли в окне «Эквалайзер»
   swap = Math.min(1, swap + dt / 900); if (swap === 1) was = null;
   eq += ((eqOn ? 1 : 0) - eq) * (calm() ? 1 : 1 - Math.pow(.85, dt / 16)); shown = shown.map((v, i) => v + (G[i] - v) * (1 - Math.pow(.7, dt / 16)));
   draw(); if (play || busy()) raf = requestAnimationFrame(frame);
@@ -70,11 +83,11 @@ function draw() {
   const hb = Math.min(W, H * .8), S = pic.width, sh = S * hb / W, sy = (S - sh) / 2, keep = .36, room = H / hb; // нижняя треть картинки стоит на месте, тянется то, что выше
   for (let i = 0; i < N; i++) {
     const x0 = Math.round(i * W / N), x1 = Math.round((i + 1) * W / N), sx = i * S / N, sw = S / N, b = i * 7 / N | 0;
-    const live = 1 + lev[i] * .62, hand = 1 + shown[b] / 12 * .42, k = lerp(live, hand, eq), p = clamp(swap * 1.7 - i / N * .7, 0, 1), e = p < .5 ? 4 * p ** 3 : 1 - (2 - 2 * p) ** 3 / 2;
+    const live = 1 + (wv[i] || 0) * .62, hand = 1 + shown[b] / 12 * .42, k = lerp(live, hand, eq), p = clamp(swap * 1.7 - i / N * .7, 0, 1), e = p < .5 ? 4 * p ** 3 : 1 - (2 - 2 * p) ** 3 / 2;
     if (was && e < 1) col(was, x0, x1 - x0, sx, sw, sy, sh, hb, keep, k, -e * H * 1.02);
     if (!was || e > 0) col(pic, x0, x1 - x0, sx, sw, sy, sh, hb, keep, k, was ? (1 - e) * H * 1.02 : 0);
   }
-  if (eq < .99) { g.globalAlpha = 1 - eq; const w = W / N; for (let i = 0; i < N; i++) { const x0 = Math.round(i * W / N), hi = (i ? lev[i - 1] : 0) - lev[i], sh = clamp(.16 + hi * 1.1, .1, .62), q = g.createLinearGradient(x0, 0, x0 + w, 0); q.addColorStop(0, `rgb(0 0 0 / ${sh})`); q.addColorStop(.42, 'rgb(0 0 0 / 0)'); q.addColorStop(.8, 'rgb(255 255 255 / 0)'); q.addColorStop(1, `rgb(255 255 255 / ${clamp(.1 - hi * .3, .05, .26)})`); g.fillStyle = q; g.fillRect(x0, 0, w + 1, H); } g.globalAlpha = 1; }
+  if (eq < .99) { g.globalAlpha = 1 - eq; const w = W / N; for (let i = 0; i < N; i++) { const x0 = Math.round(i * W / N), hi = (i ? wv[i - 1] || 0 : 0) - (wv[i] || 0), sh = clamp(.16 + hi * 1.1, .1, .62), q = g.createLinearGradient(x0, 0, x0 + w, 0); q.addColorStop(0, `rgb(0 0 0 / ${sh})`); q.addColorStop(.42, 'rgb(0 0 0 / 0)'); q.addColorStop(.8, 'rgb(255 255 255 / 0)'); q.addColorStop(1, `rgb(255 255 255 / ${clamp(.1 - hi * .3, .05, .26)})`); g.fillStyle = q; g.fillRect(x0, 0, w + 1, H); } g.globalAlpha = 1; }
   // тонкие разрезы
   g.fillStyle = `rgb(0 0 0 / ${.2 * (1 - eq)})`; if (eq < .99) for (let i = 1; i < N; i++) if (i % (N / 7)) g.fillRect(Math.round(i * W / N), 0, 1, H);
   g.fillStyle = 'rgb(0 0 0 / .3)'; for (let i = 1; i < 7; i++) g.fillRect(Math.round(i * W / 7), 0, 1, H);

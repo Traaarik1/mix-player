@@ -34,7 +34,7 @@ export async function track(t) {
   if (act) act = null; drag = null; mend = null;
   if (!pic || !t || id === was || calm()) { pic = next; picId = id; need = true; return wake(); } // та же песня с новой обложкой: резать нечего
   picId = id; const a = (Math.random() * .7 + .15) * (Math.random() < .5 ? 1 : -1), m = [W * (.42 + Math.random() * .16), H * (.4 + Math.random() * .2)];
-  start(m, [Math.cos(a), Math.sin(a)], { id, under: next, sure: true, hold: auto && !c.engine.paused, slow: auto ? 2.1 : 1 });
+  start(m, [Math.cos(a), Math.sin(a)], { id, name: nameOf(t), under: next, sure: true, hold: auto && !c.engine.paused, slow: auto ? 2.1 : 1 });
 }
 // следующая и прежняя песни ждут наготове, чтобы под разрезом сразу была картинка
 function warm() { for (const t of [c.after?.(), c.before?.()]) if (t) art(t).catch(() => {}); }
@@ -48,18 +48,18 @@ function move(e) {
   if (!drag || e.pointerId !== drag.pid) return; const p = at(e), dx = p[0] - drag.from[0], dy = p[1] - drag.from[1], l = Math.hypot(dx, dy); drag.to = p;
   if (!drag.live || l < 70) { if (l < 10) return; const go = dx > Math.abs(dy) * .8 ? 'prev' : 'next', t = go === 'next' ? c.after?.() : c.before?.();
     if (drag.live && go === drag.go) { drag.l = l; return wake(); } // сторону уточняем, пока палец рядом: по дуге он сначала уходит вниз
-    if (!t) { drag = null; return; } drag.live = true; drag.go = go; drag.id = t.id; box.setPointerCapture(e.pointerId); mend = null; const d = drag; art(t).then(x => { d.under = x; wake(); }); }
+    if (!t) { drag = null; return; } drag.live = true; drag.go = go; drag.id = t.id; drag.name = nameOf(t); box.setPointerCapture(e.pointerId); mend = null; const d = drag; art(t).then(x => { d.under = x; wake(); }); }
   drag.l = l; wake();
 }
 function drop(e, cancel) {
   const d = drag; if (!d || e.pointerId !== d.pid) return; drag = null;
   if (!d.live) { if (!cancel) { const n = performance.now(); if (n - tap < 340) { tap = 0; c.like(box); } else tap = n; } return; }
   const now2 = d.go === 'next' ? c.after?.() : c.before?.(); // очередь могла поменяться, пока вели разрез
-  if (now2 && now2.id !== d.id) { d.id = now2.id; art(now2).then(x => { if (act?.id === now2.id) { act.under = x; wake(); } }); }
+  if (now2 && now2.id !== d.id) { d.id = now2.id; d.name = nameOf(now2); art(now2).then(x => { if (act?.id === now2.id) { act.under = x; wake(); } }); }
   const v = d.l / Math.max(30, performance.now() - d.t), far = d.l > Math.min(W, H) * .32 || (v > .55 && d.l > 46);
   if (cancel || !far || !d.under) { mend = { ...d, t: 0 }; return wake(); }
   if (calm()) { c[d.go](); return; }
-  const u = [(d.to[0] - d.from[0]) / d.l, (d.to[1] - d.from[1]) / d.l]; start(d.to, u, { id: d.id, under: d.under, tip: d.to, w: d.w, sure: d.id === picId, slow: 1 });
+  const u = [(d.to[0] - d.from[0]) / d.l, (d.to[1] - d.from[1]) / d.l]; start(d.to, u, { id: d.id, name: d.name, under: d.under, tip: d.to, w: d.w, sure: d.id === picId, slow: 1 });
   const a = act, back = () => { if (c && act === a && !a.sure) { act = null; need = true; wake(); } }, r = c[d.go]();
   clearTimeout(wait); if (!r) { wait = setTimeout(back, 60); return; } r.then(() => setTimeout(back, 300), back); wait = setTimeout(back, 6000); // песня так и не сменилась: возвращаем обложку
 }
@@ -76,18 +76,28 @@ function beat() {
 function wake() { if (!raf && c) { last = 0; raf = requestAnimationFrame(frame); } }
 function frame(now) {
   raf = 0; if (!c) return; const dt = last ? Math.min(40, now - last) : 16; last = now;
-  if (drag?.live) { const w = clamp(drag.l * .075, 0, 24); drag.w += (w - drag.w) * .35; }
+  if (drag?.live) { const w = clamp(drag.l * .085, 0, 32); drag.w += (w - drag.w) * .35; }
   if (mend) { mend.t += dt / 260; if (mend.t >= 1) { mend = null; need = true; } }
   if (act) { if (act.hold) { if (beat()) { act.hold = false; } } else act.t += dt / act.slow; if (act.t > RUN * (1 - act.d0) + PART) { if (act.sure) { pic = act.under; act = null; need = true; } } }
   draw(); if (drag?.live || mend || act || need) raf = requestAnimationFrame(frame); need = false;
 }
 const RUN = 190, PART = 680;
 function cover(p, dim = 0, z = 1) { const s = Math.max(W, H) * z; g.drawImage(p, (W - s) / 2, (H - s) / 2, s, s); if (dim > .004) { g.fillStyle = `rgb(0 0 0 / ${dim.toFixed(3)})`; g.fillRect(-9, -9, W + 18, H + 18); } }
+const nameOf = t => t ? [t.title || '', t.artist || ''] : null;
+// название песни, которая откроется: лежит вдоль разреза, под половинками обложки
+function words(A, B, name, at, a) {
+  if (!name || a < .01) return; let an = Math.atan2(B[1] - A[1], B[0] - A[0]); const flip = Math.abs(an) > Math.PI / 2 + .01; if (flip) an += Math.PI;
+  const len = Math.hypot(B[0] - A[0], B[1] - A[1]); g.save(); g.globalAlpha = a; g.fillStyle = '#fbf6f0'; g.shadowColor = 'rgb(0 0 0 / .55)'; g.shadowBlur = 14; g.textBaseline = 'middle';
+  if (at === 'slit') { g.translate(...A); g.rotate(an); g.textAlign = flip ? 'right' : 'left'; g.font = '700 24px Onest, sans-serif'; g.fillText(name.filter(Boolean).join(' · '), (flip ? -1 : 1) * Math.min(26, len * .1), 1); }
+  else { const fit = (s, w, px) => { g.font = `${w} ${px}px Onest, sans-serif`; const m = g.measureText(s).width, k = Math.min(1, len * .74 / (m || 1)); g.font = `${w} ${px * k}px Onest, sans-serif`; return px * k; }, big = clamp(W * .1, 28, 72);
+    g.translate((A[0] + B[0]) / 2, (A[1] + B[1]) / 2); g.rotate(an); g.textAlign = 'center'; const h = fit(name[0], 800, big); g.fillText(name[0], 0, -h * .18); fit(name[1], 600, big * .46); g.fillText(name[1], 0, h * .62); }
+  g.restore();
+}
 function wedge(A, B, n, w) { const m = [(A[0] + B[0]) / 2, (A[1] + B[1]) / 2]; const P = new Path2D(); P.moveTo(A[0] + n[0] * w, A[1] + n[1] * w); P.quadraticCurveTo(m[0] + n[0] * w * .7, m[1] + n[1] * w * .7, B[0], B[1]); P.quadraticCurveTo(m[0] - n[0] * w * .7, m[1] - n[1] * w * .7, A[0] - n[0] * w, A[1] - n[1] * w); return P; }
 // щель: под ней следующая обложка, по краям тень и светлый срез
-function slit(A, B, w, under) {
+function slit(A, B, w, under, name) {
   const l = Math.hypot(B[0] - A[0], B[1] - A[1]) || 1, n = [-(B[1] - A[1]) / l, (B[0] - A[0]) / l], P = wedge(A, B, n, w); if (w < .2) return;
-  g.save(); const area = new Path2D(P); area.closePath(); g.clip(area); if (under) cover(under, .18, 1.03); else { g.fillStyle = '#0b0908'; g.fillRect(0, 0, W, H); }
+  g.save(); const area = new Path2D(P); area.closePath(); g.clip(area); if (under) { cover(under, .42, 1.12); words(A, B, name, 'slit', 1); } else { g.fillStyle = '#0b0908'; g.fillRect(0, 0, W, H); }
   for (const [k, a] of [[18, .1], [11, .16], [6, .24], [3, .3]]) { g.lineWidth = Math.min(k, w * 1.2); g.strokeStyle = `rgb(0 0 0 / ${a})`; g.stroke(P); } g.restore();
   g.lineWidth = 1.3; g.strokeStyle = 'rgb(255 250 242 / .82)'; g.stroke(P);
 }
@@ -95,9 +105,9 @@ function draw() {
   if (!g || !W || !pic) return; g.clearRect(0, 0, W, H);
   if (act && !act.hold) {
     const { A, B, n, u } = act, run = RUN * (1 - act.d0), k = run ? clamp(act.t / run, 0, 1) : 1, full = Math.hypot(B[0] - A[0], B[1] - A[1]);
-    if (k < 1) { const p = act.d0 + (1 - act.d0) * k, T = [A[0] + (B[0] - A[0]) * p, A[1] + (B[1] - A[1]) * p]; cover(pic); slit(A, T, Math.max(act.w, full * p * .02), act.under); return; }
+    if (k < 1) { const p = act.d0 + (1 - act.d0) * k, T = [A[0] + (B[0] - A[0]) * p, A[1] + (B[1] - A[1]) * p]; cover(pic); slit(A, T, Math.max(act.w, full * p * .02), act.under, act.name); return; }
     const q = clamp((act.t - run) / PART, 0, 1), e = q < .16 ? q * .32 : .0512 + Math.pow((q - .16) / .84, 2.1) * .9488, far = Math.hypot(W, H) * .78, o = 5 + e * far, rot = .012 + e * .16;
-    cover(act.under, .34 * (1 - Math.min(1, q * 1.25)), 1.03 - .03 * q); const m = [(A[0] + B[0]) / 2, (A[1] + B[1]) / 2], L = 3000;
+    cover(act.under, .42 * (1 - Math.min(1, q * 1.1)), 1.12 - .12 * (1 - (1 - q) ** 3)); words(A, B, act.name, 'open', 1 - clamp((q - .62) / .38, 0, 1)); const m = [(A[0] + B[0]) / 2, (A[1] + B[1]) / 2], L = 3000;
     for (const s of [1, -1]) {
       g.save(); g.translate(m[0] + n[0] * o * s, m[1] + n[1] * o * s); g.rotate(rot * s); g.transform(u[0], u[1], n[0], n[1], 0, 0); // теперь x идёт вдоль разреза, y поперёк
       const d = 16 + e * 70, sh = g.createLinearGradient(0, 0, 0, -s * d); sh.addColorStop(0, `rgb(0 0 0 / ${.62 - e * .3})`); sh.addColorStop(.35, `rgb(0 0 0 / ${.26 - e * .12})`); sh.addColorStop(1, 'rgb(0 0 0 / 0)'); g.fillStyle = sh; g.fillRect(-L, s > 0 ? -d : 0, L * 2, d);
@@ -108,5 +118,5 @@ function draw() {
     return;
   }
   cover(pic); const d = drag?.live ? drag : mend; if (!d) return;
-  const back = d === mend ? 1 - Math.pow(mend.t, .7) : 1, l = d.l || 1, u = [(d.to[0] - d.from[0]) / l, (d.to[1] - d.from[1]) / l], A = edge(d.from, u, -1); slit(A, [A[0] + (d.to[0] - A[0]) * (.4 + .6 * back), A[1] + (d.to[1] - A[1]) * (.4 + .6 * back)], d.w * back, d.under);
+  const back = d === mend ? 1 - Math.pow(mend.t, .7) : 1, l = d.l || 1, u = [(d.to[0] - d.from[0]) / l, (d.to[1] - d.from[1]) / l], A = edge(d.from, u, -1); slit(A, [A[0] + (d.to[0] - A[0]) * (.4 + .6 * back), A[1] + (d.to[1] - A[1]) * (.4 + .6 * back)], d.w * back, d.under, d.name);
 }

@@ -192,6 +192,7 @@ function want(n) { for (const k of n ? fontsOf(n) : []) { if (ready.has(k) || Da
 function stand(n, ws, prev) { if (has(n)) return n; const m = Math.max(...ws.map(x => x.w.length)), [e, s] = MOOD[n], can = NAMES.filter(x => x !== prev && has(x) && S[x].ok(ws.length, m, ws)); return can.sort((a, b) => Math.abs(MOOD[a][0] - e) + Math.abs(MOOD[a][1] - s) - Math.abs(MOOD[b][0] - e) - Math.abs(MOOD[b][1] - s))[0] || 'echo'; } // эти раскладки умеют меняться цветами с фоном
 
 let shown = '', loud = false, c, box, head, live = -9, sceneOf = [], mode = '', anims = [], tone = null, trackId = null, ro = null, drag = null, look = 0, mini = '', loadKey = '';
+let sung = [], loudRaf = 0, an = null, src = null, buf = null, top = .05, big = 0, word = null, room = 1;
 // режим «меньше движения» и облегчённый: без видов, где едет вся строка
 const MOVING = new Set(['camera', 'marquee', 'spiral', 'wallpaper', 'focus', 'train', 'carriage', 'parallax', 'tower']);
 const root = document.documentElement, calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches || document.body.classList.contains('lite');
@@ -228,14 +229,28 @@ function draw(ws, sc, state, prev = '') { // state: 'on' поётся, 'pre' е�
   el.innerHTML = P.map(p => { const kk = p.k || k, t = esc(p.t || up(kk, ws[p.i].w)), st = `left:${p.x.toFixed(1)}px;top:${p.y.toFixed(1)}px;font:${font(kk, p.fs.toFixed(2)).replace(/"/g, "'")};${p.sx && Math.abs(p.sx - 1) > .01 ? `--sx:${p.sx.toFixed(4)};` : ''}${p.rot ? `--ro:${p.rot}deg;` : ''}${p.bh ? `width:${p.w.toFixed(1)}px;height:${p.bh.toFixed(1)}px;` : ''}--n:${p.i}`;
     return p.ghost ? `<span class="kw kghost" aria-hidden="true" style="${st}">${t}</span>` : `<span class="kw${s.box ? ' kbox' : ''} ${p.cls || ''}" data-i="${p.i}" data-a="${p.a ?? 0}" data-b="${p.b ?? 1}" style="${st}"><i>${t}</i><i class="kfill" aria-hidden="true">${t}</i></span>`; }).join('');
   for (const o of box.querySelectorAll('.kscene')) { if (calm() || o.classList.contains('kout')) o.remove(); else { o.classList.add('kout'); setTimeout(() => o.remove(), 220); } }
-  c.$('#full').classList.toggle('kinv', !!sc.inv); box.append(el); if (W >= 620 && !s.extra && !s.rot && !MOVING.has(sc.n)) grow(el, W, H); if (!calm() && state !== 'pre') el.classList.add('kin'); anims = [];
+  c.$('#full').classList.toggle('kinv', !!sc.inv); box.append(el); if (W >= 620 && !s.extra && !s.rot && !MOVING.has(sc.n)) grow(el, W, H); if (!calm() && state !== 'pre') el.classList.add('kin'); anims = []; sung = []; word = null;
   const more = s.extra?.(el, P, ws, { W, H, on: state === 'on', prev }) || [];
   if (state !== 'on') { if (state === 'title') el.classList.add('kall'); return; }
   const t0 = ws[0].t; // одна шкала на строку: у ещё не спетых слов задержка, отрицательное время play() сбросил бы в начало
   const all = ws.at(-1).t - t0 + ws.at(-1).d * .92; for (const [e, kf] of more) { let o = 0; for (const k of kf) if (k.offset != null) o = k.offset = Math.min(1, Math.max(o, k.offset)); const a = e.animate(kf, { duration: all * 1000, fill: 'both' }); a.pause(); anims.push([a, t0, all * 1000]); }
-  if (!s.nofill) for (const b of el.querySelectorAll('.kw[data-i]')) { const o = ws[+b.dataset.i], A = +b.dataset.a, x = { t: o.t + o.d * .92 * A, d: o.d * (+b.dataset.b - A) }; const [kf, max = 9, ease = 'linear'] = ACT[calm() ? 'wipe' : s.act || 'wipe']([...b.textContent].length / 2, b.classList.contains('kbox')), dd = Math.min(x.d * .92, max); const a = b.querySelector('.kfill').animate(kf, { delay: (x.t - t0) * 1000, duration: dd * 1000, easing: ease, fill: 'both' }); a.pause(); anims.push([a, t0, (x.t - t0 + dd) * 1000]); }
+  if (!s.nofill) for (const b of el.querySelectorAll('.kw[data-i]')) { const o = ws[+b.dataset.i], A = +b.dataset.a, x = { t: o.t + o.d * .92 * A, d: o.d * (+b.dataset.b - A) }; const [kf, max = 9, ease = 'linear'] = ACT[calm() ? 'wipe' : s.act || 'wipe']([...b.textContent].length / 2, b.classList.contains('kbox')), dd = Math.min(x.d * .92, max); const a = b.querySelector('.kfill').animate(kf, { delay: (x.t - t0) * 1000, duration: dd * 1000, easing: ease, fill: 'both' }); a.pause(); anims.push([a, t0, (x.t - t0 + dd) * 1000]); if (state === 'on' && !A && +b.dataset.b === 1) sung.push([b, x.t, x.t + x.d]); }
 }
 function sync(pos) { const run = document.body.classList.contains('playing') && !drag, sp = c.speed(); for (const [a, t, end] of anims) { const want = clamp((pos - t) * 1000, 0, end); if (Math.abs((a.currentTime ?? -1e9) - want) > 160 || !run || want === end) a.currentTime = want; if (a.playbackRate !== sp) a.playbackRate = sp; if (run && want < end) { if (a.playState !== 'running') a.play(); } else if (a.playState === 'running') a.pause(); } }
+// чем громче песня в этот миг, тем крупнее слово, которое сейчас поют
+function swell() {
+  loudRaf = 0; if (!box || calm() || !sung.length || !document.body.classList.contains('playing')) return ease(); const e = c.engine;
+  if (!an && e.ctx && e.bus) { an = e.ctx.createAnalyser(); an.fftSize = 1024; src = e.bus; src.connect(an); buf = new Float32Array(1024); }
+  if (an) {
+    an.getFloatTimeDomainData(buf); let s = 0; for (let i = 0; i < 1024; i += 2) s += buf[i] * buf[i]; s = Math.sqrt(s / 512); top = Math.max(s, top * .9995, .02);
+    const want = clamp((s / top - .4) / .5, 0, 1); big += (want - big) * (want > big ? .3 : .09);
+    const p = e.position, now = drag ? null : sung.find(([, a, b]) => p >= a - .03 && p < b)?.[0] || null;
+    if (now !== word) { ease(); word = now; if (word) { const r = word.getBoundingClientRect(), o = box.getBoundingClientRect(); room = clamp(1 + 2 * Math.min(r.left - o.left, o.right - r.right) / (r.width || 1), 1.05, 1.16); word.style.transition = 'none'; word.style.zIndex = 2; word.style.willChange = 'transform'; } }
+    if (word) word.style.transform = `translate(50%, 50%) scale(${(1 + (room - 1) * big).toFixed(4)}) translate(-50%, -50%)`;
+  }
+  loudRaf = requestAnimationFrame(swell);
+}
+function ease() { if (!word) return; const w = word; word = null; w.style.transition = 'transform .35s cubic-bezier(.2, .8, .3, 1)'; w.style.transform = 'translate(50%, 50%) scale(1) translate(-50%, -50%)'; w.style.zIndex = w.style.willChange = ''; }
 function title() { const t = c.engine.track; if (!t) return; const key = 'title' + t.id + t.title; if (mode === key) return; mode = key; live = -9; const ws = (t.title || 'Без названия').split(/\s+/).filter(Boolean).slice(0, 9).map((w, i) => ({ w, t: i, d: 1 })), r = seed(t.id + 't');
   const can = ['hold', 'slabs', 'board', 'swing', 'note', 'echo'].filter(n => (want(n), has(n)) && S[n].ok(ws.length, 1, ws)); draw(ws, { n: can[Math.floor(r() * can.length)] || 'hold' }, 'title'); c.part('kprev').textContent = ''; }
 // почему вместо строчек стоит название
@@ -258,7 +273,7 @@ export function tick(pos, dur, force) {
     const same = mode === i + 'pre' && !pre; mode = m; live = i; for (let q = i; q < i + 6; q++) want(sceneOf[q]?.n); draw(wordsOf(L, i), sceneOf[i], pre ? 'pre' : 'on', near(L, i, -1)); if (same) box.lastElementChild?.classList.remove('kin');
     c.part('kprev').textContent = near(L, i, -1); c.part('knxt').textContent = near(L, i, 1);
   }
-  sync(pos);
+  sync(pos); if (!loudRaf && sung.length && document.body.classList.contains('playing') && !calm()) loudRaf = requestAnimationFrame(swell);
 }
 export function state() { if (box && c.engine.track && !drag) tick(c.engine.position, c.engine.duration); }
 function paintTone(q) {
@@ -325,6 +340,7 @@ export function on(ctx) {
   const st = document.getElementById('skinCss'), mine = box; new Promise(f => { if (!st || st.sheet) f(); else { st.addEventListener('load', f, { once: true }); st.addEventListener('error', f, { once: true }); } }).then(() => Promise.all([...ready].map(k => document.fonts.load(font(k, 40), 'АаAañ').catch(() => {})))).then(() => { if (box !== mine) return; cx = document.createElement('canvas').getContext('2d'); /* старый холст помнит запасной шрифт */ if (c.engine.track) { mode = ''; tick(c.engine.position, c.engine.duration, true); } });
 }
 export function off() {
+  cancelAnimationFrame(loudRaf); loudRaf = 0; try { an && src?.disconnect(an); } catch {} an = src = word = null; sung = [];
   ro?.disconnect(); closeList(); if (drag && c) { drag = null; c.commit(null); } setMini(''); c?.$('#full')?.classList.remove('kinv', 'kempty', 'kwoven'); clearTimeout(clothT); cloth?.forEach(e => e.remove()); pic?.close?.(); cloth = pic = pair = null; picOf = clothKey = ''; box = null; ro = null; anims = []; look++;
   for (const k of ['--kb', '--ki', '--kd', '--kd2', '--kl']) root.style.removeProperty(k);
 }
