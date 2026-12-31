@@ -1506,6 +1506,12 @@ async function playId(id, fade = 0, quiet = false) {
   try { await engine.play(t, { fade }); return true; }
   catch (e) { if (quiet) { console.warn('skip', t.title, e?.message || e); return false; } engine.settle(); toast(t.source === 'preview' ? 'Превью не загрузилось, проверь интернет' : t.downloaded ? 'Не получилось открыть этот файл' : 'Трек ещё не скачан, а Telegram сейчас недоступен'); console.error(e); return false; }
 }
+// «Свести сейчас»: переход на следующую песню начинается сразу, не дожидаясь конца этой
+function mixNow() {
+  if (engine.xf) { engine.xfDone(); return; } if (engine.mix) return; const id = curId && neighbour(curId, 1);
+  if (engine.paused || !id || id === curId) { toast(engine.paused ? 'Включи песню, и сведёшь её со следующей' : 'Пока не с чем сводить'); return; }
+  playId(id, Math.max(3, settings.cf || 6)).then(ok => { if (!ok) next(); });
+}
 const SKIP_MAX = 300; // без связи недоступные треки отсеиваются мгновенно, поэтому можно дойти до скачанного далеко по списку
 async function playFromView(id) {
   waveMode = false; buildQueue(id); if (document.body.classList.contains('pmob')) $('#full').classList.add('open');
@@ -4303,6 +4309,10 @@ document.addEventListener('click', async e => {
   else if (a === 'nowCard') shareSong(engine.track);
   else if (a === 'yearCard') openYear();
   else if (a?.startsWith('yearCard:')) openYear(+a.slice(9));
+  else if (a === 'mixNow') mixNow();
+  else if (a === 'mixTrim') { settings.trim = !settings.trim; engine.setTrim(settings.trim); engine.refreshNext(); saveSettings(); }
+  else if (a === 'mixNorm') { settings.norm = settings.norm === false; engine.setNorm(settings.norm); saveSettings(); }
+  else if (a?.startsWith('eqp:')) { const p = a.slice(4); if (EQ_PRESETS[p]) { settings.eq = EQ_PRESETS[p].slice(); settings.eqPreset = p; engine.setEq(settings.eq); saveSettings(); } }
   else if (a?.startsWith('speed:')) { settings.speed = +a.slice(6); engine.setSpeed(settings.speed); saveSettings(); toast(settings.speed === 1 ? 'Обычная скорость' : settings.speed > 1 ? 'Speed up' : 'Slowed'); layer.querySelectorAll('[data-act^="speed:"]').forEach(b => b.classList.toggle('on', +b.dataset.act.slice(6) === settings.speed)); paintMixChip?.(); }
   else if (a === 'syncNow') { cloud ? cloud.push().then(r => { toast(r?.ok === false ? 'Синхронизация не удалась: ' + (r.error || 'нет связи') : 'Синхронизировано'); if (view === 'settings') render(); }) : (initCloud().then(() => cloud?.push()).catch(() => toast('Сначала подключи Telegram'))); }
   else if (a === 'collab') openCollab();
@@ -4584,6 +4594,8 @@ setSkinCtx({ engine, coverHTML, hydrateIn,
   commit: p => seekFrom(p),
   // ручки «Вертушки» и полосы «Среза»: тот же эквалайзер и та же скорость, что в окнах «Эквалайзер» и «Переход»
   eq: () => settings.eq.slice(), setEq: g => { settings.eq = g.slice(); settings.eqPreset = g.some(v => v) ? '' : 'Ровно'; engine.setEq(settings.eq); saveSettings(); },
+  // пульт «Вертушки»
+  mixer: () => ({ cf: settings.cf, trim: !!settings.trim, norm: settings.norm !== false, eq: Object.keys(EQ_PRESETS).find(n => EQ_PRESETS[n].join() === settings.eq.join()) || '' }), setCf: v => { settings.cf = v; engine.setCrossfade(v); saveSettings(); paintMixChip?.(); }, say: s => toast(s),
   after: () => { const n = engine.nextTrack || (curId && getT(neighbour(curId, 1))); return n && n.id !== curId ? n : null; }, before: () => engine.position > 3 ? engine.track : getT(backStack.at(-1) || (curId && neighbour(curId, -1))) || engine.track, // для «Разреза»
   art: async t => (t.cover ? await coverUrl(t.id).catch(() => '') : t.art) || '', hue: t => toneFor(t)[0], word: s => settings.lang === 'en' ? tr(s) : s, // для «Среза»
   close: () => closeFull(),
@@ -4950,7 +4962,7 @@ void main(){
 // Нажатие в любое свободное место плеера — пауза, ещё одно — дальше. Кнопки, перемотка, ручки, свайпы и удержание работают как раньше.
 // Там, где двойное нажатие ставит лайк, ждём треть секунды: вдруг это лайк
 (() => {
-  const full = $('#full'), BUSY = 'button, a, input, select, textarea, label, #lyrics, #lyPeek, #fNext, #vol, [data-view], [data-seek], [data-act], .prog, .pwave, .track, .fnext, .fullgrab, .vk, .vfade, .dialog, .klist, [role=button], [role=slider]', LIKE = '#stack, .vdeck, .kstage, .sbox, .xbox';
+  const full = $('#full'), BUSY = 'button, a, input, select, textarea, label, #lyrics, #lyPeek, #fNext, #vol, [data-view], [data-seek], [data-act], .prog, .pwave, .track, .fnext, .fullgrab, .vk, .vfade, .vpult, .dialog, .klist, [role=button], [role=slider]', LIKE = '#stack, .vdeck, .kstage, .sbox, .xbox';
   let d = null, wait = 0;
   full.addEventListener('pointerdown', e => {
     const again = wait; clearTimeout(wait); wait = 0;

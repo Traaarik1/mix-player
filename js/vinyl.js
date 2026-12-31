@@ -3,6 +3,7 @@
 import { fitRound } from './fit.js';
 import { paintLater, shade, lin, hexLin } from './scene.js';
 import * as ctl from './vctl.js';
+import * as pult from './pult.js';
 import { mainColor, pairOf, fallback, seen, css, colorOf } from './tone.js';
 const R_OUT = .955, LAB = .3, R_IN = LAB + .055;   // всё в долях радиуса пластинки
 let PX, PY, L, D, TO_C, REST; const DEG = 180 / Math.PI;
@@ -45,15 +46,15 @@ let gearKey = '', gearN = 0, dressed = null; const LAMP = [-1.12, .66];
 function gear(dress) {
   if (!deck || !size) return; const full = c.$('#full'), W = full.clientWidth, H = full.clientHeight; if (!pad.offsetWidth || !pad.getClientRects().length) return; const wide = matchMedia('(min-width: 1000px)').matches, o = full.getBoundingClientRect(); if (!W || !H) return;
   if (dress && scene.dataset.ok) dressed = dress; else if (dress) dress();
-  const k = [W, H, Math.round(size), tone?.h | 0, tone?.s?.toFixed(2), ...['.vamp', '.vspks', '.vbar'].flatMap(x => { const r = c.$('#full').querySelector(x)?.getBoundingClientRect(); return r ? [r.left | 0, r.top | 0, r.width | 0] : []; }), pad.getBoundingClientRect().left | 0].join(); if (k === gearKey) { if (dress && !gearBusy) { dress(); dressed = null; } return true; } gearKey = k;
+  const k = [W, H, Math.round(size), tone?.h | 0, tone?.s?.toFixed(2), ...['.vamp', '.vspks', '.vbar', '.vpult', '.vpnow'].flatMap(x => { const r = c.$('#full').querySelector(x)?.getBoundingClientRect(); return r ? [r.left | 0, r.top | 0, r.width | 0] : []; }), pad.getBoundingClientRect().left | 0].join(); if (k === gearKey) { if (dress && !gearBusy) { dress(); dressed = null; } return true; } gearKey = k;
   const at = e => { const r = e?.getBoundingClientRect(); return r && r.width ? [r.left - o.left + r.width / 2, r.top - o.top + r.height / 2, r.width / 2, r.height / 2] : null; };
   const pd = at(pad), rel = b => b ? [(b[0] - pd[0]) / size, (b[1] - pd[1]) / size, b[2] / size, b[3] / size] : [0, 0, 0, 0], drv = [], sp = [...full.querySelectorAll('.vspk')].map(at).filter(Boolean).map(rel);
   for (const [x, y, w, h] of sp) { const r = w * .8, t = w * .4, two = h / w > 2.5, gap = (h * 2 - w * .95 - t * 2 - r * (two ? 4 : 2)) / (two ? 4 : 3); let q = y - h + gap + t; drv.push(x, q, t, 1); q += t + gap + r; drv.push(x, q, r, 0); if (two) drv.push(x, q + r * 2 + gap, r, 0); }
   const b = at(full.querySelector('.vbar')); const grl = [0, 0, 0, 0]; if (b && !wide) { const [x, y, w, h] = rel(b), r = h * .8; for (const e of [-1, 1]) drv.push(x + e * (w - r - 14 / size), y, r, 0);  }
-  const A = rel(at(full.querySelector('.vamp'))), kn = [], vus = [...full.querySelectorAll('.vvu')].map(at).filter(Boolean).flatMap(rel); for (const e of full.querySelectorAll('.vk')) { const q = at(e); if (q) { const z = rel(q); kn.push(z[0], z[1], z[2], wide ? .14 : 0); } } while (kn.length < 16) kn.push(0); while (vus.length < 8) vus.push(0);
+  const A = rel(at(full.querySelector('.vamp'))), kn = [], vus = [...full.querySelectorAll('.vvu')].map(at).filter(Boolean).flatMap(rel); for (const e of full.querySelectorAll('.vk')) { const q = at(e); if (q) { const z = rel(q); kn.push(z[0], z[1], z[2], wide ? .14 : 0); } } while (kn.length < 20) kn.push(0); const pan = rel(at(full.querySelector('.vpult'))), pads = [...full.querySelectorAll('.vpult .vpd')].map(at).filter(Boolean).slice(0, 7).flatMap(rel); while (pads.length < 28) pads.push(0); while (vus.length < 8) vus.push(0);
   const cones = []; for (let i = 0; i < drv.length; i += 4) cones.push(drv.slice(i, i + 4));
   while (drv.length < 24) drv.push(0); while (sp.length < 2) sp.push([0, 0, 0, 0]);
-  const U = { R: size, kind: 0, L, wide: wide ? 1 : 0, pv: [PX, PY], body: rel(at(deck.querySelector('.vbody'))), 'kn[0]': kn, amp: A, 'vu[0]': vus, btn: rel(at(full.querySelector('.vstart'))), lamp: LAMP, ex: -1, lit: 0, slot: rel(at(full.querySelector('.vfade i'))), 'spk[0]': sp.flat(), 'drv[0]': drv, grl, ...inks() };
+  const U = { R: size, kind: 0, L, wide: wide ? 1 : 0, pv: [PX, PY], body: rel(at(deck.querySelector('.vbody'))), 'kn[0]': kn, amp: A, 'vu[0]': vus, btn: rel(at(full.querySelector('.vstart'))), lamp: LAMP, ex: -1, lit: 0, slot: rel(at(full.querySelector('.vfade i'))), pan, 'pad[0]': pads, xfs: rel(at(full.querySelector('.vxf i'))), 'spk[0]': sp.flat(), 'drv[0]': drv, grl, ...inks() };
   const my = ++gearN, live = () => my === gearN && !!deck, jobs = [], next = document.createElement('canvas'); next.className = 'vscene'; gearBusy = true;
   const later = (x, u) => { jobs.push(paintLater(x, u, live)); return x; };
   later(next, { ...U, w: W, h: H, off: [pd[0], pd[1]] });
@@ -61,12 +62,13 @@ function gear(dress) {
   const patch = (x, y, r, more) => { const e = document.createElement('canvas'), q = Math.ceil(r * size), X = Math.floor(pd[0] + x * size) - q, Y = Math.floor(pd[1] + y * size) - q; e.className = 'vpatch'; Object.assign(e.style, { left: X + 'px', top: Y + 'px', width: q * 2 + 'px', height: q * 2 + 'px' }); return later(e, { ...U, ...more, w: q * 2, h: q * 2, off: [pd[0] - X, pd[1] - Y] }); };
   const mv = cones.map(q => { const e = patch(q[0], q[1], q[2] * .885, { ex: 1 }); e.classList.add('vconeup'); return [e, q[3]]; }); let lampE = null; if (wide) { lampE = patch(LAMP[0] + .13, LAMP[1] - .06, .5, { lit: 1 }); lampE.classList.add('vlampon'); }
   const gp = full.querySelector('.vgrip'); let grip = () => {}; if (gp && wide) { const gw = Math.ceil(size * .2), gh = Math.ceil(size * .14), [a, b] = gp.querySelectorAll('canvas'); const x2 = later(document.createElement('canvas'), { ...U, kind: 5, w: gw, h: gh, off: [gw / 2, gh / 2] }); grip = () => { for (const x of [a, b]) Object.assign(x.style, { width: gw + 'px', height: gh + 'px', left: -gw / 2 + 'px', top: -gh / 2 + 'px' }); copy(x2, b); shade(b, a, size * .012); }; }
+  const g2 = full.querySelector('.vgrip2'); let grip2 = () => {}; if (g2?.getClientRects().length) { const gw = Math.ceil(size * .17), gh = Math.ceil(size * .24), [a, b] = g2.querySelectorAll('canvas'), x2 = later(document.createElement('canvas'), { ...U, kind: 6, w: gw, h: gh, off: [gw / 2, gh / 2] }); grip2 = () => { for (const x of [a, b]) Object.assign(x.style, { width: gw + 'px', height: gh + 'px', left: -gw / 2 + 'px', top: -gh / 2 + 'px' }); copy(x2, b); shade(b, a, size * .012); }; }
   const aw = size * .6, ah = size * (L + .5), arm2 = later(document.createElement('canvas'), { w: aw, h: ah, off: [aw / 2, size * .36], R: size, kind: 2, L, wide: 0, ...inks() }), up = size * .36, soft = size * .02;
   // всё готово: меняем сцену, вырезки, руку и цвета одним кадром
   Promise.all(jobs).then(ok => {
     if (!live()) return; gearBusy = false; const good = ok[0]; full.classList.toggle('vflat', !good); next.dataset.ok = 1; scene.replaceWith(next); scene = next;
     full.querySelectorAll('.vpatch').forEach(e => e.remove()); scene.after(...mv.map(x => x[0]), ...(lampE ? [lampE] : [])); ctl.cones(mv);
-    if (good) { grip(); copy(arm2, armC); for (const x of [armC, armS]) Object.assign(x.style, { width: aw + 'px', height: ah + 'px', left: -aw / 2 + 'px', top: -up + 'px' }); shade(armC, armS, soft); }
+    if (good) { grip(); grip2(); copy(arm2, armC); for (const x of [armC, armS]) Object.assign(x.style, { width: aw + 'px', height: ah + 'px', left: -aw / 2 + 'px', top: -up + 'px' }); shade(armC, armS, soft); }
     dressed?.(); dressed = null;
   });
   return true;
@@ -87,7 +89,7 @@ const calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches || doc
 let soon = 0;
 async function ahead() { for (const n of [c?.after?.(), c?.before?.()]) if (n && !seen.has(n.id)) try { const u = await c.art(n); if (u) { const i = new Image(); i.src = u; await colorOf(n.id, i); } } catch {} }
 export function track(t) {
-  if (!deck) return; ctl.sync(); const k = t ? [t.id, !!t.cover, t.art].join() : ''; 
+  if (!deck) return; ctl.sync(); pult.sync(); const k = t ? [t.id, !!t.cover, t.art].join() : ''; 
   deck.classList.toggle('vempty', !t);
   if (k === key) { if (t) press(discs[cur]); return; }
   const was = id, swap = id && t && t.id !== id && !calm(); key = k; id = t?.id || null;
@@ -109,7 +111,7 @@ export function tick(pos, dur, force) {
   const p = clamp(pos / dur, 0, 1), a = angOf(ringOf(p));
   if (force || Math.abs(a - last) > .05) aim(p);
 }
-export function state() { if (deck && c.engine.track) press(discs[cur]); ctl.run(); }
+export function state() { if (deck && c.engine.track) press(discs[cur]); ctl.run(); pult.sync(); }
 
 // ---------- палец на пластинке и на игле ----------
 function grab(e) {
@@ -157,14 +159,14 @@ export function on(ctx) {
   deck.innerHTML = `<div class="vbody"></div><div class="vpad">${disc}${disc}<div class="vshine"></div><i class="vpin"></i></div><div class="varm vsha"><canvas></canvas></div><div class="varm vtop"><canvas></canvas></div>`;
   discs = [...deck.querySelectorAll('.vdisc')]; deck.querySelectorAll('.vdust').forEach((x, i) => ctl.dust(x, i)); discs[1].hidden = true; arm = deck.querySelector('.vtop'); sha = deck.querySelector('.vsha'); armC = arm.firstChild; armS = sha.firstChild; pad = deck.querySelector('.vpad'); setArm(REST);
   deck.onpointerdown = grab; deck.onpointermove = move; deck.onpointerup = e => drop(e); deck.onpointercancel = e => drop(e, true);
-  ro = new ResizeObserver(() => { const s = pad.offsetWidth / 2; if (s && Math.abs(s - size) > 1) { size = s; place(matchMedia('(min-width: 1000px)').matches); press(discs[cur]); gear(); if (c.engine.track) tick(c.engine.position, c.engine.duration, true); else setArm(REST); } clearTimeout(ro?.tm); if (ro) ro.tm = setTimeout(() => deck && gear(), 120); }); ro.observe(pad); for (const e of c.$('#full').querySelectorAll('.vamp, .vspks, .vbar')) ro.observe(e); ro.observe(c.$('#full')); size = pad.offsetWidth / 2;
+  ro = new ResizeObserver(() => { const s = pad.offsetWidth / 2; if (s && Math.abs(s - size) > 1) { size = s; place(matchMedia('(min-width: 1000px)').matches); press(discs[cur]); gear(); if (c.engine.track) tick(c.engine.position, c.engine.duration, true); else setArm(REST); } clearTimeout(ro?.tm); if (ro) ro.tm = setTimeout(() => deck && gear(), 120); }); ro.observe(pad); for (const e of c.$('#full').querySelectorAll('.vamp, .vspks, .vbar, .vpult')) ro.observe(e); ro.observe(c.$('#full')); size = pad.offsetWidth / 2;
   const np = document.querySelector('.np-cover'); coverEye = new MutationObserver(fitAll);
   for (const x of [np, ...deck.querySelectorAll('.vlab')]) if (x) coverEye.observe(x, { childList: true, subtree: true, attributes: true, attributeFilter: ['src'] });
   const i = np?.querySelector('img'); if (i) fitRound(i);
-  ctl.on(c, calm);
+  ctl.on(c, calm); pult.on(c);
 }
 export function off() {
-  ctl.off(); c?.$('#full')?.querySelectorAll('.vpatch').forEach(e => e.remove());
+  ctl.off(); pult.off(); c?.$('#full')?.querySelectorAll('.vpatch').forEach(e => e.remove());
   coverEye?.disconnect(); coverEye = null; for (const i of document.querySelectorAll('.np-cover img')) i.style.content = '';
   ro?.disconnect(); clearTimeout(deck?.tm); if (drag && c) c.commit(null);
   clearTimeout(soon); gearN++; gearBusy = false; dressed = null; scene?.remove(); scene = null; deck = null; discs = null; drag = null; ro = null; look++;

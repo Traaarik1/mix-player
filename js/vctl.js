@@ -4,19 +4,21 @@ const clamp = (v, a, b) => Math.max(a, Math.min(b, v)), q = s => c.$('#full').qu
 const BANDS = { bass: [0, 1], mid: [2, 3, 4], high: [5, 6] };
 let c = null, calm = () => false, raf = 0, tap = null, list = [], vu = [], ab = null, say = 0;
 // ---------- значения: 0…1, серединой у тона и скорости считается «как в записи» ----------
-const get = k => k === 'vol' ? c.$('#vol').value / 100 : k === 'speed' ? clamp((c.speed() - .7) / .6, 0, 1) : (BANDS[k].reduce((s, b) => s + c.eq()[b], 0) / BANDS[k].length + 12) / 24;
+const get = k => k === 'vol' ? c.$('#vol').value / 100 : k === 'cf' ? c.mixer().cf / 12 : k === 'speed' ? clamp((c.speed() - .7) / .6, 0, 1) : (BANDS[k].reduce((s, b) => s + c.eq()[b], 0) / BANDS[k].length + 12) / 24;
 function put(k, v, snap) {
-  v = clamp(v, 0, 1); if (snap && k !== 'vol' && Math.abs(v - .5) < .018) v = .5;
+  v = clamp(v, 0, 1); if (snap && k !== 'vol' && k !== 'cf' && Math.abs(v - .5) < .018) v = .5;
   if (k === 'vol') { const e = c.$('#vol'); e.value = Math.round(v * 100); e.dispatchEvent(new Event('input', { bubbles: true })); }
+  else if (k === 'cf') { c.setCf(Math.round(v * 12)); sync(); return; }
   else if (k === 'speed') c.setSpeed(Math.round((.7 + v * .6) * 100) / 100);
   else { const g = c.eq().slice(), was = get(k); for (const b of BANDS[k]) g[b] = clamp(Math.round((v === .5 ? 0 : g[b] + (v - was) * 24) * 10) / 10, -12, 12); c.setEq(g); }
   sync(); tell(k);
 }
-const text = k => { const v = get(k); if (k === 'vol') return Math.round(v * 100) + '%'; if (k === 'speed') { const p = Math.round((c.speed() - 1) * 100); return (p > 0 ? '+' : p < 0 ? '−' : '') + Math.abs(p) + '%'; } const d = Math.round(v * 24 - 12); return (d > 0 ? '+' : d < 0 ? '−' : '') + Math.abs(d) + (document.documentElement.lang === 'en' ? ' dB' : ' дБ'); };
+const text = k => { const v = get(k); if (k === 'vol') return Math.round(v * 100) + '%'; if (k === 'cf') return c.mixer().cf ? c.mixer().cf + (document.documentElement.lang === 'en' ? ' s' : ' с') : c.word('выкл'); if (k === 'speed') { const p = Math.round((c.speed() - 1) * 100); return (p > 0 ? '+' : p < 0 ? '−' : '') + Math.abs(p) + '%'; } const d = Math.round(v * 24 - 12); return (d > 0 ? '+' : d < 0 ? '−' : '') + Math.abs(d) + (document.documentElement.lang === 'en' ? ' dB' : ' дБ'); };
 // подпись на секунду показывает число
 function tell(k) { for (const e of q(k === 'speed' ? '.vfade' : `.vk[data-k="${k}"]`)) { const s = (k === 'speed' ? e : e.parentNode).querySelector('small'); s.dataset.n ??= s.textContent; s.textContent = text(k); clearTimeout(s.tm); s.tm = setTimeout(() => { s.textContent = s.dataset.n; delete s.dataset.n; }, 1100); } }
 export function sync() {
   if (!c) return; for (const e of q('.vk')) { const v = get(e.dataset.k); e.style.setProperty('--turn', (v * 270 - 135).toFixed(1) + 'deg'); if (e.dataset.k !== 'vol') { e.setAttribute('aria-valuenow', Math.round(v * 100)); e.setAttribute('aria-valuetext', text(e.dataset.k)); } }
+  const cs = c.part('cfsay'); if (cs) { const s = c.word('Переход') + ' ' + text('cf'); if (cs.textContent !== s) cs.textContent = s; }
   for (const e of q('.vfade')) { e.style.setProperty('--at', (get('speed') * 100).toFixed(1) + '%'); e.setAttribute('aria-valuenow', Math.round(c.speed() * 100)); e.setAttribute('aria-valuetext', text('speed')); }
   for (const e of q('.vlab > *, .vdust')) for (const a of e.getAnimations()) if (a.playbackRate !== c.speed()) a.playbackRate = c.speed();
 }
@@ -35,9 +37,9 @@ function move(e) {
   h.x = e.clientX; h.y = e.clientY; h.v = clamp(h.v + d, -.04, 1.04); cancelAnimationFrame(h.f); h.f = requestAnimationFrame(() => c && put(h.k, h.v, true));
 }
 function up(e) { if (!hold || e.pointerId !== hold.id) return; e.stopPropagation(); hold.el.classList.remove('vheld'); hold = null; }
-function wheel(e) { const k = keyOf(e); if (!k) return; e.preventDefault(); put(k, get(k) + (k === 'speed' ? 1 : -1) * Math.sign(e.deltaY) * (k === 'speed' ? 1 / 60 : .04)); }
-function dbl(e) { const k = keyOf(e); if (k && k !== 'vol') { e.preventDefault(); put(k, .5); } }
-function press(e) { c.$('#full').classList.remove('vptr'); const k = keyOf(e); if (!k || e.target.id === 'vol' || e.ctrlKey || e.metaKey) return; const s = { ArrowUp: 1, ArrowRight: 1, ArrowDown: -1, ArrowLeft: -1 }[e.key]; if (e.key === 'Home') put(k, .5); else if (s) put(k, get(k) + s * (k === 'speed' ? 1 / 60 : 1 / 24)); else return; e.preventDefault(); e.stopPropagation(); }
+function wheel(e) { const k = keyOf(e); if (!k) return; e.preventDefault(); put(k, get(k) + (k === 'speed' ? 1 : -1) * Math.sign(e.deltaY) * (k === 'speed' ? 1 / 60 : k === 'cf' ? 1 / 12 : .04)); }
+function dbl(e) { const k = keyOf(e); if (k && k !== 'vol') { e.preventDefault(); put(k, .5); } /* у перехода середина — 6 секунд */ }
+function press(e) { c.$('#full').classList.remove('vptr'); const k = keyOf(e); if (!k || e.target.id === 'vol' || e.ctrlKey || e.metaKey) return; const s = { ArrowUp: 1, ArrowRight: 1, ArrowDown: -1, ArrowLeft: -1 }[e.key]; if (e.key === 'Home') put(k, .5); else if (s) put(k, get(k) + s * (k === 'speed' ? 1 / 60 : k === 'cf' ? 1 / 12 : 1 / 24)); else return; e.preventDefault(); e.stopPropagation(); }
 // ---------- звук: отвод после эквалайзера, до громкости; на то, что слышно, не влияет ----------
 function listen() {
   const x = c.engine.ctx, from = c.engine.filters?.at(-1); if (!x || !from) return null; if (tap?.x === x) return tap;

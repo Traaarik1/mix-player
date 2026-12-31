@@ -323,6 +323,7 @@ export class Engine extends EventTarget {
       this.tails.delete(d);
       if (this.cur !== d) { this.drop(d); return; }
       d.ended = true;
+      if (this.xf) { this.xfDone(); return; } // песня кончилась посреди ручного сведения
       if (this.nxt) { this.promote(); return; }
       if (this.nextLoading === this.nextToken) return; // следующий ещё качается: заиграет сам
       this.finish();
@@ -380,7 +381,7 @@ export class Engine extends EventTarget {
     catch (e) { clearTimeout(hush); if (my !== this.token || e?.code === 'stale') return; this.pending = null; throw e; }
     clearTimeout(hush); // пока грузилось, уже переключили дальше
     if (my !== this.token) return;
-    this.pending = null;
+    this.pending = null; this.xf = null; // выбрали песню или перемотали: ручное сведение кончилось
     this.cancelNext();
     const ctx = this.ctx, d = this.deck(track, buf), old = this.cur;
     const now = ctx.currentTime, t0 = now + 0.05;
@@ -445,7 +446,7 @@ export class Engine extends EventTarget {
     });
   }
   async _scheduleNext() {
-    const cur = this.cur; if (!cur || this.pending) return; // выбранный трек ещё грузится: сначала он
+    const cur = this.cur; if (!cur || this.pending || this.xf || this.xfWait) return; // выбранный трек ещё грузится: сначала он
     const my = ++this.nextToken;
     this.nextLoading = my;
     let next = cur.track, buf = null;
@@ -464,7 +465,7 @@ export class Engine extends EventTarget {
       if (my !== this.nextToken) return;
     }
     this.nextLoading = -1;
-    if (this.cur !== cur || this.nxt || this.pending) return;
+    if (this.cur !== cur || this.nxt || this.pending || this.xf || this.xfWait) return;
     if (!buf) { if (cur.ended) this.finish(); return; }
     const ctx = this.ctx, d = this.deck(next, buf), now = ctx.currentTime;
     const curEnd = cur.startCtx + (cur.end - cur.offset) / (cur.rate || 1); // когда в расписании кончится текущий (с учётом скорости)
@@ -550,10 +551,31 @@ export class Engine extends EventTarget {
 
   // Пересчитать следующий трек (поменялась очередь или настройки)
   refreshNext() {
-    if (!this.cur) return;
+    if (!this.cur || this.xf) return;
     if (this.nxt && this.ctx.currentTime >= this.nxt.at) return; // переход уже идёт
     this.cancelNext(); this.scheduleNext();
   }
+  // ---------- сведение руками: следующая песня играет вместе с этой, громкость делит кроссфейдер ----------
+  async xfStart() {
+    const cur = this.cur, n = this.nxt; if (this.xf) return true;
+    if (!cur || cur.ended || this.paused || this.pending || !n || this.fade || this.ctx.currentTime >= n.at - .2 || this.ctx.currentTime < cur.fadeEnd) return false;
+    const track = n.deck.track, my = this.token; this.xfWait = true;
+    let buf; try { this.cancelNext(); buf = await this.decode(track); } catch { buf = null; } finally { this.xfWait = false; }
+    if (!buf || my !== this.token || this.cur !== cur || cur.ended || this.paused) { this.scheduleNext(); return false; }
+    const d = this.deck(track, buf), t0 = this.ctx.currentTime + .03;
+    d.offset = d.head; d.startCtx = t0; d.gain.gain.value = 0; d.bass.gain.value = BASS_CUT; this.live.add(d); d.src.start(t0, d.head);
+    this.xf = { d, x: 0 }; this.emit('state'); return true;
+  }
+  xfSet(x) {
+    const f = this.xf, c = this.cur; if (!f || !c) return; f.x = x = Math.max(0, Math.min(1, x)); const now = this.ctx.currentTime, to = (p, v) => { p.cancelScheduledValues(now); p.setTargetAtTime(v, now, .015); };
+    const b = Math.max(0, Math.min(1, (x - .35) / .3)); // в середине бас переходит к новой песне
+    to(c.gain.gain, Math.cos(x * Math.PI / 2)); to(f.d.gain.gain, Math.sin(x * Math.PI / 2)); to(c.bass.gain, BASS_CUT * b); to(f.d.bass.gain, BASS_CUT * (1 - b));
+  }
+  xfDone() {
+    const f = this.xf, old = this.cur; if (!f) return; this.xfSet(1); this.xf = null; this.fade = null; this.cur = f.d; if (old && !old.ended) this.kill(old, .08);
+    this.evict(f.d.track.id); this.autoAt = performance.now(); this.emit('track'); this.emit('state'); this.scheduleNext();
+  }
+  xfCancel() { const f = this.xf; if (!f) return; this.xfSet(0); this.xf = null; this.kill(f.d, .06); this.emit('state'); this.scheduleNext(); }
   setCrossfade(sec) { this.cf = sec; this.refreshNext(); }
   setTrim(on) { this.trim = on; }
   // Ровная громкость: меняем плавно и у того, что уже звучит
@@ -631,7 +653,7 @@ export class Engine extends EventTarget {
     c.src.playbackRate.setValueAtTime(rate, now);
   }
   holdStart(rate) {
-    if (!this.cur || this.paused) return false;
+    if (!this.cur || this.paused || this.xf) return false;
     if (this.nxt && this.ctx.currentTime >= this.nxt.at) return false; // переход уже идёт
     this.cancelNext();
     this.setRate(rate);

@@ -4,7 +4,7 @@
 // Windows собирает эту программу целую минуту, и всё это время Mix стоит.
 const VS = 'attribute vec2 a;void main(){gl_Position=vec4(a,0.,1.);}';
 const HEAD = `precision highp float;
-uniform vec2 res,off; uniform float R,K,kind,L,fade,wide,played; uniform vec2 pv; uniform vec4 body,kn[4],slot,spk[2],drv[6],grl,amp,vu[2],btn; uniform vec2 lamp; uniform float ex,lit; uniform vec3 cTab,cBody,cSpk,cCone,cAcc; uniform float pk[64];
+uniform vec2 res,off; uniform float R,K,kind,L,fade,wide,played; uniform vec2 pv; uniform vec4 body,kn[5],pan,pad[7],xfs,slot,spk[2],drv[6],grl,amp,vu[2],btn; uniform vec2 lamp; uniform float ex,lit; uniform vec3 cTab,cBody,cSpk,cCone,cAcc; uniform float pk[64];
 #define PI 3.14159265
 uniform sampler2D tex; uniform vec2 tsz; uniform float mg;
 float hash(float n){return fract(sin(n*127.1)*43758.5453);} float hash2(vec2 p){return fract(sin(dot(p,vec2(12.9898,78.233)))*43758.5453);}
@@ -49,6 +49,9 @@ vec2 deck(vec2 p){
     // усилитель: алюминиевая панель, два окна для стрелок
     d=box(p-amp.xy,amp.zw,.045);put(o,rim(d,.14,.026),17.);
     if(d<0.)for(int i=0;i<2;i++){float dv=box(p-vu[i].xy,vu[i].zw,.02);if(dv<.02)o=dv>0.?vec2(rim(dv-.02,.158,.012),14.):vec2(.08,10.);}
+    // пульт: длинная панель, клавиши и прорезь кроссфейдера
+    if(pan.z>0.){d=box(p-pan.xy,pan.zw,.045);put(o,rim(d,.14,.026),17.);if(d<0.){for(int i=0;i<7;i++){vec4 s=pad[i];if(s.z>0.){d=box(p-s.xy,s.zw,.028);if(d<.012)o=vec2(.09,10.);put(o,rim(d,.17,.018),9.);}}
+      d=box(p-xfs.xy,vec2(xfs.z,.015),.015);if(d<0.)o=vec2(.07,10.);else if(d<.012)o=vec2(rim(d-.012,.152,.006),5.);}}
     // пуск: утопленная клавиша
     d=box(p-btn.xy,btn.zw,.022);if(d<.012)o=vec2(-.04,10.);put(o,rim(d,.03,.016),19.);if(d<-.022&&d>-.0255)o=vec2(.022,19.);
     // лампа стробоскопа у края диска
@@ -63,7 +66,7 @@ vec2 deck(vec2 p){
     d=box(p-grl.xy,grl.zw,.0);if(p.y>grl.y-grl.w-.02&&p.y<grl.y-grl.w-.004)o=vec2(-.03,10.);
     if(d<0.){float st=5.2/R;vec2 g=p-grl.xy;float row=floor(g.y/(st*.87)+.5);g.x+=mod(row,2.)*st*.5;g=vec2(g.x-floor(g.x/st+.5)*st,g.y-row*st*.87);if(length(g)<st*.31&&abs(row*st*.87)<grl.w*.62)o=vec2(-.05,10.);}
   }
-  for(int i=0;i<4;i++){vec4 s=kn[i];if(s.z>0.){vec2 g=p-s.xy;float eg=length(g),r=s.z;if(eg<r*1.1){float b=s.w,t=atan(g.y,g.x),z=min(.17,r*.95);o=vec2(b-.03,10.);
+  for(int i=0;i<5;i++){vec4 s=kn[i];if(s.z>0.){vec2 g=p-s.xy;float eg=length(g),r=s.z;if(eg<r*1.1){float b=s.w,t=atan(g.y,g.x),z=min(.17,r*.95);o=vec2(b-.03,10.);
     float w=r*(1.-.024*(.5+.5*cos(t*floor(r*380.)))*smoothstep(.8,.92,eg/r)),hh=rim(eg-w,b+z,r*.15);if(hh>o.x){o=vec2(hh,5.);if(eg<r*.8)o=vec2(b+z-.008+.008*eg/r,11.);}}}}
   for(int i=0;i<6;i++){vec4 s=drv[i];if(s.z>0.&&length(p-s.xy)<s.z*1.02)driver(o,p-s.xy,s.z,wide>.5?.12:0.,s.w);}
   return o;}
@@ -129,7 +132,7 @@ void main(){
   float ao=0.;for(int i=0;i<12;i++){float a=float(i)*2.4+jt*6.28,d=.02+.012*float(i);ao+=clamp((map(p+vec2(cos(a),sin(a))*d).x-h)/d,0.,1.4);}ao=1./(1.+ao*.22);
   float df=max(0.,dot(n,li)),fr=.04+.5*pow(1.-max(0.,dot(n,v)),5.);vec3 alb=cBody,c;float sp=1.,ro=.5;bool metal=false;vec3 F=vec3(.78,.77,.75);
   if(id<.5){float w=noise(p*38.)*.5+noise(p*83.+4.)*.3+noise(p*190.)*.2;float g=(1.18-.42*length((f-vec2(res.x/K*.3,res.y/K*.18))/max(res.x,res.y)*K))*(.93+.14*w);c=cTab*g*mix(.34,1.,sh)*mix(.6,1.,ao);c*=1.+(hash2(f*1.7)-.5)*.03;gl_FragColor=vec4(pow(clamp(c,0.,1.),vec3(1./2.2)),1.);return;}
-  float ink=0.;for(int i=0;i<4;i++){vec4 k=kn[i];if(k.z>0.){vec2 q=p-k.xy;float a=atan(q.x,-q.y),e2=length(q)/k.z,s=a/(2.356/5.);if(abs(a)<2.4&&e2>1.2&&e2<(abs(s)<.3||abs(s)>4.7?1.44:1.36)&&abs(s-floor(s+.5))*e2*k.z*.471<max(.0032,.6/R))ink=1.;}}
+  float ink=0.;for(int i=0;i<5;i++){vec4 k=kn[i];if(k.z>0.){vec2 q=p-k.xy;float a=atan(q.x,-q.y),e2=length(q)/k.z,s=a/(2.356/5.);if(abs(a)<2.4&&e2>1.2&&e2<(abs(s)<.3||abs(s)>4.7?1.44:1.36)&&abs(s-floor(s+.5))*e2*k.z*.471<max(.0032,.6/R))ink=1.;}}
   if(id<1.5){ro=.34;sp=1.25;alb*=1.+(hash2(floor(f*K*.6))-.5)*.3;n=normalize(n+vec3(hash2(floor(f*K*.7))-.5,hash2(floor(f*K*.7)+7.)-.5,0.)*.05);r=reflect(-v,n);if(ink>.5)alb=vec3(.5);
     if(wide>.5){vec2 q=p-slot.xy;float s=q.y/(slot.w*.86)*4.;if(q.x>-.092&&q.x<-.072+.0&&abs(s)<4.05){float ds=abs(s-floor(s+.5))*slot.w*.86/4.;if(ds<.003)alb=vec3(.5);}
       q=p-pv;float a2=atan(q.y,q.x);if(length(q)>.212&&length(q)<.232&&a2>.2&&a2<2.6&&abs(fract(a2*6.)-.5)<.07)alb=vec3(.42);
@@ -147,7 +150,7 @@ void main(){
   else if(id<8.5){alb=cCone*1.2;ro=.4;fr*=1.6;}
   else if(id<9.5){alb=cSpk;ro=.16;fr*=1.15;}
   else if(id<10.5){alb=vec3(.004);ro=1.;sp=.25;}
-  else if(id<11.5){metal=true;ro=.3;vec2 q=vec2(1.,0.);for(int i=0;i<4;i++)if(length(p-kn[i].xy)<kn[i].z)q=normalize(p-kn[i].xy);float s=0.;for(int i=-5;i<=5;i++)s+=env(reflect(-v,normalize(vec3(q*float(i)*.13,1.))),.3);c=vec3(.8,.79,.77)*s/11.*.62*mix(.6,1.,sh)*(.9+.2*hash(floor(length(p-kn[0].xy)*R*K*.7)));gl_FragColor=vec4(toS(c),1.);return;}
+  else if(id<11.5){metal=true;ro=.3;vec2 q=vec2(1.,0.);for(int i=0;i<5;i++)if(length(p-kn[i].xy)<kn[i].z)q=normalize(p-kn[i].xy);float s=0.;for(int i=-5;i<=5;i++)s+=env(reflect(-v,normalize(vec3(q*float(i)*.13,1.))),.3);c=vec3(.8,.79,.77)*s/11.*.62*mix(.6,1.,sh)*(.9+.2*hash(floor(length(p-kn[0].xy)*R*K*.7)));gl_FragColor=vec4(toS(c),1.);return;}
   else if(id<12.5){alb=cCone*.5;ro=.22;fr*=1.8;}
   else if(id<13.5){alb=vec3(.014)+cBody*.3;alb*=.8+.4*hash(floor(l*R*.5));ro=.9;}
   else if(id<14.5){alb=vec3(.017)+cBody*.25;ro=.26;fr*=1.6;}
@@ -167,7 +170,7 @@ function start() {
   gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer()); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW); gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
   tex = gl.createTexture(); fbo = gl.createFramebuffer(); gl.bindTexture(gl.TEXTURE_2D, tex); for (const [k, v] of [[gl.TEXTURE_MIN_FILTER, gl.NEAREST], [gl.TEXTURE_MAG_FILTER, gl.NEAREST], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, k, v); return true;
 }
-const SRC = { deck: () => HEAD + SHAPE.replace('SHAPE(p)', 'deck(p)'), arm: () => HEAD + SHAPE.replace('SHAPE(p)', 'arm(p)'), grip: () => HEAD + SHAPE.replace('SHAPE(p)', 'grip(p)'), light: () => HEAD + LIGHT + BODY, disc: () => HEAD + LIGHT + DISC };
+const SRC = { deck: () => HEAD + SHAPE.replace('SHAPE(p)', 'deck(p)'), arm: () => HEAD + SHAPE.replace('SHAPE(p)', 'arm(p)'), grip: () => HEAD + SHAPE.replace('SHAPE(p)', 'grip(kind>5.5?p.yx*.8:p)'), light: () => HEAD + LIGHT + BODY, disc: () => HEAD + LIGHT + DISC };
 // Программу собирает видеокарта в фоне; build только заказывает её, built ждёт без остановки страницы
 function build(name) {
   if (progs[name]) return progs[name];
@@ -179,7 +182,7 @@ function use(name, u) {
   const o = build(name);
   if (!o.ok) { if (!gl.getProgramParameter(o.p, gl.LINK_STATUS) && !gl.isContextLost()) throw new Error(o.sh.map(x => gl.getShaderInfoLog(x)).join() || gl.getProgramInfoLog(o.p)); o.ok = true; }
   gl.useProgram(o.p);
-  for (const n in u) { if (n === 'w' || n === 'h') continue; const v = u[n], l = o.loc[n] ??= gl.getUniformLocation(o.p, n); if (l == null) continue; if (typeof v === 'number') gl.uniform1f(l, v); else if (n === 'pk') gl.uniform1fv(l, v); else gl[`uniform${/^(spk|drv|body|kn|slot|grl|amp|vu|btn)/.test(n) ? 4 : v.length}fv`](l, v); }
+  for (const n in u) { if (n === 'w' || n === 'h') continue; const v = u[n], l = o.loc[n] ??= gl.getUniformLocation(o.p, n); if (l == null) continue; if (typeof v === 'number') gl.uniform1f(l, v); else if (n === 'pk') gl.uniform1fv(l, v); else gl[`uniform${/^(spk|drv|body|kn|pan|pad|xfs|slot|grl|amp|vu|btn)/.test(n) ? 4 : v.length}fv`](l, v); }
 }
 let ver = 0, spent = 0; const wait = () => new Promise(r => requestAnimationFrame(r)), shapeOf = u => u.kind > 4.5 ? 'grip' : u.kind > 1.5 ? 'arm' : 'deck';
 // шаги рисования: сначала высоты, потом свет. Каждый шаг — полоса картинки, чтобы большая сцена не держала видеокарту целый кадр
