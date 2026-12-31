@@ -1,6 +1,11 @@
 [
   {
     "added": "2026-12-31",
+    "ru": "<b>Случайная тема</b>: кнопка в Настройках под списком тем. Нажал, и у Mix другой вид.",
+    "en": "<b>Random theme</b>: a button in Settings under the theme list. One tap and Mix looks different."
+  },
+  {
+    "added": "2026-12-31",
     "ru": "<b>Рандом</b>: рулетка выбирает любую из твоих песен. Порядок полностью случайный, без алгоритмов. «Моя волна» осталась и теперь течёт из твоих обложек.",
     "en": "<b>Random</b>: a roulette picks any of your songs. The order is fully random, no algorithms. My wave stays and now flows out of your covers."
   },

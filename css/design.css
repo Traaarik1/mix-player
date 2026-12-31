@@ -594,7 +594,6 @@ body.dropping::after { content: 'Отпусти — добавлю в Mix'; posi
 .fnext:hover { background: rgb(255 255 255 / .12); }
 .fnext > span { flex: 1; min-width: 0; }
 .fnext b { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.fnx { width: 18px; height: 18px; flex: none; color: var(--mist); }
 @media (prefers-reduced-motion: reduce) { .lypeek p, .libchips .chip, .fnext { transition: none; } }
 .fnext .cov { flex: none; width: 44px !important; height: 44px; border-radius: 8px; }
 
@@ -1003,3 +1002,4 @@ body .plico { width: 22px; height: 22px; flex: none; margin: 0 -2px; border-radi
 .wavebtn:focus-visible, .rndtile:focus-visible { outline: 2px solid var(--t1); outline-offset: 2px; }
 @media (max-width: 480px) { .wavetop { grid-template-columns: minmax(0, 1fr) 132px; gap: 10px; } .wavebtn, .wavetop .rndtile .tileorb { height: 132px; } .wavetop .rndtile .tileorb { width: 132px; } .wavego { left: 11px; bottom: 11px; gap: 9px; } .wavego b { font-size: 15px; } .wavego i { width: 38px; height: 38px; } }
 .liverec { position: absolute; border-radius: 50%; background: radial-gradient(closest-side, transparent 98%, #000 99%), repeating-radial-gradient(closest-side, #141416 0 1.4%, #26262a 1.4% 2.2%); pointer-events: none; } .liverec i { position: absolute; inset: 31%; border-radius: 50%; background: #333 center/cover; box-shadow: 0 0 0 2px #0c0c0e; }
+.rndskin { display: inline-flex; align-items: center; gap: 8px; } .rndskin svg { width: 16px; height: 16px; flex: none; fill: currentColor; }

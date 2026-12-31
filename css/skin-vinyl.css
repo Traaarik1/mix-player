@@ -17,7 +17,7 @@ body main, body .rail { background: none !important; }
 #full #stack { display: none !important; }
 body.noplay #full #stack { display: grid !important; width: 100% !important; height: auto !important; flex: 1; margin: 0 !important; place-content: center; animation: none !important; aspect-ratio: auto; }
 body.noplay #full :is(.vdeck, .vinfo, .vctl, .vfoot, .vvol) { display: none; }
-#full .fullgrab { background: currentColor; opacity: .35; }
+#full .fullgrab { background: currentColor; opacity: .7; width: 56px; margin-left: -28px; }
 #full .ib { width: 40px; height: 44px; display: grid; place-items: center; padding: 0; border: 0; border-radius: 10px; background: none !important; color: inherit; position: relative; box-shadow: none; }
 #full .ib svg { width: 23px; height: 23px; margin: 0; fill: currentColor; color: inherit; }
 #full .ib[data-act].on::after { content: ""; position: absolute; left: 50%; bottom: 3px; width: 5px; height: 5px; margin-left: -2.5px; border-radius: 50%; background: currentColor; }
@@ -162,10 +162,6 @@ html body .shelfrow { align-items: flex-start; } html body .shelfrow .tile > :fi
 html body .pop, html body .modal, html body .toast { background: var(--vd2) !important; }
 #full .vfoot > .footoff, #full .vfoot > #fSleep.footoff { display: none !important; }
 /* кнопка «Библиотека»: большая, металлическая, как кнопка «Играть» */
-html body #full .pmlib { display: inline-flex !important; align-items: center; gap: 10px; top: calc(20px + env(safe-area-inset-top)); left: 16px; right: auto; height: 48px; padding: 0 20px 0 16px; border: 0; border-radius: 24px; background: var(--metal); color: #1d1917; font: 600 16px/1 var(--ui); box-shadow: 0 6px 14px rgb(0 0 0 / .32), inset 0 0 0 3px rgb(255 255 255 / .35); z-index: 5; }
-html body #full .pmlib svg { width: 23px; height: 23px; fill: currentColor; } html body #full .pmlib:active { transform: scale(.97); }
-@media (max-width: 999px) and (max-height: 480px) { html body #full .pmlib { top: 14px; left: auto; right: calc(20px + env(safe-area-inset-right)); } #full .vname { padding-right: 160px; } }
-@media (min-width: 1000px) { html body #full .pmlib { top: 24px; left: auto; right: 32px; height: 52px; padding: 0 24px 0 20px; font-size: 17px; } }
 html.cut:has(#full.open), html.cut:has(#full.open) :is(body, .app) { background: var(--vb) !important; } html.cut #full.open { box-shadow: 0 60px 0 var(--vb) !important; } html.cut #full::after { display: none; }
 html body.pmode .app { background: var(--vd) !important; } html body { --acc: var(--vl) !important; }
 
@@ -249,3 +245,7 @@ html body.pmode .app { background: var(--vd) !important; } html body { --acc: va
 #full.vflat .vspk { background: radial-gradient(circle at 50% 62%, #171514 0 6%, #4b4540 6.5% 24%, #111 25% 29%, #6d6964 30% 31.5%, transparent 32%), radial-gradient(circle at 50% 20%, #4b4540 0 5%, #111 6% 10%, #6d6964 10.5% 11.5%, transparent 12%), linear-gradient(160deg, #34312f, #242120); } #full.vflat .varm::before { content: ""; position: absolute; left: -3px; top: 0; width: 6px; height: calc(var(--R) * 1.15); border-radius: 4px; background: linear-gradient(90deg, #777, #ddd, #777); }
 }
 html body .shelfrow .wavetile .tileorb { margin-bottom: 7px !important; }
+
+/* на компьютере пауза — «Пуск/Стоп» на самой вертушке; круглая остаётся только там, где вертушки не видно: в полном тексте */
+@media (min-width: 1000px) { #full:not(.ly) .vgo { display: none; } }
+@media (min-width: 1000px) { #full:not(.ly) .vctl { margin-left: -10px; } }

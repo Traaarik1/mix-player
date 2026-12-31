@@ -1042,6 +1042,7 @@ function renderSettings() {
     <div class="presets">${[['', 'Не переводить'], ['ru', 'На русский'], ['en', 'На английский']].map(([k, n]) => `<button class="chip${(settings.lyTrans || '') === k ? ' on' : ''}" data-act="lytr:${k}">${n}</button>`).join('')}</div>
     <div class="sechead"><div><b>Тема</b></div></div><p class="pfnote">Меняет весь вид: расположение, форму кнопок и шрифты. Все функции остаются.</p>
     <div class="presets">${Object.entries(SKINS).map(([k, s]) => `<button class="chip${(settings.skin || '') === k ? ' on' : ''}" data-act="skin:${k}">${s.name}</button>`).join('')}</div>
+    <div class="presets"><button class="chip rndskin" data-act="rndSkin"><svg><use href="#i-shuffle"/></svg>Случайная тема</button></div>
     <div class="sechead"${skin()?.ownBg ? ' hidden' : ''}><div><b>Фон</b></div></div>
     <div class="presets"${skin()?.ownBg ? ' hidden' : ''}>${[['glass', 'Стекло'], ['sun', 'Солнце'], ['cover', 'Живая обложка'], ['water', 'Вода']].map(([k, n]) => `<button class="chip${settings.bgTheme === k ? ' on' : ''}" data-act="bg:${k}">${n}</button>`).join('')}</div>
     <div class="sechead"${skin()?.ownBg ? ' hidden' : ''}><div><b>Смена обложки</b></div></div>
@@ -2264,7 +2265,7 @@ function paintNext() {
   paintSkinNext(n && n.id !== curId ? n : null);
   const el = $('#fNext');
   if (!n || n.id === curId) { el.innerHTML = ''; return; }
-  el.innerHTML = `${coverHTML(n)}<span>Дальше<b>${esc(n.title)}${n.artist ? ' — ' + esc(n.artist) : ''}</b></span><svg class="fnx"><use href="#i-next"/></svg>`; el.title = 'Включить следующий';
+  el.innerHTML = `${coverHTML(n)}<span>Дальше<b>${esc(n.title)}${n.artist ? ' — ' + esc(n.artist) : ''}</b></span>`; el.title = 'Включить следующий';
   hydrateIn(el, true);
 }
 
@@ -4300,6 +4301,9 @@ document.addEventListener('click', async e => {
   else if (a?.startsWith('lytr:')) { settings.lyTrans = a.slice(5); await saveSettings(); render(); if (lyricsOn) paintLyrics(); }
   else if (a?.startsWith('artstyle:')) { settings.artStyle = a.slice(9); await saveSettings(); render(); }
   else if (a?.startsWith('foot:')) { const k = a.slice(5), f = footIds(); settings.foot = k === 'reset' ? undefined : f.includes(k) ? f.filter(x => x !== k) : [...f, k]; await saveSettings(); paintFoot(footIds()); render(); }
+  else if (a === 'rndSkin') { // любая тема, кроме нынешней и «Классической»
+    const all = Object.keys(SKINS).filter(k => k !== 'classic' && k !== (settings.skin || ''));
+    settings.skin = all[Math.random() * all.length | 0]; await saveSettings(); setSkin(); }
   else if (a?.startsWith('skin:')) { settings.skin = a.slice(5); await saveSettings(); setSkin(); }
   else if (a?.startsWith('bg:')) { settings.bgTheme = a.slice(3); await saveSettings(); setBgTheme(); paintCoverBg(); render(); }
   else if (a?.startsWith('lang:')) { settings.lang = a.slice(5); await saveSettings(); location.reload(); }
@@ -4538,6 +4542,7 @@ $('#openFull').onclick = openFull;
 $('#closeFull').onclick = () => { if (pmodeOn()) { document.body.classList.toggle('libshut'); return; } $('#full').classList.remove('open'); setLyrics(false); };
 // Во всех темах, кроме «Классической», плеер — главный экран: на компьютере большой плеер всегда открыт, библиотека — панель справа
 const pmodeOn = () => document.body.classList.contains('pmode') && matchMedia('(min-width: 1000px)').matches;
+const libBtn = Object.assign(document.createElement('button'), { className: 'pmlib', innerHTML: '<svg><use href="#i-list"/></svg>Библиотека' }); libBtn.dataset.act = 'pmLib';
 const pmHome = { vol: $('#vol').parentNode, mini: $('#miniBtn').parentNode, tabs: $('#tabs').parentNode, tabsNext: $('#tabs').nextSibling };
 setSkinCtx({ engine, coverHTML, hydrateIn,
   preview: p => { dragging = { pos: p }; paintProgress(); },
@@ -4561,6 +4566,8 @@ function setLayout() {
   document.body.classList.toggle('pmob', mob); if (mob && !was) $('#full').classList.add('open');
   if (on) { $('#full').classList.add('open'); $('.fextra').append($('#miniBtn'), $('#vol')); $('.app').prepend($('#tabs')); }
   else { pmHome.mini.insertBefore($('#miniBtn'), $('#eqBtn')); pmHome.vol.append($('#vol')); pmHome.tabs.insertBefore($('#tabs'), pmHome.tabsNext); if (!engine.track && !mob) $('#full').classList.remove('open'); }
+  // в «Вертушке» кнопки библиотеки нет: на компьютере панель всегда открыта, на телефоне — полоска сверху или смахнуть вниз
+  if (settings.skin === 'vinyl') { libBtn.remove(); document.body.classList.remove('libshut'); } else $('#full').append(libBtn);
   skinOn(settings.skin || ''); paintFoot(footIds());
 }
 // Тема оформления: переставить кнопки и перерисовать всё, что от неё зависит
@@ -4571,7 +4578,6 @@ function setSkin() {
 }
 new MutationObserver(() => { if (pmodeOn() && !$('#full').classList.contains('open')) $('#full').classList.add('open'); }).observe($('#full'), { attributes: true, attributeFilter: ['class'] });
 matchMedia('(min-width: 1000px)').addEventListener('change', setSkin);
-$('#full').insertAdjacentHTML('beforeend', '<button class="pmlib" data-act="pmLib"><svg><use href="#i-list"/></svg>Библиотека</button>');
 setLayout();
 $('.fullgrab').onclick = closeFull; // на телефоне кнопки «Свернуть» нет: тап по полоске тоже сворачивает
 let dragN = 0;
