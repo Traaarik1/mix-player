@@ -19,7 +19,7 @@ import { registerSW, artworkFor, keepAwake, needsIosInstallHint } from './pwa.js
 import { openMini, canMini } from './mini.js';
 import { setupGestures, setupRowSwipe, setupEdgeBack } from './gestures.js';
 import { initLive } from './live.js';
-import { setTiles, waveCanvas, setWaveCovers, waveReady, draw as drawWave, roulette, warmRoulette, spin } from './tiles.js';
+import { setTiles, waveCanvas, setWaveCovers, waveReady, draw as drawWave, roulette, spin } from './tiles.js';
 import { setLang, defaultLang, tr } from './i18n.js';
 import { count, countOf, dashboard, GC } from './counter.js';
 import { songLink } from './share.js';
@@ -1732,16 +1732,10 @@ function startRadio(id) {
   toast(`Радио по треку «${t.title}»`);
 }
 // Полный рандом: любая из своих песен, порядок ничем не подбирается
-let rndNow = null;
 async function playRandom() {
-  if (rndNow) { rndNow(); return; } // второе нажатие: не ждём рулетку
   const list = shuffled(order.filter(id => { const t = tracks.get(id); return t && !t.collab && !t.previewOnly && t.source !== 'preview' && (navigator.onLine || t.downloaded); }));
   if (!list.length) { toast(tracks.size ? 'Без интернета включить нечего: треки ещё не скачаны' : 'Сначала добавь музыку'); return; }
   if (list[0] === curId && list.length > 1) list.push(list.shift());
-  try { engine.init(); engine.unlock(); } catch {} // телефон разрешает звук только сразу после нажатия
-  const first = tracks.get(list[0]), was = curId, token = skipToken; if (first.source === 'tg' && !first.downloaded) try { downloadJob(first).blob.catch(() => {}); } catch {}
-  await Promise.race([spin(), new Promise(r => { rndNow = r; })]); rndNow = null;
-  if (curId !== was || skipToken !== token) return; // пока крутилось, включили другое
   waveMode = false; queue = list.slice(); queueBase = list.slice();
   if (document.body.classList.contains('pmob')) $('#full').classList.add('open');
   if (view === 'wave') renderWave();
@@ -1964,7 +1958,7 @@ function renderWave() {
   const live = waveMode && engine.track;
   const noTaste = !tracks.size;
   $('#rows').innerHTML = `<li class="wavehero" style="list-style:none">
-      <div class="wavetop"><button class="wavebtn${live ? ' live' : ''}${live && !engine.paused ? ' spin' : ''}" data-act="${live ? 'toggle' : 'waveStart'}" title="${live ? 'Пауза / играть' : 'Запустить мою волну'}"><span class="wavepic"></span><span class="wavego"><i><svg><use href="#i-${live && !engine.paused ? 'pause' : 'play'}"/></svg></i><b class="orblabel">${live ? (engine.paused ? 'Продолжить' : 'Пауза') : 'Слушать волну'}</b></span></button>
+      <div class="wavetop"><button class="wavebtn" data-act="${live ? 'toggle' : 'waveStart'}" title="${live ? 'Пауза / играть' : 'Запустить мою волну'}"><span class="wavepic"></span><span class="wavego"><i><svg><use href="#i-${live && !engine.paused ? 'pause' : 'play'}"/></svg></i><b class="orblabel">${live ? (engine.paused ? 'Продолжить' : 'Пауза') : 'Слушать волну'}</b></span></button>
       <button class="rndtile" data-act="random" title="Любая из твоих песен, без алгоритмов"><span class="tileorb"></span><b>Рандом</b></button></div>
       <div><h2>Моя волна</h2><p>${noTaste ? 'Появится, когда в библиотеке будет музыка.' : 'Бесконечный поток: твои треки вперемешку с похожими. Пропуски и лайки меняют его на ходу.'}</p>
         <div class="waveknobs">${[['waveMood','calm','Спокойнее'],['waveMood','energy','Бодрее'],['waveFresh','known','Знакомое'],['waveFresh','new','Новое для меня']].map(([k,v,n]) => `<button class="chip${settings[k] === v ? ' on' : ''}" data-knob="${k}:${v}">${n}</button>`).join('')}</div>
@@ -2001,7 +1995,6 @@ function smartShelves(tile) {
 function paintOrb() {
   const o = $('.wavebtn'); if (!o) return;
   const live = !!(waveMode && engine.track);
-  o.classList.toggle('live', live); o.classList.toggle('spin', live && !engine.paused);
   o.dataset.act = live ? 'toggle' : 'waveStart';
   o.querySelector('use').setAttribute('href', live && !engine.paused ? '#i-pause' : '#i-play');
   const lb = o.querySelector('.orblabel'); if (lb) lb.textContent = live ? (engine.paused ? 'Продолжить' : 'Пауза') : 'Слушать волну';
@@ -4596,9 +4589,8 @@ document.addEventListener('visibilitychange', () => {
 });
 let tabbed = false; // до кнопки дошли клавишей Tab, а не мышкой: тогда пробел нажимает её, иначе ставит паузу
 addEventListener('pointerdown', () => { tabbed = false; }, true);
-initLive();
+initLive({ '.rndtile': spin }); // рулетка крутится от наведения или удержания, нажатие сразу включает песню
 setTiles({ playing: () => !!(engine.track && !engine.paused), covered: () => document.body.classList.contains('pmob') && $('#full').classList.contains('open') });
-for (const n of ['pointerover', 'pointerdown']) document.addEventListener(n, e => { if (e.target.closest?.('.rndtile')) warmRoulette(); }, { passive: true });
 document.addEventListener('keydown', e => {
   if (e.code === 'Tab') tabbed = true;
   if (e.target.matches?.('input:not([type=range]), textarea')) return;

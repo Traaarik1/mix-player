@@ -57,11 +57,10 @@ export function roulette() { // один и тот же элемент: спис
   if (box) return box;
   box = document.createElement('span'); box.className = 'roul'; box.innerHTML = '<img src="icons/roulette.webp" alt="" decoding="async"><canvas hidden></canvas>'; return box;
 }
-export const warmRoulette = () => sheet ??= (async () => { const i = new Image(); i.src = 'icons/roulette-spin.webp'; await i.decode(); return i; })().catch(() => (sheet = null));
-export function spin() {
-  if (going) return going;
-  if (still() || !box) return Promise.resolve();
-  return going = (async () => {
+const warmRoulette = () => sheet ??= (async () => { const i = new Image(); i.src = 'icons/roulette-spin.webp'; await i.decode(); return i; })().catch(() => (sheet = null));
+export function spin() { // отдаёт длину показа, 0 — крутить не нужно
+  if (going || still() || !box) return 0;
+  going = (async () => {
     const im = await Promise.race([warmRoulette(), new Promise(r => setTimeout(r, 1500))]); if (!im) return;
     const cv = box.querySelector('canvas'), img = box.querySelector('img'), g = cv.getContext('2d'); cv.width = cv.height = CELL; let shown = -1; const t0 = performance.now();
     await new Promise(done => { const stop = setTimeout(done, SPIN + 600); const f = now => { const k = Math.min(1, Math.max(0, (now - t0) / SPIN)), i = Math.min(COLS * ROWS - 1, Math.round(k * (COLS * ROWS - 1)));
@@ -69,4 +68,5 @@ export function spin() {
       if (k < 1) requestAnimationFrame(f); else { clearTimeout(stop); done(); } }; requestAnimationFrame(f); });
     img.style.visibility = ''; cv.hidden = true; cv.width = cv.height = 0; sheet = null; // лист кадров большой, в памяти не держим
   })().finally(() => { going = null; });
+  return SPIN + 300;
 }

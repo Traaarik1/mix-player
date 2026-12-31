@@ -89,11 +89,12 @@ export function playTile(b) {
   const tm = setTimeout(end, ms); now.set(b, end); return ms;
 }
 const TILE = '.tile:not(.wavetile), .artist, .daycard';
-const play = b => { const i = iconOf(b); return i ? playLive(i) : b.matches(TILE) ? playTile(b) : 0; };
+let mine = {};
+const play = b => { for (const s in mine) if (b.matches(s)) return off() ? 0 : mine[s](b); const i = iconOf(b); return i ? playLive(i) : b.matches(TILE) ? playTile(b) : 0; };
 const BTN = 'button, [role="button"], a[href], .row [data-m]';
 const iconOf = b => [...b.querySelectorAll('svg')].find(s => SCENES[s.querySelector(':scope > use')?.getAttribute('href')?.slice(3)] && s.getClientRects().length);
-export function initLive() {
-  let over = null, held = null, t = 0, x = 0, y = 0;
+export function initLive(own = {}) {
+  mine = own; let over = null, held = null, t = 0, x = 0, y = 0;
   document.addEventListener('pointerover', e => { if (e.pointerType !== 'mouse') return; const b = e.target.closest?.(BTN); if (b === over) return; over = b; if (b && !b.disabled) play(b); }, { passive: true });
   const drop = () => { clearTimeout(t); held = null; };
   const loop = () => { if (!held?.isConnected) return drop(); const ms = play(held); if (ms) t = setTimeout(loop, ms + 350); };
