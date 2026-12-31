@@ -1047,8 +1047,8 @@ function renderSettings() {
     <div class="sechead"><div><b>Перевод текста песен</b></div></div><p class="pfnote">Под каждой строкой — перевод. Бесплатно: встроенный переводчик браузера или MyMemory.</p>
     <div class="presets">${[['', 'Не переводить'], ['ru', 'На русский'], ['en', 'На английский']].map(([k, n]) => `<button class="chip${(settings.lyTrans || '') === k ? ' on' : ''}" data-act="lytr:${k}">${n}</button>`).join('')}</div>
     <div class="sechead"><div><b>Тема</b></div></div><p class="pfnote">Меняет весь вид: расположение, форму кнопок и шрифты. Все функции остаются.</p>
-    <div class="presets">${Object.entries(SKINS).map(([k, s]) => `<button class="chip${(settings.skin || '') === k ? ' on' : ''}" data-act="skin:${k}">${s.name}</button>`).join('')}</div>
-    <div class="presets"><button class="chip rndskin" data-act="rndSkin"><svg><use href="#i-shuffle"/></svg>Случайная тема</button></div>
+    <div class="presets">${Object.entries(SKINS).map(([k, s]) => `<button class="chip${!settings.skinRnd && (settings.skin || '') === k ? ' on' : ''}" data-act="skin:${k}">${s.name}</button>`).join('')}</div>
+    <div class="presets"><button class="chip rndskin${settings.skinRnd ? ' on' : ''}" data-act="rndSkin" aria-pressed="${!!settings.skinRnd}"><svg><use href="#i-shuffle"/></svg>Случайная тема</button></div>
     <div class="sechead"${skin()?.ownBg ? ' hidden' : ''}><div><b>Фон</b></div></div>
     <div class="presets"${skin()?.ownBg ? ' hidden' : ''}>${[['glass', 'Стекло'], ['sun', 'Солнце'], ['cover', 'Живая обложка'], ['water', 'Вода']].map(([k, n]) => `<button class="chip${settings.bgTheme === k ? ' on' : ''}" data-act="bg:${k}">${n}</button>`).join('')}</div>
     <div class="sechead"${skin()?.ownBg ? ' hidden' : ''}><div><b>Смена обложки</b></div></div>
@@ -4216,7 +4216,7 @@ if ('mediaSession' in navigator) {
 const HOLD_MS = 350, HOLD_RATES = [2, 3, 4];
 let hold = null, skipClick = false;
 function holdStart(btn) {
-  if (!engine.track || engine.paused) return;
+  if (hold || !engine.track || engine.paused) return; // второй палец прежнее удержание не затирает: иначе песня оставалась ускоренной
   const dir = btn.dataset.act;
   hold = { btn, dir, active: false, timer: setTimeout(() => {
     if (dir === 'next' && !engine.holdStart(HOLD_RATES[0])) { hold = null; return; }
@@ -4316,10 +4316,10 @@ document.addEventListener('click', async e => {
   else if (a?.startsWith('lytr:')) { settings.lyTrans = a.slice(5); await saveSettings(); render(); if (lyricsOn) paintLyrics(); }
   else if (a?.startsWith('artstyle:')) { settings.artStyle = a.slice(9); await saveSettings(); render(); }
   else if (a?.startsWith('foot:')) { const k = a.slice(5), f = footIds(); settings.foot = k === 'reset' ? undefined : f.includes(k) ? f.filter(x => x !== k) : [...f, k]; await saveSettings(); paintFoot(footIds()); render(); }
-  else if (a === 'rndSkin') { // любая тема, кроме нынешней и «Классической»
-    const all = Object.keys(SKINS).filter(k => k !== 'classic' && k !== (settings.skin || ''));
-    settings.skin = all[Math.random() * all.length | 0]; await saveSettings(); setSkin(); }
-  else if (a?.startsWith('skin:')) { settings.skin = a.slice(5); await saveSettings(); setSkin(); }
+  else if (a === 'rndSkin') { // режим: каждый запуск — другая тема. Нажал ещё раз или выбрал тему сам — выключен
+    settings.skinRnd = !settings.skinRnd; if (settings.skinRnd) { settings.skin = otherSkin(); settings.skinNext = otherSkin(); toast('Теперь при каждом запуске новая тема'); }
+    await saveSettings(); setSkin(); }
+  else if (a?.startsWith('skin:')) { settings.skin = a.slice(5); settings.skinRnd = false; await saveSettings(); setSkin(); }
   else if (a?.startsWith('bg:')) { settings.bgTheme = a.slice(3); await saveSettings(); setBgTheme(); paintCoverBg(); render(); }
   else if (a?.startsWith('lang:')) { settings.lang = a.slice(5); await saveSettings(); location.reload(); }
   else if (a === 'invite') openInvite();
@@ -4545,7 +4545,7 @@ $('#mixChip').onclick = () => layer.querySelector('.mixviz') ? closeLayer() : op
 $('#eqBtn').onclick = $('#fEq').onclick = () => layer.querySelector('.eqgraph') ? closeLayer() : openEq();
 $('#queueBtn').onclick = $('#fQueue').onclick = openQueue;
 $('#fMix').onclick = () => layer.querySelector('.mixviz') ? closeLayer() : openMix();
-const openFull = () => { stackKey = null; paintStack(); $('#full').classList.add('open'); if (engine.track && navigator.onLine) loadLyrics().then(() => paintPeek(engine.position)).catch(() => {}); };
+const openFull = () => { stackKey = null; paintStack(); $('#full').classList.add('open'); skinCall('state'); if (engine.track && navigator.onLine) loadLyrics().then(() => paintPeek(engine.position)).catch(() => {}); };
 const closeFull = () => { $('#full').classList.remove('open'); setLyrics(false); };
 $('#fArtist').addEventListener('click', () => { if ($('#fArtist').dataset.view) closeFull(); });
 $('#npArtist').addEventListener('click', () => { if ($('#npArtist').dataset.view) setTimeout(closeFull, 0); });
@@ -4586,8 +4586,16 @@ function setLayout() {
   skinOn(settings.skin || ''); paintFoot(footIds());
 }
 // Тема оформления: переставить кнопки и перерисовать всё, что от неё зависит
+// любая тема, кроме нынешней и «Классической»
+// Как колода карт: пока не выпадут все, ни одна не повторится
+function otherSkin() {
+  const all = Object.keys(SKINS).filter(k => k !== 'classic'), now = settings.skin || '';
+  let left = (settings.skinDeck || []).filter(k => all.includes(k) && k !== now); if (!left.length) left = all.filter(k => k !== now);
+  const k = left[Math.random() * left.length | 0]; settings.skinDeck = left.filter(x => x !== k); return k;
+}
 function setSkin() {
-  setLayout(); try { SKINS[settings.skin]?.player ? localStorage.setItem('mixSkin', settings.skin) : localStorage.removeItem('mixSkin'); } catch {}
+  const boot = settings.skinRnd ? settings.skinNext : settings.skin; // что boot.js покажет при следующем запуске: в режиме «Случайная тема» следующая выбрана заранее, чтобы не мелькала прежняя
+  setLayout(); try { SKINS[boot]?.player ? localStorage.setItem('mixSkin', boot) : localStorage.removeItem('mixSkin'); } catch {}
   nextKey = null; lastIn = ''; if (toneNow) setToneVars(...toneNow);
   listFrom = -1; paintNow(); paintState(); render();
 }
@@ -4683,6 +4691,7 @@ async function boot() {
     if (new URLSearchParams(location.search).has('owner')) { settings.owner = true; saveSettings(); }
     setTimeout(handleProfileLink, 600);
     { const pl = new URLSearchParams(location.search).get('pl'); if (pl) setTimeout(() => { importShared(pl); history.replaceState(null, '', location.pathname); }, 1500); }
+    if (settings.skinRnd) { settings.skin = settings.skinNext in SKINS && settings.skinNext !== 'classic' ? settings.skinNext : otherSkin(); settings.skinNext = otherSkin(); saveSettings(); }
     setLang(settings.lang); setSkin();
     const l = await db.get('kv', 'library');
     if (l) { lib.likes = new Set(l.likes); lib.playlists = l.playlists || []; lib.history = l.history || []; lib.listens = l.listens || []; waveFx = l.wave || {}; lib.profile = l.profile || null; }
@@ -4915,6 +4924,23 @@ void main(){
       await engine.pause(); engine.setVolume(v0); i = 3; stop(); toast('Спокойной ночи');
     }, 5000);
   };
+})();
+
+// Нажатие в любое свободное место плеера — пауза, ещё одно — дальше. Кнопки, перемотка, ручки, свайпы и удержание работают как раньше.
+// Там, где двойное нажатие ставит лайк, ждём треть секунды: вдруг это лайк
+(() => {
+  const full = $('#full'), BUSY = 'button, a, input, select, textarea, label, #lyrics, #lyPeek, #fNext, #vol, [data-view], [data-seek], [data-act], .prog, .pwave, .track, .fnext, .fullgrab, .vk, .vfade, .dialog, .klist, [role=button], [role=slider]', LIKE = '#stack, .vdeck, .kstage, .sbox, .xbox';
+  let d = null, wait = 0;
+  full.addEventListener('pointerdown', e => {
+    const again = wait; clearTimeout(wait); wait = 0;
+    d = e.button || !e.isPrimary || again || e.target.closest(BUSY) || lyricsOn || layer.firstElementChild || document.querySelector('.menu, .pop') || full.classList.contains('seq') || String(getSelection()) ? null : { x: e.clientX, y: e.clientY, t: e.timeStamp, id: e.pointerId, like: !!e.target.closest(LIKE) };
+  }, true);
+  addEventListener('pointercancel', () => { d = null; }, true);
+  addEventListener('pointerup', e => {
+    const s = d; if (!s || e.pointerId !== s.id) return; d = null;
+    if (!engine.track || Math.hypot(e.clientX - s.x, e.clientY - s.y) > 8 || e.timeStamp - s.t > 380) return;
+    if (s.like) wait = setTimeout(() => { wait = 0; toggle(); }, 330); else toggle();
+  }, true);
 })();
 
 // Двойной тап по обложке в большом плеере — лайк с сердцем

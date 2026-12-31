@@ -1,8 +1,13 @@
 [
   {
     "added": "2026-12-31",
-    "ru": "<b>Случайная тема</b>: кнопка в Настройках под списком тем. Нажал, и у Mix другой вид.",
-    "en": "<b>Random theme</b>: a button in Settings under the theme list. One tap and Mix looks different."
+    "ru": "<b>Пауза в любом месте</b>: нажми на свободное место плеера, и музыка остановится, ещё раз — продолжит. Двойное нажатие по обложке по-прежнему ставит лайк. Эквалайзер «Среза» на телефоне открывает удержание обложки.",
+    "en": "<b>Pause anywhere</b>: tap any free spot in the player to pause, tap again to go on. A double tap on the cover still likes the song. On a phone, hold the cover in Slice to open its equalizer."
+  },
+  {
+    "added": "2026-12-31",
+    "ru": "<b>Случайная тема</b>: включи в Настройках под списком тем, и при каждом запуске у Mix будет новый вид. Выбрал тему сам — режим выключился.",
+    "en": "<b>Random theme</b>: turn it on in Settings under the theme list and Mix looks different every time you open it. Pick a theme yourself and it turns off."
   },
   {
     "added": "2026-12-31",

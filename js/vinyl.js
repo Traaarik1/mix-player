@@ -95,7 +95,7 @@ export function track(t) {
   clearTimeout(soon); soon = setTimeout(ahead, 2500);
   if (!swap) { label(discs[cur]); press(discs[cur]); tick(c.engine.position, c.engine.duration, true); return; }
   // рука поднимается, старая пластинка уезжает, новая ложится, рука опускается на край
-  const old = discs[cur]; cur ^= 1; const nu = discs[cur]; drag = null; deck.classList.remove('vscrub', 'vgrab');
+  const old = discs[cur]; cur ^= 1; const nu = discs[cur]; if (drag?.on) c.commit(null); drag = null; /* песня сменилась под пальцем: отпускаем перемотку, иначе часы замрут */ deck.classList.remove('vscrub', 'vgrab');
   deck.classList.add('vswap'); setArm(REST); clearTimeout(deck.tm);
   for (const d of discs) d.getAnimations().forEach(a => a.cancel()); old.hidden = nu.hidden = false; nu.style.setProperty('--cut', R_OUT * 100 + '%');
   nu.dataset.k = ''; label(nu); press(nu);
@@ -113,7 +113,7 @@ export function state() { if (deck && c.engine.track) press(discs[cur]); ctl.run
 
 // ---------- палец на пластинке и на игле ----------
 function grab(e) {
-  if (!c.engine.track || !c.engine.duration || deck.classList.contains('vswap') || e.button) return;
+  if (!c.engine.track || !c.engine.duration || deck.classList.contains('vswap') || e.button || drag) return; // второй палец не перехватывает перемотку
   const r = pad.getBoundingClientRect(), R = r.width / 2, x = (e.clientX - r.left) / R - 1, y = (e.clientY - r.top) / R - 1;
   // близко к руке берём иглу, иначе саму пластинку
   const a = (last + 90) / DEG, vx = x - PX, vy = y - PY, along = vx * Math.cos(a) + vy * Math.sin(a), off = Math.abs(-vx * Math.sin(a) + vy * Math.cos(a));

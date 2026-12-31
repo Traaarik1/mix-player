@@ -130,7 +130,7 @@ const jump = (T, F) => { const kf = []; F.forEach((s, i) => { kf.push({ offset: 
 const caret = (el, P, ws, on, cls) => { const e = div('kcaret ' + cls, `width:${P[0].fs * .5}px;height:${P[0].fs * .95}px;transform:translate(${P[0].x}px,${P[0].y}px)`); el.append(e); if (!on) return []; const T = spans(ws), kf = []; P.forEach((p, i) => { const n = [...ws[p.i].w].length; for (let q = 0; q <= n; q++) { const o = T[i][0] + (T[i][1] - T[i][0]) * q / n; kf.push({ offset: Math.min(1, o), transform: `translate(${(p.x + p.w * q / n).toFixed(1)}px,${p.y.toFixed(1)}px)`, easing: 'steps(1, end)' }); } }); if (kf.at(-1).offset < 1) kf.push({ ...kf.at(-1), offset: 1 }); return [[e, kf]]; };
 const shake = (el, ws, on, d) => on ? [[el, spans(ws).flatMap(([a, b]) => { const s = Math.min(.05, (b - a) * .5); return [[0, 0, 0], [.25, d, -d], [.5, -d, d * .6], [.75, d * .5, d], [1, 0, 0]].map(([k, x, y]) => ({ offset: Math.min(1, a + s * k), translate: `${x}px ${y}px` })); })]] : [];
 Object.assign(S, {
-  mirror: { k: 'corm', act: 'fade', ok: n => n >= 2, f(L, W, H) { const p = para(L, 'corm', W, H * .5, 1.02, Math.max(84, W * .13), 'c'); return p.ws.map(a => ({ ...a, y: a.y + H * .54 - p.h })); }, extra(el, P, ws, { H }) { const m = div('kmir', `transform-origin:0 ${H * .55}px`); for (const e of [...el.children]) { const n = e.cloneNode(true); n.querySelector('.kfill')?.remove(); m.append(n); } el.append(m); return []; } },
+  mirror: { k: 'corm', act: 'fade', ok: n => n >= 2, f(L, W, H) { const p = para(L, 'corm', W, H * .5, 1.02, Math.max(84, W * .13), 'c'); return p.ws.map(a => ({ ...a, y: a.y + H * .54 - p.h })); }, extra(el, P, ws, { H }) { const m = div('kmir', `transform-origin:0 ${H * .55}px`); for (const e of [...el.children]) { const n = e.cloneNode(true); n.querySelector('.kfill')?.remove(); n.removeAttribute('data-i'); m.append(n); } el.append(m); return []; } },
   poles: { k: 'mono1', act: 'drop', ok: few(2, 5, 9), f(L, W, H) { const m = Math.max(...L.map(x => [...x.w].length)), cw = W / L.length, fs = Math.min(H * .98 / (m * .92), cw / .98, 110), g = Math.min(cw, fs * 1.5), x0 = (W - g * L.length) / 2; return L.flatMap((x, i) => { const cs = [...x.w.toUpperCase()], y0 = (H - m * .92 * fs) / 2 + (i % 2) * (m - cs.length) * .92 * fs; return cs.map((ch, n) => { const w = wide('mono1', ch) * fs; return { i, t: ch, a: n / cs.length, b: (n + 1) / cs.length, x: x0 + g * i + (g - w) / 2, y: y0 + n * .92 * fs, fs, w }; }); }); } },
   orbit: { k: 'yes', ks: ['yes', 'text'], ok: (n, m, L) => n >= 4 && m <= 12 && sum(L.map(x => x.w.length)) <= 60, f(L, W, H) { const R = Math.min(W, H) / 2 * .99, tw = sum(L.map(x => wide('text', x.w))) + .5 * L.length, fs = clamp(R * 5.6 / tw, 15, R * .2), r = R - fs * .6, sp = Math.min(.5 + (Math.PI * 2 * r / fs - tw) / L.length, 1.6), cx0 = W / 2, cy = H / 2, out = [], all = tw + (sp - .5) * L.length; let u = -Math.PI / 2 - all * fs / r / 2;
     L.forEach((x, i) => { const v = wide('yes', x.w), f = Math.min((r - fs) * 1.72 / v, R * .56); out.push({ i, x: cx0 - v * f / 2, y: cy - f * .55, fs: f, w: v * f, cls: 'kone' }); });
@@ -172,7 +172,8 @@ const ACT = {
   wipe: (n, box) => [[{ clipPath: box ? 'inset(-40% 108% -40% -8%)' : 'inset(-40% calc(100% - .3em) -40% -8%)' }, ...(box ? [] : [{ clipPath: 'inset(-40% .3em -40% -8%)', offset: .96 }]), ON]], type: (n, box) => [[{ clipPath: box ? 'inset(-40% 100% -40% 0)' : 'inset(-40% calc(100% - .35em) -40% 0)' }, { clipPath: box ? 'inset(-40% 0% -40% 0)' : 'inset(-40% .35em -40% 0)' }], 9, `steps(${n}, jump-start)`],
   rise: (n, box) => [[{ clipPath: box ? 'inset(108% -8% -40% -8%)' : 'inset(calc(100% - .3em) -8% -40% -8%)' }, ON], .5], fade: () => [[{ ...NO, opacity: 0 }, { ...NO, opacity: 1 }]], snap: () => [[{ ...NO, opacity: 0 }, { ...NO, opacity: 1 }], .05],
   stamp: () => [[{ ...NO, opacity: 0, transform: 'scale(1.7)' }, { ...NO, opacity: 1, transform: 'scale(.95)', offset: .6 }, { ...NO, opacity: 1, transform: 'none' }], .22, 'ease-in'],
-  drop: () => [[{ ...NO, opacity: 0, transform: 'translateY(-70%)' }, { ...NO, opacity: 1, transform: 'translateY(6%)', offset: .65 }, { ...NO, opacity: 1, transform: 'none' }], .3, 'ease-in'],
+  // слово наливается сверху вниз на своём месте: раньше оно падало с соседней строки, и на миг буквы двоились
+  drop: (n, box) => box ? [[{ ...NO, opacity: 0, transform: 'translateY(-14%)' }, { ...NO, opacity: 1, transform: 'translateY(4%)', offset: .65 }, { ...NO, opacity: 1, transform: 'none' }], .3, 'ease-in'] : [[{ clipPath: 'inset(-40% -8% 100% -8%)' }, ON], .34, 'ease-in'],
   pop: () => [[{ ...NO, opacity: 0, transform: 'scale(.6)' }, { ...NO, opacity: 1, transform: 'scale(1.14)', offset: .55 }, { ...NO, opacity: 1, transform: 'none' }], .28, 'ease-out'],
   slide: () => [[{ ...NO, opacity: 0, transform: 'translateX(-.7em)' }, { ...NO, opacity: 1, transform: 'none' }], .24, 'cubic-bezier(.2,.8,.3,1)'], flip: () => [[{ ...NO, opacity: 0, transform: 'perspective(300px) rotateX(-90deg)' }, { ...NO, opacity: 1, transform: 'none' }], .22, 'ease-out'],
 };
@@ -197,7 +198,7 @@ const root = document.documentElement, calm = () => matchMedia('(prefers-reduced
 const fmt = s => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
 const seed = s => { let n = 2166136261; for (const x of String(s)) n = Math.imul(n ^ x.charCodeAt(0), 16777619); return () => ((n = Math.imul(n ^ n >>> 15, 2246822507) ^ Math.imul(n ^ n >>> 13, 3266489909)) >>> 0) / 4294967296; };
 const lines = () => { const l = c.lyr(); return l?.synced?.length ? l.synced : null; };
-const wordsOf = (L, i) => { const ws = c.wordTimes(L, i), end = Math.min(L[i + 1]?.t ?? 1e9, ws[ws.length - 1].t + 2.2); return ws.map((w, k) => ({ w: w.w.trim(), t: w.t, d: Math.max(.12, (ws[k + 1]?.t ?? end) - w.t) })).filter(x => x.w); };
+const wordsOf = (L, i) => { let at = 0; const ws = c.wordTimes(L, i).map(w => ({ ...w, t: at = Math.max(at, w.t) })), end = Math.min(L[i + 1]?.t ?? 1e9, ws[ws.length - 1].t + 2.2); return ws.map((w, k) => ({ w: w.w.trim(), t: w.t, d: Math.max(.12, (ws[k + 1]?.t ?? end) - w.t) })).filter(x => x.w); };
 // настроение строк: громкость этого места в песне, скорость слов, повтор (припев), крик или подпевка в скобках
 function moods(L) {
   const pk = [...(c.engine.track?.peaks || '')].map(Number), dur = c.engine.duration || 0, norm = s => s.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim(), cnt = {};
@@ -284,7 +285,7 @@ function grow(el, W, H) {
 }
 export function track(t) {
   if (!box) return; const id = t?.id || null; c.$('#full').classList.toggle('kempty', !t); if (!t) { box.innerHTML = ''; mode = ''; trackId = null; return; }
-  if (id !== trackId) { trackId = id; mode = ''; mini = ''; loadKey = ''; drag = null; closeList(); c.loadLyrics(); }
+  if (id !== trackId) { trackId = id; mode = ''; mini = ''; loadKey = ''; if (drag?.rows) c.commit(null); drag = null; box.style.translate = ''; closeList(); c.loadLyrics(); }
   else { mini = ''; }
   const ck = [t.id, !!t.cover, t.art].join('|'); if (head.dataset.k !== ck) { head.dataset.k = ck; head.innerHTML = c.coverHTML(t); c.hydrateIn(head, true); }
   const img = head.querySelector('img'), my = ++look; if (img) takePic(id, img, my); else { pic?.close?.(); pic = null; picOf = ''; } paintTone(seen.get(id) || fallback(t)); if (img && !seen.has(id)) colorOf(id, img).then(q => { if (q && my === look && box) paintTone(q); });
@@ -298,7 +299,7 @@ function openList(L) {
   list = document.createElement('div'); list.className = 'klist'; const rows = L.map((l, i) => [l, i]).filter(([l]) => l.text);
   list.innerHTML = `<div class="kbar"></div><div class="kroll">${rows.map(([l]) => `<p><time>${fmt(l.t)}</time><span>${esc(l.text)}</span></p>`).join('')}</div>`; box.append(list); c.$('#full').classList.add('kscrub'); return rows;
 }
-function down(e) { if (e.button || !c.engine.track) return; drag = { id: e.pointerId, x: e.clientX, y: e.clientY, ax: '', t: Date.now() }; }
+function down(e) { if (e.button || drag || !c.engine.track) return; drag = { id: e.pointerId, x: e.clientX, y: e.clientY, ax: '', t: Date.now() }; }
 function move(e) {
   if (!drag || e.pointerId !== drag.id) return; const dx = e.clientX - drag.x, dy = e.clientY - drag.y;
   if (!drag.ax) { if (Math.hypot(dx, dy) < 9) return; drag.ax = Math.abs(dx) > Math.abs(dy) ? 'x' : 'y'; box.setPointerCapture(e.pointerId); const L = lines(); if (drag.ax === 'y' && L) { drag.rows = openList(L); let k = 0; const pos = c.engine.position; drag.rows.forEach(([l], n) => { if (l.t <= pos + .12) k = n; }); drag.k0 = k; } }
