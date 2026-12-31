@@ -4,11 +4,12 @@ const IGNORE = 'button, input, select, a, .track, .ptr, .vdeck, .kstage, .vk, .v
 function drag(el, { onMove, onEnd, ignore = IGNORE }) {
   let s = null;
   el.addEventListener('pointerdown', e => {
-    if (e.pointerType === 'mouse' || e.target.closest(ignore)) return;
+    if (!e.isPrimary) { if (s) finish(e, true); return; } // второй палец — это не свайп
+    if (e.pointerType === 'mouse' || (e.target.closest(ignore) && !e.target.closest('#openFull'))) return;
     s = { x: e.clientX, y: e.clientY, t: Date.now(), axis: null };
   });
   el.addEventListener('pointermove', e => {
-    if (!s) return;
+    if (!s || !e.isPrimary) return;
     const dx = e.clientX - s.x, dy = e.clientY - s.y;
     // направление решаем один раз, когда палец сдвинулся заметно
     if (!s.axis) { if (Math.hypot(dx, dy) < 10) return; s.axis = Math.abs(dx) > Math.abs(dy) ? 'x' : 'y'; }
@@ -27,7 +28,7 @@ function drag(el, { onMove, onEnd, ignore = IGNORE }) {
 export function setupGestures({ full, stack, mini, onClose, onOpen, onNext, onPrev }) {
   drag(full, {
     onMove: (axis, dx, dy) => {
-      if (axis === 'y' && dy > 0) { full.style.transition = 'none'; full.style.transform = `translateY(${dy}px)`; full.style.borderRadius = '24px 24px 0 0'; }
+      if (axis === 'y') { dy = Math.max(0, dy); full.style.transition = 'none'; full.style.transform = `translateY(${dy}px)`; full.style.borderRadius = '24px 24px 0 0'; }
       if (axis === 'x') { stack.style.transition = 'none'; stack.style.translate = `${dx}px 0`; stack.style.opacity = Math.max(.4, 1 - Math.abs(dx) / 500); }
     },
     onEnd: (axis, dx, dy, speed) => {

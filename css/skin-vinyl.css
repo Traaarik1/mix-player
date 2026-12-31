@@ -16,7 +16,7 @@ body main, body .rail { background: none !important; }
 #full .fmeta, #full #closeFull { display: none !important; }
 #full #stack { display: none !important; }
 body.noplay #full #stack { display: grid !important; width: 100% !important; height: auto !important; flex: 1; margin: 0 !important; place-content: center; animation: none !important; aspect-ratio: auto; }
-body.noplay #full :is(.vdeck, .vinfo, .vctl, .vfoot, .vvol) { display: none; }
+body.noplay #full :is(.vdeck, .vamp, .vstart, .vfade, .vlogo, .vspks, .vinfo, .vctl, .vfoot, .vvol) { display: none; }
 #full .fullgrab { background: currentColor; opacity: .7; width: 56px; margin-left: -28px; }
 #full .ib { width: 40px; height: 44px; display: grid; place-items: center; padding: 0; border: 0; border-radius: 10px; background: none !important; color: inherit; position: relative; box-shadow: none; }
 #full .ib svg { width: 23px; height: 23px; margin: 0; fill: currentColor; color: inherit; }

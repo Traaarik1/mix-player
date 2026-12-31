@@ -37,7 +37,7 @@ function move(e) {
 function up(e) { if (!hold || e.pointerId !== hold.id) return; e.stopPropagation(); hold.el.classList.remove('vheld'); hold = null; }
 function wheel(e) { const k = keyOf(e); if (!k) return; e.preventDefault(); put(k, get(k) + (k === 'speed' ? 1 : -1) * Math.sign(e.deltaY) * (k === 'speed' ? 1 / 60 : .04)); }
 function dbl(e) { const k = keyOf(e); if (k && k !== 'vol') { e.preventDefault(); put(k, .5); } }
-function press(e) { c.$('#full').classList.remove('vptr'); const k = keyOf(e); if (!k || e.target.id === 'vol') return; const s = { ArrowUp: 1, ArrowRight: 1, ArrowDown: -1, ArrowLeft: -1 }[e.key]; if (e.key === 'Home') put(k, .5); else if (s) put(k, get(k) + s * (k === 'speed' ? 1 / 60 : 1 / 24)); else return; e.preventDefault(); e.stopPropagation(); }
+function press(e) { c.$('#full').classList.remove('vptr'); const k = keyOf(e); if (!k || e.target.id === 'vol' || e.ctrlKey || e.metaKey) return; const s = { ArrowUp: 1, ArrowRight: 1, ArrowDown: -1, ArrowLeft: -1 }[e.key]; if (e.key === 'Home') put(k, .5); else if (s) put(k, get(k) + s * (k === 'speed' ? 1 / 60 : 1 / 24)); else return; e.preventDefault(); e.stopPropagation(); }
 // ---------- звук: отвод после эквалайзера, до громкости; на то, что слышно, не влияет ----------
 function listen() {
   const x = c.engine.ctx, from = c.engine.filters?.at(-1); if (!x || !from) return null; if (tap?.x === x) return tap;

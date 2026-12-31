@@ -244,7 +244,7 @@ const PAT = [
 const ALL = { ...UI, ...EN };
 const LONG = Object.keys(ALL).filter(k => k.length >= 14).sort((a, b) => b.length - a.length);
 // где лежат названия треков, артистов, альбомов: там переводим только целую строку из словаря
-const CONTENT = '.ttl, .t, .a, #npTitle, #npArtist, #fTitle, #fArtist, .lyrics, .album b, .artist b, .arthead b, .was, .is, .fnext, .ktxt, .qrow .ttl, .recap, .kstage, #viewTitle';
+const CONTENT = '.ttl, .t, .a, #npTitle, #npArtist, #fTitle, #fArtist, .lyrics, .album b, .artist b, .arthead b, .was, .is, .fnext, .ktxt, .qrow .ttl, .recap, .kstage, #viewTitle, .stcut';
 const CYR = /[А-Яа-яЁё]/;
 
 export function tr(s) {

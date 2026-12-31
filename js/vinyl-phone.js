@@ -64,7 +64,7 @@ export function track(t) {
   if (!deck) return; const k = t ? [t.id, !!t.cover, t.art].join() : ''; 
   deck.classList.toggle('vempty', !t);
   if (k === key) { if (t) press(discs[cur]); return; }
-  const swap = id && t && t.id !== id && !calm(); key = k; id = t?.id || null;
+  const was = id, swap = id && t && t.id !== id && !calm(); key = k; id = t?.id || null;
   if (!t) { setArm(REST); return; }
   if (!swap) { label(discs[cur]); press(discs[cur]); tick(c.engine.position, c.engine.duration, true); return; }
   // рука поднимается, старая пластинка уезжает, новая ложится, рука опускается на край
@@ -72,7 +72,7 @@ export function track(t) {
   deck.classList.add('vswap'); setArm(REST); clearTimeout(deck.tm);
   for (const d of discs) d.getAnimations().forEach(a => a.cancel()); old.hidden = nu.hidden = false; nu.style.setProperty('--cut', R_OUT * 100 + '%');
   nu.dataset.k = ''; label(nu); press(nu);
-  const e = 'cubic-bezier(.45,.05,.25,1)', back = t.id === c.prevId?.();
+  const e = 'cubic-bezier(.45,.05,.25,1)', back = was === c.prevId?.();
   old.animate([{ translate: '0 0' }, { translate: `${back ? 135 : -135}% -8%` }], { duration: 620, delay: 120, easing: e, fill: 'forwards' });
   nu.animate([{ translate: `${back ? -135 : 135}% 8%` }, { translate: '0 0' }], { duration: 680, delay: 220, easing: e, fill: 'backwards' });
   deck.tm = setTimeout(() => { if (!deck) return; old.hidden = true; for (const x of old.querySelectorAll('canvas')) x.width = x.height = 0; old.dataset.k = ''; deck.classList.remove('vswap'); tick(c.engine.position, c.engine.duration, true); }, 920);
@@ -94,7 +94,7 @@ function grab(e) {
   if (!needle && dist > 1) return;
   e.preventDefault(); deck.setPointerCapture(e.pointerId);
   const ang = Math.atan2(vy, vx) * DEG - 90;
-  drag = { needle, R, id: e.pointerId, from: c.engine.position, pos: c.engine.position, d0: last - ang, a: Math.atan2(y, x), turn: 0, sx: e.clientX, sy: e.clientY, on: false };
+  drag = { needle, R, id: e.pointerId, from: c.engine.position, pos: c.engine.position, d0: last - ang, a: Math.atan2(y, x), turn: 0, r0: parseFloat(discs[cur].querySelector('.vlab').style.rotate) || 0, sx: e.clientX, sy: e.clientY, on: false };
 }
 function move(e) {
   if (!drag || e.pointerId !== drag.id) { if (e.pointerType === 'mouse' && !drag) hover(e); return; }
@@ -106,8 +106,8 @@ function move(e) {
   } else {
     const a = Math.atan2(y, x), d = ((a - drag.a + Math.PI * 3) % (Math.PI * 2)) - Math.PI; drag.a = a;
     if (Math.hypot(x, y) > .08) drag.turn += d; 
-    const p = clamp(drag.from + drag.turn / (Math.PI * 2) * TURN, 0, dur); drag.pos = p;
-    discs[cur].querySelector('.vlab').style.rotate = drag.turn.toFixed(4) + 'rad';
+    const p = clamp(drag.from + drag.turn / (Math.PI * 2) * TURN, 0, dur); drag.pos = p; drag.turn = (p - drag.from) / TURN * Math.PI * 2; // у начала и конца песни пластинка упирается
+    discs[cur].querySelector('.vlab').style.rotate = (drag.r0 + drag.turn).toFixed(4) + 'rad';
   }
   drag.pos = Math.min(drag.pos, Math.max(0, dur - .5));
   aim(drag.pos / dur); c.preview(drag.pos);

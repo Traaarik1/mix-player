@@ -90,7 +90,7 @@ Object.assign(S, {
     extra(el, P, ws, { on }) { const T = spans(ws), e = [...el.querySelectorAll('.kone')]; e[0].style.opacity = 1; if (!on || e.length < 2) return [];
       return e.map((x, i) => { const a = T[i][0], b = T[i + 1]?.[0] ?? 1, k = []; if (i) k.push({ offset: 0, opacity: 0 }, { offset: a, opacity: 0 }); k.push({ offset: a, opacity: 1 }, { offset: b, opacity: 1 }); if (T[i + 1]) k.push({ offset: b, opacity: 0 }, { offset: 1, opacity: 0 }); return [x, k]; }); } },
   // титры уходят вдаль, текущая строка приближается
-  crawl: { k: 'tall', ok: n => n >= 5, f(L, W, H) { const p = para(L, 'tall', W * .96, H * 1.1, .94, W * .3, 'c'); return p.ws.map(a => ({ ...a, x: a.x + W * .02, y: a.y + H - p.h })); } },
+  crawl: { k: 'tall', ok: n => n >= 5, f(L, W, H) { const p = para(L, 'tall', W * .96, H * (W > H ? .74 : 1.1), .94, W * .3, 'c'); return p.ws.map(a => ({ ...a, x: a.x + W * .02, y: a.y + H - p.h })); } },
   // буквы, вырезанные из разных журналов
   ransom: { k: 'mix', box: 1, ok: (n, m, L) => m <= 10 && n <= 7 && sum(L.map(x => x.w.length)) <= 34, f(L, W, H) {
     const w = L.map(x => [...x.w].length * .84); let b = null; for (let n = 1; n <= Math.min(7, w.length); n++) { const rows = split(w, n), m = Math.max(...rows.map(([i, j]) => sum(w.slice(i, j)) + .4 * (j - i - 1))), fs = Math.min(W * .96 / m, H * .94 / (n * 1.3), 120); if (!b || fs > b.fs) b = { fs, rows }; }
@@ -243,6 +243,9 @@ function why() { const l = c.lyr(), s = !l ? '' : l.synced?.length ? (l.from ===
 const near = (L, i, s) => { for (i += s; L[i]; i += s) if (L[i].text) return L[i].text; return ''; };
 function setMini(s) { if (s === mini) return; mini = s; const e = c.$('#npArtist'), t = c.engine.track; if (e && t) e.textContent = s || t.artist || ''; }
 
+// строка давно допета, а до следующей далеко: это проигрыш, хоть в тексте он и не отмечен
+let restAt = -1, restEnd = 0;
+const rest = (L, i, pos) => { if (restAt !== i || L !== rest.L) { restAt = i; rest.L = L; const w = wordsOf(L, i).at(-1), nx = L[i + 1]?.t ?? 1e9; restEnd = w && nx - (w.t + w.d) > 6 ? w.t + w.d + 2.5 : 1e9; } return pos > restEnd; };
 export function tick(pos, dur, force) {
   if (!box || !c.engine.track) return; const L = lines();
   if (!L) { setMini(''); title(); why(); return; }
@@ -250,7 +253,7 @@ export function tick(pos, dur, force) {
   let i = -1; for (let k = 0; k < L.length && L[k].t <= pos + .12; k++) i = k;
   setMini(i >= 0 ? L[i].text || '' : '');
   // до первой строки и на проигрыше заранее показываем, что будут петь дальше
-  let pre = false; if (i < 0 || !L[i].text) { let n = i + 1; while (L[n] && !L[n].text) n++; if (!L[n] || L[n].t - pos > 9) { title(); why(); return; } i = n; pre = true; }
+  let pre = false; if (i < 0 || !L[i].text || rest(L, i, pos)) { let n = i + 1; while (L[n] && !L[n].text) n++; if (!L[n] || L[n].t - pos > 9) { title(); why(); return; } i = n; pre = true; }
   const m = i + (pre ? 'pre' : 'on'); if (m !== mode || force) {
     const same = mode === i + 'pre' && !pre; mode = m; live = i; for (let q = i; q < i + 6; q++) want(sceneOf[q]?.n); draw(wordsOf(L, i), sceneOf[i], pre ? 'pre' : 'on', near(L, i, -1)); if (same) box.lastElementChild?.classList.remove('kin');
     c.part('kprev').textContent = near(L, i, -1); c.part('knxt').textContent = near(L, i, 1);
@@ -310,7 +313,7 @@ function move(e) {
 let tapAt = 0;
 function drop(e, cancel) {
   if (!drag || e.pointerId !== drag.id) return; const d = drag; drag = null; box.style.translate = '';
-  if (d.ax === 'y') { closeList(); if (d.rows) { c.commit(cancel || d.k == null ? null : Math.max(0, d.rows[d.k][0].t - .05)); mode = ''; tick(c.engine.position, c.engine.duration, true); } else if (!cancel && e.clientY - d.y > 130) c.$('#closeFull').click(); return; } // текста нет: тянуть нечего, значит, человек закрывает плеер
+  if (d.ax === 'y') { closeList(); if (d.rows) { c.commit(cancel || d.k == null || d.k === d.k0 ? null : Math.max(0, d.rows[d.k][0].t - .05)); mode = ''; tick(c.engine.position, c.engine.duration, true); } else if (!cancel && e.clientY - d.y > 130) c.$('#closeFull').click(); return; } // текста нет: тянуть нечего, значит, человек закрывает плеер
   if (d.ax === 'x') { const dx = e.clientX - d.x; if (!cancel && Math.abs(dx) > 60) c[dx < 0 ? 'next' : 'prev'](); return; }
   if (!cancel) { const n = Date.now(); if (n - tapAt < 340) { tapAt = 0; c.like(box); } else tapAt = n; }
 }

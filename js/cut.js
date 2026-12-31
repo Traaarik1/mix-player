@@ -24,7 +24,7 @@ async function art(t) {
   const done = () => { pics.set(key, p); if (pics.size > 5) pics.delete(pics.keys().next().value); return p; };
   if (u) try { const im = new Image(); im.crossOrigin = 'anonymous'; im.src = u; await im.decode(); x.imageSmoothingQuality = 'high'; let q = null; try { q = cropOf(im); } catch {} const m = Math.min(im.width, im.height), s = q ? q.s : m; x.drawImage(im, q ? q.x * im.width : (im.width - m) / 2, q ? q.y * im.height : (im.height - m) / 2, s, s, 0, 0, S, S); return done(); } catch {}
   const h = t ? c.hue(t) : 24, q = x.createLinearGradient(0, 0, S * .4, S); q.addColorStop(0, `hsl(${h} 42% 38%)`); q.addColorStop(1, `hsl(${h} 46% 13%)`); x.fillStyle = q; x.fillRect(0, 0, S, S);
-  if (t) { x.fillStyle = `hsl(${h} 60% 78%)`; x.font = '700 620px Onest, sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText((t.artist || t.title || '♪').trim()[0].toUpperCase(), S / 2, S / 2 + 34); }
+  if (t) { x.fillStyle = `hsl(${h} 60% 78%)`; x.font = '700 620px Onest, sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText([...(t.artist || t.title || '♪').trim()][0].toUpperCase(), S / 2, S / 2 + 34); }
   return done();
 }
 export async function track(t) {
@@ -46,18 +46,22 @@ function down(e) { if (e.button || !e.isPrimary || !c.engine.track || !pic) retu
   const p = at(e); drag = { pid: e.pointerId, from: p, to: p, t: performance.now(), live: false, w: 0 }; }
 function move(e) {
   if (!drag || e.pointerId !== drag.pid) return; const p = at(e), dx = p[0] - drag.from[0], dy = p[1] - drag.from[1], l = Math.hypot(dx, dy); drag.to = p;
-  if (!drag.live) { if (l < 10) return; const go = dx > Math.abs(dy) * .8 ? 'prev' : 'next', t = go === 'next' ? c.after?.() : c.before?.();
+  if (!drag.live || l < 70) { if (l < 10) return; const go = dx > Math.abs(dy) * .8 ? 'prev' : 'next', t = go === 'next' ? c.after?.() : c.before?.();
+    if (drag.live && go === drag.go) { drag.l = l; return wake(); } // сторону уточняем, пока палец рядом: по дуге он сначала уходит вниз
     if (!t) { drag = null; return; } drag.live = true; drag.go = go; drag.id = t.id; box.setPointerCapture(e.pointerId); mend = null; const d = drag; art(t).then(x => { d.under = x; wake(); }); }
   drag.l = l; wake();
 }
 function drop(e, cancel) {
   const d = drag; if (!d || e.pointerId !== d.pid) return; drag = null;
   if (!d.live) { if (!cancel) { const n = performance.now(); if (n - tap < 340) { tap = 0; c.like(box); } else tap = n; } return; }
+  const now2 = d.go === 'next' ? c.after?.() : c.before?.(); // очередь могла поменяться, пока вели разрез
+  if (now2 && now2.id !== d.id) { d.id = now2.id; art(now2).then(x => { if (act?.id === now2.id) { act.under = x; wake(); } }); }
   const v = d.l / Math.max(30, performance.now() - d.t), far = d.l > Math.min(W, H) * .32 || (v > .55 && d.l > 46);
   if (cancel || !far || !d.under) { mend = { ...d, t: 0 }; return wake(); }
   if (calm()) { c[d.go](); return; }
   const u = [(d.to[0] - d.from[0]) / d.l, (d.to[1] - d.from[1]) / d.l]; start(d.to, u, { id: d.id, under: d.under, tip: d.to, w: d.w, sure: d.id === picId, slow: 1 });
-  c[d.go](); const a = act; clearTimeout(wait); wait = setTimeout(() => { if (act === a && !a.sure) { act = null; need = true; wake(); } }, 6000); // песня так и не сменилась: возвращаем обложку
+  const a = act, back = () => { if (c && act === a && !a.sure) { act = null; need = true; wake(); } }, r = c[d.go]();
+  clearTimeout(wait); if (!r) { wait = setTimeout(back, 60); return; } r.then(() => setTimeout(back, 300), back); wait = setTimeout(back, 6000); // песня так и не сменилась: возвращаем обложку
 }
 // ---------- разрез ----------
 // где прямая через точку m выходит за край обложки

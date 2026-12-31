@@ -34,7 +34,7 @@ async function art(t) {
   const S = 600, p = document.createElement('canvas'); p.width = p.height = S; const x = p.getContext('2d'), u = t ? await c.art(t) : '';
   if (u) try { const im = new Image(); im.crossOrigin = 'anonymous'; im.src = u; await im.decode(); const m = Math.min(im.width, im.height), f = cropOf(im), d = f ? f.s : m; x.drawImage(im, f ? f.x * im.width : (im.width - m) / 2, f ? f.y * im.height : (im.height - m) / 2, d, d, 0, 0, S, S); return p; } catch {}
   const h = t ? c.hue(t) : 24, q = x.createLinearGradient(0, 0, S * .4, S); q.addColorStop(0, `hsl(${h} 42% 38%)`); q.addColorStop(1, `hsl(${h} 46% 13%)`); x.fillStyle = q; x.fillRect(0, 0, S, S);
-  if (t) { x.fillStyle = `hsl(${h} 60% 78%)`; x.font = '700 380px Onest, sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText((t.artist || t.title || '♪').trim()[0].toUpperCase(), S / 2, S / 2 + 20); }
+  if (t) { x.fillStyle = `hsl(${h} 60% 78%)`; x.font = '700 380px Onest, sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText([...(t.artist || t.title || '♪').trim()][0].toUpperCase(), S / 2, S / 2 + 20); }
   return p;
 }
 function size() { if (!box) return; const k = Math.min(1.5, devicePixelRatio || 1); W = box.clientWidth; H = box.clientHeight; if (!W || !H) return; cv.width = Math.round(W * k); cv.height = Math.round(H * k); g.setTransform(cv.width / W, 0, 0, cv.height / H, 0, 0); N = Math.round(clamp(W / 11, 35, 63) / 7) * 7; if (lev.length !== N) lev = Array(N).fill(0); draw(); wake(); }
@@ -89,7 +89,7 @@ function knife() { const L = b => { let m = 0; for (let i = b * N / 7; i < (b + 
 const barY = i => { const hb = Math.min(W, H * .8); return H - hb * (.62 + shown[i] / 12 * .2); };
 function col(im, x, w, sx, sw, sy, sh, hb, keep, k, dy) {
   const low = hb * keep, top = hb * (1 - keep) * k, y = H - low - top + dy;
-  if (y > 0) g.drawImage(im, sx, sy, sw, 2, x, Math.min(0, dy), w, y - Math.min(0, dy) + 1); // над полосой её же верхний край
+  if (y > dy) g.drawImage(im, sx, sy, sw, 2, x, dy, w, y - dy + 1); // над полосой её же верхний край
   g.drawImage(im, sx, sy, sw, sh * (1 - keep), x, y, w, top + .5); g.drawImage(im, sx, sy + sh * (1 - keep), sw, sh * keep, x, H - low + dy, w, low);
 }
 

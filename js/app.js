@@ -1481,11 +1481,17 @@ function neighbour(id, dir) {
 function shuffled(a) { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.random() * (i + 1) | 0; [a[i], a[j]] = [a[j], a[i]]; } return a; }
 // Вперемешку, но так, чтобы треки подходили друг к другу. Первые 200 подбираем, остальные случайно: дальше всё равно редко доходят.
 function smartShuffle(startId, ids) {
-  const rest = ids.filter(id => id !== startId), first = tracks.get(startId);
-  const rows = rest.map(id => tracks.get(id)).filter(Boolean);
-  const smart = nextWave(rows, currentTaste(), { count: Math.min(200, rows.length), after: first, history: recentIds() }).map(t => t.id);
-  const used = new Set(smart);
-  return [startId, ...smart, ...shuffled(rest.filter(id => !used.has(id)))];
+  // Первые 12 подбираем сразу, чтобы песня включилась без задержки, остальные понемногу, пока она играет
+  const rest = ids.filter(id => id !== startId), used = new Set(), taste = currentTaste(), hist = recentIds();
+  const more = (n, after) => { const got = nextWave(rest.filter(id => !used.has(id)).map(id => tracks.get(id)).filter(Boolean), taste, { count: n, after, history: hist }).map(t => t.id); for (const id of got) used.add(id); return got; };
+  const q = [startId, ...more(12, tracks.get(startId))]; let k = q.length; q.push(...shuffled(rest.filter(id => !used.has(id))));
+  const step = () => {
+    if (queue !== q || q.length !== rest.length + 1 || used.size >= 200) return; // очередь уже другая или её поменяли руками
+    const tail = q.slice(k), left = new Set(tail); if (tail.some(id => used.has(id)) || q.indexOf(curId) >= k) return;
+    const got = more(12, tracks.get(q[k - 1])); if (!got.length) return; for (const id of got) left.delete(id);
+    q.splice(k, q.length, ...got, ...left); k += got.length; setTimeout(step, 250);
+  };
+  setTimeout(step, 1500); return q;
 }
 let skipToken = 0;
 function buildQueue(startId, ids = viewIds()) {
@@ -2284,6 +2290,12 @@ function paintNext() {
 }
 
 // Прогресс обновляем четыре раза в секунду и только то, что изменилось
+// отпустили перемотку: держим новое место, пока звук туда не перейдёт, иначе часы и игла на миг прыгают назад
+function seekFrom(p) {
+  if (p == null) { dragging = null; paintProgress(); return; }
+  const d = dragging = { pos: p }, end = () => { if (dragging === d) { dragging = null; paintProgress(); } };
+  paintProgress(); Promise.resolve(engine.seek(p)).then(end, end); setTimeout(end, 1500);
+}
 let dragging = null, lastPos = '', lastDur = '', lastPct = -1, lastChip = '';
 const posEls = $$('[data-pos]'), durEls = $$('[data-dur]'), fullDur = [...durEls].filter(el => el.closest('.full'));
 let lastLeft = '', lastIn = '';
@@ -2333,7 +2345,7 @@ for (const tr of $$('[data-seek]')) {
   const at = e => { const r = tr.getBoundingClientRect(); return Math.max(0, Math.min(1, (e.clientX - r.left) / r.width)) * engine.duration; };
   tr.addEventListener('pointerdown', e => { if (!engine.track) return; tr.setPointerCapture(e.pointerId); tr.classList.add('drag'); dragging = { pos: at(e) }; });
   tr.addEventListener('pointermove', e => { if (dragging) { dragging.pos = at(e); paintProgress(); } });
-  tr.addEventListener('pointerup', () => { if (!dragging) return; tr.classList.remove('drag'); engine.seek(dragging.pos); dragging = null; });
+  tr.addEventListener('pointerup', () => { if (!dragging) return; tr.classList.remove('drag'); seekFrom(dragging.pos); });
   tr.addEventListener('pointercancel', () => { tr.classList.remove('drag'); dragging = null; });
 }
 
@@ -4569,14 +4581,14 @@ const libBtn = Object.assign(document.createElement('button'), { className: 'pml
 const volBtn = $('#volBtn'), pmHome = { vol: $('#vol').parentNode, mini: $('#miniBtn').parentNode, tabs: $('#tabs').parentNode, tabsNext: $('#tabs').nextSibling };
 setSkinCtx({ engine, coverHTML, hydrateIn,
   preview: p => { dragging = { pos: p }; paintProgress(); },
-  commit: p => { dragging = null; if (p != null) engine.seek(p); paintProgress(); },
+  commit: p => seekFrom(p),
   // ручки «Вертушки» и полосы «Среза»: тот же эквалайзер и та же скорость, что в окнах «Эквалайзер» и «Переход»
   eq: () => settings.eq.slice(), setEq: g => { settings.eq = g.slice(); settings.eqPreset = g.some(v => v) ? '' : 'Ровно'; engine.setEq(settings.eq); saveSettings(); },
   after: () => { const n = engine.nextTrack || (curId && getT(neighbour(curId, 1))); return n && n.id !== curId ? n : null; }, before: () => engine.position > 3 ? engine.track : getT(backStack.at(-1) || (curId && neighbour(curId, -1))) || engine.track, // для «Разреза»
   art: async t => (t.cover ? await coverUrl(t.id).catch(() => '') : t.art) || '', hue: t => toneFor(t)[0], word: s => settings.lang === 'en' ? tr(s) : s, // для «Среза»
   close: () => closeFull(),
   setSpeed: r => { settings.speed = r; engine.setSpeed(r); saveSettings(); paintMixChip?.(); },
-  lyr: () => engine.track && lyrFor === engine.track.id ? lyr : null, wordTimes, loadLyrics: () => loadLyrics().catch(() => {}), speed: () => engine.baseRate || 1, next: () => claim(next)?.(), prev: () => claim(prev)?.(), // для темы «Караоке»
+  lyr: () => engine.track && lyrFor === engine.track.id ? lyr : null, wordTimes, loadLyrics: () => loadLyrics().catch(() => {}), speed: () => engine.baseRate || 1, next: () => { const go = claim(next); return go ? Promise.resolve(go()) : null; }, prev: () => { const go = claim(prev); return go ? Promise.resolve(go()) : null; }, // null: жест не принят
   prevId: () => curId && neighbour(curId, 1)?.id, // листаем назад: прежняя песня стоит следующей
   like: box => { if (!engine.track) return; if (!$('#fLike').classList.contains('on')) $('#fLike').click(); const h = document.createElement('div'); h.className = 'bigheart'; h.innerHTML = '<svg><use href="#i-heart"/></svg>'; box.append(h); setTimeout(() => h.remove(), 900); } });
 function setLayout() {
@@ -4643,7 +4655,7 @@ document.addEventListener('keydown', e => {
   else if (e.code === 'ArrowLeft' && (e.ctrlKey || e.metaKey)) prev();
   else if (e.code === 'ArrowRight' && engine.track) engine.seek(Math.min(engine.duration - 1, engine.position + 10));
   else if (e.code === 'ArrowLeft' && engine.track) engine.seek(Math.max(0, engine.position - 10));
-  else if (e.code === 'Escape') { if (layer.firstElementChild) closeLayer(); else closeFull(); }
+  else if (e.code === 'Escape') { if (layer.firstElementChild) closeLayer(); else if (lyricsOn) setLyrics(false); else closeFull(); }
 });
 
 // ---------- запуск ----------
