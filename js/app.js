@@ -1348,7 +1348,7 @@ function paintList() {
 // пустое место вместо строк, которых сейчас нет в странице
 function padList() {
   if (listFrom < 0 || !listIds.length) return;
-  const rowH = skin()?.rowH || (isPhone() ? 66 : 62), extra = skin()?.nowExtra || 0, at = extra ? listIds.indexOf(curId) : -1, s = $('#rows').style;
+  const rowH = skin()?.rowH || (isPhone() ? 66 : 62), extra = nowExtra(), at = extra ? listIds.indexOf(curId) : -1, s = $('#rows').style;
   s.paddingTop = listFrom * rowH + (at >= 0 && at < listFrom ? extra : 0) + 'px';
   s.paddingBottom = (listIds.length - listTo) * rowH + (at >= listTo ? extra : 0) + 'px';
 }
@@ -1386,11 +1386,24 @@ function updateRow(id) {
 function markCurrent() {
   $$('.row.on').forEach(r => r.classList.remove('on'));
   if (curId) $(`.row[data-id="${CSS.escape(curId)}"]`)?.classList.add('on');
-  if (skin()?.nowExtra) padList();
+  placeNow(true); if (nowExtra()) padList();
+}
+// «Классическая»: строка играющей песни раскрывается, в ней строчка текста и волна с перемоткой
+const isClassic = () => settings.skin === 'classic', nowExtra = () => isClassic() ? 46 : skin()?.nowExtra || 0;
+function placeNow(fresh) {
+  const row = isClassic() && curId ? $('#main .row.on') : null, was = nowEl.parentElement;
+  if (was === row) return; was?.classList.remove('nowx'); if (!row) { nowEl.remove(); return; }
+  row.append(nowEl); row.classList.add('nowx'); paintNowWave();
+  if (fresh && !matchMedia('(prefers-reduced-motion: reduce)').matches) { const h = row.offsetHeight; row.animate([{ height: h - 46 + 'px' }, { height: h + 'px' }], { duration: 260, easing: 'cubic-bezier(.2,.7,.2,1)' }); nowEl.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 320 }); }
+}
+function paintNowWave() {
+  const p = engine.track?.peaks || '', key = curId + p; if (nowEl.dataset.k === key) return; nowEl.dataset.k = key;
+  const n = p.length * 2 || 1, d = p ? [...p].flatMap((c, i) => [+c, (+c + +(p[i + 1] ?? c)) / 2]).map((c, i) => { const h = 8 + c * 9; return `M${i + .3} ${50 - h / 2}h.4v${h}h-.4z`; }).join('') : 'M0 47h1v6h-1z';
+  for (const s of nowEl.querySelectorAll('svg')) { s.setAttribute('viewBox', `0 0 ${n} 100`); s.firstChild.setAttribute('d', d); }
 }
 
 // тема красит строки списка (например, корешки пластинок)
-new MutationObserver(() => skinCall('rows', $('#main'), getT)).observe($('#main'), { childList: true, subtree: true });
+new MutationObserver(() => { placeNow(); skinCall('rows', $('#main'), getT); }).observe($('#main'), { childList: true, subtree: true });
 const isPhone = () => matchMedia('(max-width: 900px)').matches;
 // верхняя панель настраивается: какие разделы показывать — Настройки → «Верхняя панель»
 const TAB_OPTS = { wave: ['wave', 'Волна'], all: ['all', 'Музыка'], artists: ['artist', 'Авторы'], liked: ['heart', 'Любимое'], albums: ['list', 'Альбомы'], recent: ['clock', 'Недавние'], news: ['wand', 'Новинки'], stats: ['eq', 'Итоги'], profile: ['artist', 'Профиль'], wish: ['wish', 'Хочу скачать'], settings: ['gear', 'Настройки'] };
@@ -1700,7 +1713,7 @@ engine.addEventListener('track', () => {
 });
 engine.addEventListener('state', paintState);
 engine.addEventListener('track', () => { if (engine.track && engine.track.source !== 'preview' && !lsGet('mixFirstPlay')) { lsSet('mixFirstPlay', '1'); count('/first-play'); } });
-engine.addEventListener('track', () => { paintWaveBars(); peekLine = -1; peekWho = ''; if (navigator.onLine && $('#full').classList.contains('open')) setTimeout(() => loadLyrics().catch(() => {}), 1200); });
+engine.addEventListener('track', () => { paintWaveBars(); peekLine = -1; peekWho = ''; if (navigator.onLine && (isClassic() || $('#full').classList.contains('open'))) setTimeout(() => loadLyrics().catch(() => {}), 1200); });
 engine.addEventListener('state', () => { paintWaveBars(); skinCall('state'); });
 // Страховка: если следующий трек не запустился сам (не скачался, не раскодировался), пробуем дальше по очереди
 engine.addEventListener('ended', () => { const id = curId, my = skipToken; if (id && neighbour(id, 1)) setTimeout(() => { if (curId === id && skipToken === my) next(); }, 300); }); // человек уже листнул сам: второй раз не надо
@@ -2308,9 +2321,11 @@ let lastLeft = '', lastIn = '';
 const seekEls = $$('[data-seek]').map(tr => [tr.querySelector('.fill'), tr.querySelector('.knob')]);
 // волна как у голосовых в Telegram: только в большом плеере, один слой,
 // столбики перекрашиваются по одному (не каждый кадр) — бережём слабые телефоны
+const nowEl = document.createElement('div'); nowEl.className = 'nowln'; nowEl.innerHTML = '<p></p><div class="nwave"><svg preserveAspectRatio="none" aria-hidden="true"><path/></svg><svg class="nwon" preserveAspectRatio="none" aria-hidden="true"><path/></svg></div>';
 const waveEl = (() => { const tr = $('.full [data-seek]'); if (!tr) return null; const w = document.createElement('div'); w.className = 'wbars'; tr.prepend(w); return w; })();
 let waveFor = null, waveOn = 0;
 function paintWaveBars() {
+  if (nowEl.parentElement) paintNowWave();
   if (!waveEl) return;
   const p = engine.track?.peaks || '';
   if (p === waveFor) return; waveFor = p; waveOn = 0;
@@ -2335,7 +2350,7 @@ function paintProgress() {
   if (pct !== lastPct) {
     lastPct = pct;
     for (const [fill, knob] of seekEls) { fill.style.transform = `scaleX(${pct / 100})`; knob.style.left = pct + '%'; }
-    paintWaveOn(pct);
+    paintWaveOn(pct); if (nowEl.parentElement) nowEl.style.setProperty('--p', pct + '%');
   }
   return pos;
 }
@@ -2347,13 +2362,14 @@ function frame() {
 }
 
 // перемотка перетаскиванием
-for (const tr of $$('[data-seek]')) {
+for (const tr of [...$$('[data-seek]'), nowEl.lastChild]) {
   const at = e => { const r = tr.getBoundingClientRect(); return Math.max(0, Math.min(1, (e.clientX - r.left) / r.width)) * engine.duration; };
   tr.addEventListener('pointerdown', e => { if (!engine.track) return; tr.setPointerCapture(e.pointerId); tr.classList.add('drag'); dragging = { pos: at(e) }; });
   tr.addEventListener('pointermove', e => { if (dragging) { dragging.pos = at(e); paintProgress(); } });
   tr.addEventListener('pointerup', () => { if (!dragging) return; tr.classList.remove('drag'); seekFrom(dragging.pos); });
   tr.addEventListener('pointercancel', () => { tr.classList.remove('drag'); dragging = null; });
 }
+for (const n of ['pointerdown', 'touchstart', 'click']) nowEl.lastChild.addEventListener(n, e => e.stopPropagation(), { passive: true }); // волна в строке перематывает, а не включает песню заново
 
 // ---------- всплывающие панели ----------
 const layer = $('#layer');
@@ -3242,10 +3258,11 @@ function paintPeek(pos) {
   const el = $('#lyPeek'); if (!el) return;
   const mine = lyrFor === engine.track?.id;
   const L = lyr?.synced && mine ? lyr.synced.filter(l => l.text) : null;
-  if (!L || !L.length) { if (peekLine !== -2) { peekLine = -2; el.innerHTML = ''; el.hidden = true; } return; }
+  if (!L || !L.length) { if (peekLine !== -2) { peekLine = -2; nowEl.firstChild.textContent = ''; el.innerHTML = ''; el.hidden = true; } return; }
   let i = -1; for (let k = 0; k < L.length && L[k].t <= pos + .25; k++) i = k;
   if (i === peekLine) return; peekLine = i; el.hidden = false;
   const txt = k => { const w = whoSings(L[k].text); if (w) { if (k === i) peekWho = w.who; return w.line; } return L[k].text; };
+  nowEl.firstChild.textContent = i >= 0 ? txt(i) : '';
   if (i >= 0) { const w = whoSings(L[i].text); peekWho = w ? w.who : peekWho; }
   const ln = k => L[k] ? `<p data-t="${L[k].t}">${esc(txt(k))}</p>` : '<p>&nbsp;</p>';
   el.innerHTML = `${peekWho ? `<small class="lywho">${esc(peekWho)}</small>` : ''}${ln(i - 1)}<p class="now" data-t="${L[Math.max(i, 0)].t}">${i >= 0 ? esc(txt(i)) : '♪'}</p>${ln(i + 1)}`;
@@ -4589,6 +4606,11 @@ $('#closeFull').onclick = () => { if (pmodeOn()) { document.body.classList.toggl
 const pmodeOn = () => document.body.classList.contains('pmode') && matchMedia('(min-width: 1000px)').matches;
 const libBtn = Object.assign(document.createElement('button'), { className: 'pmlib', innerHTML: '<svg><use href="#i-list"/></svg>Библиотека' }); libBtn.dataset.act = 'pmLib';
 const volBtn = $('#volBtn'), pmHome = { vol: $('#vol').parentNode, mini: $('#miniBtn').parentNode, tabs: $('#tabs').parentNode, tabsNext: $('#tabs').nextSibling };
+// «Классическая» на компьютере: в открытом большом плеере громкость под рукой, при закрытии она возвращается вниз
+{ let was = false; new MutationObserver(() => {
+  const now = isClassic() && !document.body.classList.contains('pmode') && $('#full').classList.contains('open') && matchMedia('(min-width: 901px)').matches; if (now === was) return; was = now;
+  if (document.body.classList.contains('pmode') || skin()) return; (now ? $('.fextra') : pmHome.vol).append(volBtn, $('#vol'));
+}).observe($('#full'), { attributes: true, attributeFilter: ['class'] }); }
 setSkinCtx({ engine, coverHTML, hydrateIn,
   preview: p => { dragging = { pos: p }; paintProgress(); },
   commit: p => seekFrom(p),
@@ -4856,7 +4878,7 @@ let setBgTheme = () => {}, bassNow = 0;
 const PRO_BG = ['blobs', 'meshg', 'grain', 'halo', 'fog', 'water', 'glass', 'sun'];
 const bgNow = () => skin()?.ownBg ? '' : settings.bgTheme; // у «Вертушки», «Караоке», «Среза» и «Разреза» свой фон: обычный под ними не виден, и рисовать его незачем
 import('./sun.js').then(m => m.init({ getTheme: bgNow, isPaused: () => engine.paused })).catch(e => console.warn(e));
-if (!matchMedia('(prefers-reduced-motion: reduce)').matches) import('./themes-pro.js').then(m => m.init({ getTheme: bgNow, isPaused: () => engine.paused })).catch(e => console.warn(e));
+if (!matchMedia('(prefers-reduced-motion: reduce)').matches) import('./themes-pro.js').then(m => m.init({ getTheme: bgNow, isPaused: () => engine.paused, getBass: () => bassNow })).catch(e => console.warn(e));
 if (false) (() => { // старая лава на видео — заменена живым шейдером ниже
   const cv = document.createElement('canvas'); cv.id = 'glass'; cv.setAttribute('aria-hidden', 'true');
   const gl = cv.getContext('webgl', { antialias: false, alpha: false });

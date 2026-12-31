@@ -37,10 +37,10 @@ const colors = () => ['--c1', '--c2', '--c3'].map(n => lift(hex(css(n))));
 
 const loadScript = src => new Promise((ok, no) => { if (document.querySelector(`script[src="${src}"]`)) return ok(); const s = document.createElement('script'); s.src = src; s.onload = ok; s.onerror = no; document.head.append(s); });
 
-export function init({ getTheme, isPaused }) {
+export function init({ getTheme, isPaused, getBass = () => 0 }) {
   const box = document.createElement('div'); box.className = 'fxpro'; box.setAttribute('aria-hidden', 'true');
   (document.querySelector('#full.open') ? document.querySelector('#fullbg') : document.querySelector('#fx')).prepend(box);
-  let imgSrc = '', glassT = 0, glassAt = 0, cur = null, mount = null, vanta = null, key = '', noise = null, busy = false;
+  let imgSrc = '', glassAt = 0, glassB = 0, glassWas = 0, cur = null, mount = null, vanta = null, key = '', noise = null, busy = false;
   const stop = () => { mount?.dispose(); mount = null; vanta?.destroy(); vanta = null; box.replaceChildren(); cur = null; key = ''; };
   const start = async t => {
     busy = true; stop(); cur = t; const c = colors(); key = c.join();
@@ -49,6 +49,7 @@ export function init({ getTheme, isPaused }) {
         const p = PAPER[t]; const u = p.u(c);
         if (p.img) { const im = await coverImg(); if (cur !== t) return busy = false; if (!im) throw new Error('нет обложки'); u.u_image = im; imgSrc = document.querySelector('.np-cover img')?.src; }
         else if ('u_size' in u || t === 'grain') { noise ??= getShaderNoiseTexture(); if (!noise.complete) await new Promise(r => noise.onload = r); u.u_noiseTexture = noise; }
+        glassWas = 0;
         mount = new ShaderMount(box, p.frag, u, undefined, p.speed, Math.random() * 1e5, 1, 700 * 1000);
       } else {
         await loadScript('vendor/vanta/three.min.js'); await loadScript(`vendor/vanta/vanta.${t}.min.js`);
@@ -62,10 +63,16 @@ export function init({ getTheme, isPaused }) {
     busy = false;
   };
   let paused = null;
-  // стекло само по себе неподвижное — медленно покачиваем рёбра
-  const glassLoop = now => { requestAnimationFrame(glassLoop); if (cur !== 'glass' || !mount || document.hidden || now - glassAt < 13) return; const dt = Math.min(3, (now - glassAt) / 16.7); glassAt = now; glassT += (isPaused() ? .0012 : .005) * dt; // скорость одна и та же на 60 и 180 Гц
-     mount.setUniforms({ u_shift: Math.sin(glassT) * .5, u_angle: 8 * Math.sin(glassT * .37) }); };
-  // стекло неподвижное: покачивание рёбер на телефоне выглядело как дрожание фона
+  // Стекло неподвижное: само покачивание рёбер выглядело как дрожание фона. На компьютере оно отвечает только басу:
+  // полосы чуть расходятся и светлеют, потом плавно возвращаются. На телефоне бас не измеряется, и стекло стоит.
+  const glassLoop = now => {
+    requestAnimationFrame(glassLoop); if (cur !== 'glass' || !mount || document.hidden || now - glassAt < 15) return;
+    const dt = Math.min(3, (now - glassAt) / 16.7), to = isPaused() ? 0 : Math.min(1, getBass()); glassAt = now;
+    glassB += (to - glassB) * Math.min(1, (to > glassB ? .22 : .07) * dt); if (glassB < .004) glassB = 0;
+    if (Math.abs(glassB - glassWas) < .004 && (glassB || !glassWas)) return; glassWas = glassB;
+    mount.setUniforms({ u_distortion: .55 + .2 * glassB, u_highlights: .12 + .3 * glassB });
+  };
+  if (!matchMedia('(max-width: 900px)').matches) requestAnimationFrame(glassLoop);
   setInterval(() => {
     const t = getTheme(); const on = PRO_THEMES.includes(t);
     document.body.classList.toggle('haspro', on); box.hidden = !on;

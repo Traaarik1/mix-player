@@ -1,6 +1,16 @@
 [
   {
     "added": "2026-12-31",
+    "ru": "<b>«Классическая»: живая строка.</b> Песня, которая играет, раскрывается прямо в списке: строчка текста и волна, по которой можно перемотать.",
+    "en": "<b>Classic: live row.</b> The playing song expands right in the list with the current lyric line and a waveform you can seek."
+  },
+  {
+    "added": "2026-12-31",
+    "ru": "<b>«Основная»: стекло слышит музыку.</b> На компьютере полосы на фоне расходятся и светлеют от баса.",
+    "en": "<b>Main: glass that hears the music.</b> On a computer the background ribs spread and brighten with the bass."
+  },
+  {
+    "added": "2026-12-31",
     "ru": "<b>Пульт в «Вертушке»</b> на компьютере: веди кроссфейдер, и две песни играют сразу. Рядом «Свести сейчас», длина перехода, умный микс, ровный звук и наборы эквалайзера.",
     "en": "<b>Mixer in Turntable</b> on a computer: drag the crossfader and two songs play at once. Next to it are Mix now, crossfade length, smart mix, even volume and equalizer presets."
   },
