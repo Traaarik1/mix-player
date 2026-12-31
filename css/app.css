@@ -1148,7 +1148,7 @@ body.playing .full.open #stack { animation: coverSway 9s ease-in-out infinite; }
 .full.tilting #stack::after { opacity: 1; }
 /* лёгкое «дыхание» обложки в такт: пульс тени */
 @keyframes coverGlow { 0%, 100% { box-shadow: 0 30px 70px color-mix(in srgb, var(--c1, #b79cff) 25%, transparent); } 50% { box-shadow: 0 36px 90px color-mix(in srgb, var(--c2, #ff7eb6) 40%, transparent); } }
-body.playing .full.open #stack > :first-child { animation: coverGlow 6s ease-in-out infinite; }
+body.playing .full.open #stack > :first-child { animation: coverGlow 6s steps(24, end) infinite; }
 @media (prefers-reduced-motion: reduce) { #stack { transition: none; } body.playing .full.open #stack > :first-child { animation: none; } }
 @media (max-width: 900px) { body.playing .full.open #stack > :first-child { animation: none; } }
 /* обложка в большом плеере чуть меньше */

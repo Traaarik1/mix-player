@@ -672,7 +672,7 @@ function smartIds(kind) {
   }
   if (kind === 'smart:new') return order.filter(id => (tracks.get(id).addedAt || 0) > now - 14 * DAY && !tracks.get(id).previewOnly).sort((a, b) => tracks.get(b).addedAt - tracks.get(a).addedAt);
   if (kind === 'smart:month') return top(count(now - 30 * DAY)).slice(0, 50);
-  if (kind === 'smart:often') return top(count()).filter(id => count().get(id) >= 3).slice(0, 50);
+  if (kind === 'smart:often') { const m = count(); return top(m).filter(id => m.get(id) >= 3).slice(0, 50); }
   if (kind === 'smart:repeat') { const m = count(now - 7 * DAY); return top(m).filter(id => m.get(id) >= 3).slice(0, 30); }
   if (kind === 'smart:night') { // что ты включаешь с 22:00 до 4:00
     const m = new Map(); for (const l of lib.listens) { const h = new Date(l.at).getHours(); if ((h >= 22 || h < 4) && tracks.has(l.id) && l.played >= 30) m.set(l.id, (m.get(l.id) || 0) + 1); }
@@ -4767,15 +4767,17 @@ engine.addEventListener('track', () => { const f = $('#full'); f.classList.remov
   $('#backdrop').after(fx);
   // бас: только на компьютере, анализатор подключается сбоку к общему выходу
   if (!phone) {
-    let an = null, buf = null, lv = 0;
-    const tick = () => {
-      requestAnimationFrame(tick);
-      if (document.hidden || engine.paused || !engine.ctx || !engine.master) { if (lv > .01) { lv *= .9; fx.style.setProperty('--bass', lv.toFixed(3)); } return; }
+    let an = null, buf = null, lv = 0, at = 0, was = '';
+    // пишем только туда, где бас виден: запись на всю страницу заставляла браузер каждый кадр пересчитывать стили всего
+    const put = () => { bassNow = lv; const v = lv.toFixed(2); if (v === was) return; was = v; for (const el of [fx, ...$$('.orbs')]) if (el.getClientRects().length) el.style.setProperty('--bass', v); };
+    const tick = ts => {
+      requestAnimationFrame(tick); if (ts - at < 30) return; at = ts;
+      if (document.hidden || engine.paused || !engine.ctx || !engine.master) { if (lv > .005) { lv *= .82; put(); } return; }
       if (!an) { an = engine.ctx.createAnalyser(); an.fftSize = 256; an.smoothingTimeConstant = .75; engine.master.connect(an); buf = new Uint8Array(an.frequencyBinCount); }
       an.getByteFrequencyData(buf);
       let b = 0; for (let i = 1; i < 7; i++) b += buf[i]; b = b / 6 / 255;
-      lv += (Math.max(0, b - .45) * 1.8 - lv) * .35;
-      fx.style.setProperty('--bass', lv.toFixed(3)); document.documentElement.style.setProperty('--bass', lv.toFixed(3));
+      lv += (Math.max(0, b - .45) * 1.8 - lv) * .58;
+      put();
     };
     requestAnimationFrame(tick);
   }
@@ -4785,7 +4787,7 @@ engine.addEventListener('track', () => { const f = $('#full'); f.classList.remov
 // Видео в оттенках серого: яркость = материал (тёмное — жидкость, светлое — воск, самое светлое — блик).
 // Здесь на видеокарте яркость превращается в цвета обложки: воск — первый цвет, жидкость — второй.
 // Фрагменты идут в случайном порядке и сменяют друг друга плавным наплывом. Видео лёгкое — работает и на телефоне.
-let setBgTheme = () => {};
+let setBgTheme = () => {}, bassNow = 0;
 // темы из готовых библиотек (Paper Shaders, Vanta.js) — грузятся только когда выбраны
 const PRO_BG = ['blobs', 'meshg', 'grain', 'halo', 'fog', 'water', 'glass', 'sun'];
 import('./sun.js').then(m => m.init({ getTheme: () => settings.bgTheme, isPaused: () => engine.paused })).catch(e => console.warn(e));
@@ -5018,14 +5020,14 @@ void main(){vec2 uv=gl_FragCoord.xy/r;vec2 p=uv*vec2(r.x/r.y,1.)*1.5;
     requestAnimationFrame(step);
     const k = themeOf(), on = !!k && !document.hidden;
     document.body.classList.toggle('hasmesh', !!k || PRO_BG.includes(settings.bgTheme)); document.body.classList.toggle('glorbs', k === 'orbs'); document.body.classList.toggle('gllava', k === 'lava');
-    cv.hidden = !k; if (!on) { last = now; return; }
+    if (cv.hidden === !!k) cv.hidden = !k; if (!on) { last = now; return; }
     const P = prog(k); if (!P) return;
     if (k !== cur || !sc) { cur = k; size(k); gl.useProgram(P.pr); gl.enableVertexAttribArray(P.loc); gl.vertexAttribPointer(P.loc, 2, gl.FLOAT, false, 0, 0); gl.uniform2f(P.U.r, cv.width, cv.height); }
     const dt = Math.min(.05, (now - last) / 1000 || 0); last = now;
     time += dt * (engine.paused ? .25 : 1); // на паузе не замирает совсем, а почти
     if (now - colT > 400) { colT = now; const cs = getComputedStyle(document.documentElement); TA = lift(rgb(cs.getPropertyValue('--c1').trim())); TB = lift(rgb(cs.getPropertyValue('--c2').trim())); TC = lift(rgb(cs.getPropertyValue('--c3').trim())); }
     const ease = 1 - Math.pow(.02, dt); A = A.map((v, i) => v + (TA[i] - v) * ease); B = B.map((v, i) => v + (TB[i] - v) * ease); C = C.map((v, i) => v + (TC[i] - v) * ease);
-    const bt = +document.documentElement.style.getPropertyValue('--bass') || 0; bass += (bt - bass) * .3;
+    const bt = bassNow; bass += (bt - bass) * .3;
     gl.uniform1f(P.U.t, time); gl.uniform1f(P.U.bass, bass); gl.uniform3fv(P.U.a, A); gl.uniform3fv(P.U.b, B); gl.uniform3fv(P.U.c, C);
     gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
   };

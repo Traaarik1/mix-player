@@ -32,7 +32,14 @@ const JUNK = /karaoke|караоке|instrumental|инструментал|tribu
 
 // Ключ для сравнения: без регистра и диакритики (ё = е, й = и), скобок, feat., приписок вроде «- Remastered»,
 // кириллица в латинице, чтобы «Кино» и «Kino» совпадали.
+// Одни и те же имена сравниваются тысячи раз (подбор «Микса дня»), поэтому ответ запоминаем.
+const keys = new Map();
 export function normKey(s) {
+  s = String(s ?? ''); let k = keys.get(s);
+  if (k === undefined) { if (keys.size > 20000) keys.clear(); keys.set(s, k = makeKey(s)); }
+  return k;
+}
+function makeKey(s) {
   const low = String(s ?? '').toLowerCase().normalize('NFD').replace(/\p{M}/gu, '');
   const clean = x => x.replace(/[^\p{L}\p{N}]+/gu, ' ').trim().replace(/[а-я]/g, c => TR[c] ?? c).replace(/\s+/g, ' ').trim();
   const bare = low.replace(/\([^)]*\)|\[[^\]]*\]/g, ' ').replace(/\s(?:feat\.?|ft\.?|featuring|при\s+уч\S*)\s.*$/, ' ')
