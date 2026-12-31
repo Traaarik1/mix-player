@@ -122,8 +122,6 @@ body .main { text-shadow: none !important; }
 body .btn.primary, body .chip.on { background: var(--vl) !important; color: #17120f !important; } body .btn.primary svg { color: inherit !important; }
 .tile .cov, .tile img, .artist.album .cov, body .np-cover .cov { border-radius: 2px !important; box-shadow: 0 5px 12px rgb(0 0 0 / .4) !important; }
 .tile { position: relative; } .tile > .cov { position: relative; z-index: 1; }
-.wavetile .tileorb { border-radius: 50% !important; background: radial-gradient(closest-side, #17120f 5%, var(--vl) 6% 33%, #0c0a09 34% 36%, transparent 37%), repeating-radial-gradient(closest-side, #1b1716 0 1.6%, #2b2523 1.6% 2.4%) !important; box-shadow: 0 5px 12px rgb(0 0 0 / .4) !important; }
-.wavetile .tileorb::before, .wavetile .tileorb::after { display: none !important; } .wavetile .tileorb svg { width: 26px; height: 26px; color: #17120f; fill: currentColor; }
 
 /* ряд: конверт с обложкой, из него выглядывает пластинка; у играющей она выехала дальше и крутится */
 body #rows .row, body.pmode #rows .row { position: relative; display: flex !important; align-items: center; gap: 4px !important; height: 68px; min-height: 0 !important; margin: 0 0 2px; padding: 0 4px 0 2px !important; border-radius: 8px !important; color: #fffaf3 !important; background: none !important; box-shadow: none; border: 0 !important; animation: none; }
@@ -250,3 +248,4 @@ html body.pmode .app { background: var(--vd) !important; } html body { --acc: va
 #full.vflat .vk { background: conic-gradient(from 20deg, #8d8a86, #4a4845, #9a9793, #55524f, #8d8a86); box-shadow: 0 0 0 4px #171514, 0 6px 12px rgb(0 0 0 / .5); } #full.vflat .vfade i { background: #0c0b0a; border-radius: 4px; } #full.vflat .vgrip::before { content: ""; position: absolute; left: -16px; top: -8px; width: 32px; height: 16px; border-radius: 3px; background: linear-gradient(#aaa, #555 48%, #eee 50%, #555 52%, #777); } #full.vflat :is(.vamp, .vstart, .vspk) { background: linear-gradient(160deg, #34312f, #242120); border-radius: 8px; box-shadow: 0 16px 34px rgb(0 0 0 / .35); }
 #full.vflat .vspk { background: radial-gradient(circle at 50% 62%, #171514 0 6%, #4b4540 6.5% 24%, #111 25% 29%, #6d6964 30% 31.5%, transparent 32%), radial-gradient(circle at 50% 20%, #4b4540 0 5%, #111 6% 10%, #6d6964 10.5% 11.5%, transparent 12%), linear-gradient(160deg, #34312f, #242120); } #full.vflat .varm::before { content: ""; position: absolute; left: -3px; top: 0; width: 6px; height: calc(var(--R) * 1.15); border-radius: 4px; background: linear-gradient(90deg, #777, #ddd, #777); }
 }
+html body .shelfrow .wavetile .tileorb { margin-bottom: 7px !important; }

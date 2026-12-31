@@ -18,6 +18,8 @@ import { artistWeights, matchTaste } from './taste.js';
 import { registerSW, artworkFor, keepAwake, needsIosInstallHint } from './pwa.js';
 import { openMini, canMini } from './mini.js';
 import { setupGestures, setupRowSwipe, setupEdgeBack } from './gestures.js';
+import { initLive } from './live.js';
+import { setTiles, waveCanvas, setWaveCovers, waveReady, draw as drawWave, roulette, warmRoulette, spin } from './tiles.js';
 import { setLang, defaultLang, tr } from './i18n.js';
 import { count, countOf, dashboard, GC } from './counter.js';
 import { songLink } from './share.js';
@@ -1287,11 +1289,20 @@ function renderShelf() {
   if (el.hidden) { el.innerHTML = ''; return; }
   const day = dayIds();
   const chips = `<div class="libchips">${LIB_FILTERS.map(([k, n]) => `<button class="chip${libFilter === k ? ' on' : ''}" data-libf="${k}">${n}</button>`).join('')}</div>`;
-  el.innerHTML = chips + `<div class="shelfrow">${skin()?.pair ? '<div class="skpair">' : ''}<button class="tile wavetile" data-view="wave"><span class="tileorb"><svg><use href="#i-wave"/></svg></span><b>Моя волна</b><small>Твоё и похожее</small></button>`
-    + (day.length ? `<button class="tile pltile" data-view="smart:day">${mosaicHTML(day)}<b>Микс дня</b><small>${tracksWord(day.length)}</small></button>` : '') + (skin()?.pair ? '</div>' : '')
+  el.innerHTML = chips + `<div class="shelfrow"><button class="tile wavetile" data-view="wave"><span class="tileorb"><svg><use href="#i-wave"/></svg></span><b>Моя волна</b><small>Твоё и похожее</small></button><button class="tile wavetile rndtile" data-act="random" title="Любая из твоих песен, без алгоритмов"><span class="tileorb"></span><b>Рандом</b><small>Все песни</small></button>`
+    + (day.length ? `<button class="tile pltile" data-view="smart:day">${mosaicHTML(day)}<b>Микс дня</b><small>${tracksWord(day.length)}</small></button>` : '')
     + recent.map(id => { const t = tracks.get(id); return `<button class="tile" data-play="${esc(id)}">${coverHTML(t)}<b>${esc(t.title)}</b><small>${esc(t.artist || 'Неизвестный артист')}</small></button>`; }).join('') + '</div>';
-  hydrateIn(el);
+  hydrateIn(el); fillTiles(el);
 }
+// Волна из обложек и рулетка: холсты живут отдельно от разметки, поэтому перерисовка списка их не сбивает
+const waveCv = {};
+function fillTiles(root) {
+  for (const [sel, k] of [['.wavetile:not(.rndtile) .tileorb', 'tile'], ['.wavebtn .wavepic', 'page']]) { const o = root.querySelector(sel); if (!o) continue; o.append(waveCv[k] ??= waveCanvas()); o.classList.toggle('haswave', waveReady()); if (waveReady()) drawWave(waveCv[k]); }
+  root.querySelector('.rndtile .tileorb')?.append(roulette());
+  const seenAl = new Set(), pick = [...new Set([...lib.history.slice(0, 60).map(h => h.id), ...order])].map(id => tracks.get(id)).filter(t => { if (!t || t.previewOnly || !(t.cover || t.art)) return false; const k = t.artist + '|' + (albumKeyOf(t.album) || t.id); return !seenAl.has(k) && seenAl.add(k); }).slice(0, 7);
+  if (pick.length > 1 && (!waveReady() || Date.now() - waveAt > 6 * 36e5 || (waveGot < 5 && pick.length > waveGot))) { waveAt = Date.now(); waveGot = pick.length; setWaveCovers(pick.map(t => t.id).join(), pick.map(t => () => t.cover ? db.get('covers', t.id) : fetchArt(t.art))).then(() => { if (waveReady()) for (const o of $$('.tileorb, .wavepic')) if (o.querySelector('.wavecv')) o.classList.add('haswave'); }).catch(() => {}); }
+}
+let waveAt = 0, waveGot = 0;
 // Виртуальный список: при тысячах треков в странице лежат только те строки, что видно на экране
 let listIds = [], listFrom = -1, listTo = -1, listTick = false;
 const BUFFER = 18;
@@ -1477,6 +1488,9 @@ async function playId(id, fade = 0, quiet = false) {
 const SKIP_MAX = 300; // без связи недоступные треки отсеиваются мгновенно, поэтому можно дойти до скачанного далеко по списку
 async function playFromView(id) {
   waveMode = false; buildQueue(id); if (document.body.classList.contains('pmob')) $('#full').classList.add('open');
+  return playOrNext(id);
+}
+async function playOrNext(id) {
   if (await playId(id)) return;
   // трек не открылся (не скачан, Telegram недоступен) — молча берём следующий, который можно включить
   const my = ++skipToken; let nx = neighbour(id, 1);
@@ -1717,6 +1731,22 @@ function startRadio(id) {
   playId(id);
   toast(`Радио по треку «${t.title}»`);
 }
+// Полный рандом: любая из своих песен, порядок ничем не подбирается
+let rndNow = null;
+async function playRandom() {
+  if (rndNow) { rndNow(); return; } // второе нажатие: не ждём рулетку
+  const list = shuffled(order.filter(id => { const t = tracks.get(id); return t && !t.collab && !t.previewOnly && t.source !== 'preview' && (navigator.onLine || t.downloaded); }));
+  if (!list.length) { toast(tracks.size ? 'Без интернета включить нечего: треки ещё не скачаны' : 'Сначала добавь музыку'); return; }
+  if (list[0] === curId && list.length > 1) list.push(list.shift());
+  try { engine.init(); engine.unlock(); } catch {} // телефон разрешает звук только сразу после нажатия
+  const first = tracks.get(list[0]), was = curId, token = skipToken; if (first.source === 'tg' && !first.downloaded) try { downloadJob(first).blob.catch(() => {}); } catch {}
+  await Promise.race([spin(), new Promise(r => { rndNow = r; })]); rndNow = null;
+  if (curId !== was || skipToken !== token) return; // пока крутилось, включили другое
+  waveMode = false; queue = list.slice(); queueBase = list.slice();
+  if (document.body.classList.contains('pmob')) $('#full').classList.add('open');
+  if (view === 'wave') renderWave();
+  await playOrNext(list[0]);
+}
 function startWave() {
   const library = waveLibrary();
   if (!library.length) { toast(tracks.size ? 'Без интернета волне нечего играть: треки ещё не скачаны' : 'Сначала добавь музыку'); return; }
@@ -1934,7 +1964,8 @@ function renderWave() {
   const live = waveMode && engine.track;
   const noTaste = !tracks.size;
   $('#rows').innerHTML = `<li class="wavehero" style="list-style:none">
-      <button class="orb vinyl${live ? ' live' : ''}${live && !engine.paused ? ' spin' : ''}" data-act="${live ? 'toggle' : 'waveStart'}" title="${live ? 'Пауза / играть' : 'Запустить мою волну'}"><i></i><i>${(() => { const lt = engine.track || tracks.get(lib.history[0]?.id); return lt ? coverHTML(lt) : ''; })()}</i><svg><use href="#i-${live && !engine.paused ? 'pause' : 'play'}"/></svg><b class="orblabel">${live ? (engine.paused ? 'Продолжить' : 'Пауза') : 'Слушать волну'}</b></button>
+      <div class="wavetop"><button class="wavebtn${live ? ' live' : ''}${live && !engine.paused ? ' spin' : ''}" data-act="${live ? 'toggle' : 'waveStart'}" title="${live ? 'Пауза / играть' : 'Запустить мою волну'}"><span class="wavepic"></span><span class="wavego"><i><svg><use href="#i-${live && !engine.paused ? 'pause' : 'play'}"/></svg></i><b class="orblabel">${live ? (engine.paused ? 'Продолжить' : 'Пауза') : 'Слушать волну'}</b></span></button>
+      <button class="rndtile" data-act="random" title="Любая из твоих песен, без алгоритмов"><span class="tileorb"></span><b>Рандом</b></button></div>
       <div><h2>Моя волна</h2><p>${noTaste ? 'Появится, когда в библиотеке будет музыка.' : 'Бесконечный поток: твои треки вперемешку с похожими. Пропуски и лайки меняют его на ходу.'}</p>
         <div class="waveknobs">${[['waveMood','calm','Спокойнее'],['waveMood','energy','Бодрее'],['waveFresh','known','Знакомое'],['waveFresh','new','Новое для меня']].map(([k,v,n]) => `<button class="chip${settings[k] === v ? ' on' : ''}" data-knob="${k}:${v}">${n}</button>`).join('')}</div>
         <label class="wavesim"><input type="checkbox" class="sw" id="waveSim"${settings.waveSimilar ? ' checked' : ''}>Добавлять похожие (бесплатно доступно только 30 секунд)</label></div></li>`
@@ -1943,6 +1974,7 @@ function renderWave() {
     + (sug.items.length ? sug.items.map(sugRow).join('')
       : sug.loading ? '<li class="skel"></li>'.repeat(6)
       : !sug.loading ? `<li class="sechead"><small>${noTaste ? 'Подборка строится по твоей музыке. Добавь треки, и она появится.' : navigator.onLine ? 'Пока ничего не нашлось. Послушай ещё немного и обнови подборку.' : 'Для подборки нужен интернет.'}</small></li>` : '');
+  fillTiles($('#rows'));
 }
 function forYouHTML() {
   const rec = [...new Set(lib.history.map(h => h.id))].filter(id => tracks.has(id)).slice(0, 12);
@@ -1967,7 +1999,7 @@ function smartShelves(tile) {
   shelfCache = { at: Date.now(), html }; return html;
 }
 function paintOrb() {
-  const o = $('.orb'); if (!o) return;
+  const o = $('.wavebtn'); if (!o) return;
   const live = !!(waveMode && engine.track);
   o.classList.toggle('live', live); o.classList.toggle('spin', live && !engine.paused);
   o.dataset.act = live ? 'toggle' : 'waveStart';
@@ -4237,6 +4269,7 @@ document.addEventListener('click', async e => {
     engine.refreshNext(); paintState();
   } else if (a === 'repeat') { settings.repeat = !settings.repeat; saveSettings(); engine.refreshNext(); paintState(); }
   else if (a === 'waveStart') startWave();
+  else if (a === 'random') playRandom();
   else if (a === 'dayPlay') { const ids = dayIds(); if (ids.length) { waveMode = false; queue = queueBase = ids; playId(ids[0]); paintState(); } }
   else if (a === 'waveMore') {
     waveSeen = [...waveSeen, ...sug.items.map(s => ({ artist: s.artist, title: s.title }))].slice(-400);
@@ -4563,6 +4596,9 @@ document.addEventListener('visibilitychange', () => {
 });
 let tabbed = false; // до кнопки дошли клавишей Tab, а не мышкой: тогда пробел нажимает её, иначе ставит паузу
 addEventListener('pointerdown', () => { tabbed = false; }, true);
+initLive();
+setTiles({ playing: () => !!(engine.track && !engine.paused), covered: () => document.body.classList.contains('pmob') && $('#full').classList.contains('open') });
+for (const n of ['pointerover', 'pointerdown']) document.addEventListener(n, e => { if (e.target.closest?.('.rndtile')) warmRoulette(); }, { passive: true });
 document.addEventListener('keydown', e => {
   if (e.code === 'Tab') tabbed = true;
   if (e.target.matches?.('input:not([type=range]), textarea')) return;

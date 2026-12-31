@@ -275,15 +275,6 @@ input[type=range]::-moz-range-thumb { width: 12px; height: 12px; border: 0; bord
 
 /* ---------- волна ---------- */
 .wavehero { display: flex; align-items: center; gap: 28px; flex-wrap: wrap; margin: 6px 0 34px; }
-.orb { width: 132px; height: 132px; flex: none; position: relative; border-radius: 50%; color: var(--night); }
-.orb i { position: absolute; inset: 0; border-radius: 50%; mix-blend-mode: screen; transition: transform .8s var(--ease); }
-.orb i:nth-child(1) { background: var(--accent); transform: translateX(-12px); }
-.orb i:nth-child(2) { background: var(--amber); transform: translateX(12px); opacity: .85; }
-.orb svg { position: absolute; inset: 0; margin: auto; width: 44px; height: 44px; }
-.orb:hover i:nth-child(1) { transform: translateX(-4px); }
-.orb:hover i:nth-child(2) { transform: translateX(4px); }
-body.playing .orb.live i:nth-child(1) { animation: orbA 2.6s infinite ease-in-out; }
-body.playing .orb.live i:nth-child(2) { animation: orbB 2.6s infinite ease-in-out; }
 @keyframes orbA { 50% { transform: translateX(4px) scale(1.04); } }
 @keyframes orbB { 50% { transform: translateX(-4px) scale(.97); } }
 .wavehero h2 { font: 700 26px/1.1 var(--display); letter-spacing: -.6px; margin: 0 0 8px; }
@@ -442,11 +433,6 @@ body.playing .orb.live i:nth-child(2) { animation: orbB 2.6s infinite ease-in-ou
 .tile small { color: var(--mist); font-size: 12.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .wavetile .tileorb { position: relative; width: 128px; height: 128px; margin-bottom: 7px; border-radius: var(--r-md); overflow: hidden; display: block;
   background: linear-gradient(145deg, hsl(var(--h) var(--s) 34%), hsl(calc(var(--h) + 60) var(--s) 16%)); box-shadow: 0 14px 34px hsl(var(--h) var(--s) 30% / .55); }
-.tileorb i { position: absolute; width: 74px; height: 74px; top: 27px; border-radius: 50%; mix-blend-mode: screen; animation: tileA 5s ease-in-out infinite alternate; }
-.tileorb i:first-child { left: 18px; background: var(--accent); }
-.tileorb i:last-child { right: 18px; background: var(--amber); animation-name: tileB; }
-@keyframes tileA { to { transform: translateX(18px) scale(1.08); } }
-@keyframes tileB { to { transform: translateX(-18px) scale(.94); } }
 
 /* ---------- плавающий плеер ---------- */
 :root { --bar-h: 96px; }
@@ -469,11 +455,6 @@ body:not(.playing) .full::before { animation-play-state: paused; }
 .fextra { display: none; }
 .grab { display: none; }
 
-/* волна: кольца расходятся от круга в такт */
-.orb::before, .orb::after { content: ""; position: absolute; inset: -6px; border-radius: 50%; border: 1px solid hsl(var(--h) var(--s) 76% / .5); opacity: 0; pointer-events: none; }
-body.playing .orb.live::before { animation: orbRing 2.6s infinite ease-out; }
-body.playing .orb.live::after { animation: orbRing 2.6s 1.3s infinite ease-out; }
-@keyframes orbRing { from { opacity: .7; transform: scale(.92); } to { opacity: 0; transform: scale(1.5); } }
 
 /* заглушка, пока подборка грузится */
 .tabs { display: none; }
@@ -527,7 +508,6 @@ body.playing .orb.live::after { animation: orbRing 2.6s 1.3s infinite ease-out; 
   .shelf { margin: 0 -16px; padding: 4px 12px 16px; gap: 6px; }
   .tile { width: 124px; padding: 6px; }
   .tile .cov, .wavetile .tileorb { width: 112px; height: 112px; }
-  .tileorb i { width: 64px; height: 64px; top: 24px; }
   .row { grid-template-columns: 52px minmax(0, 1fr) 40px 36px; gap: 12px; padding: 7px 4px; min-height: 66px; }
   .row .cov { width: 52px; height: 52px; }
   .row .like { display: none; }
@@ -545,8 +525,6 @@ body.playing .orb.live::after { animation: orbRing 2.6s 1.3s infinite ease-out; 
 
   /* волна */
   .wavehero { gap: 18px; flex-wrap: nowrap; align-items: center; margin: 2px 0 22px; }
-  .orb { width: 88px; height: 88px; margin: 0 8px 0 12px; }
-  .orb svg { width: 32px; height: 32px; }
   .wavehero h2 { font-size: 21px; }
   .wavehero p { font-size: 13.5px; }
   .wavesim { font-size: 12.5px; }
@@ -615,7 +593,7 @@ body.playing .orb.live::after { animation: orbRing 2.6s 1.3s infinite ease-out; 
   .fadd { margin-bottom: 2px; }
   .ftitle { font-size: 22px; -webkit-line-clamp: 1; }
 }
-@media (prefers-reduced-motion: reduce) { .full::before, .tileorb i { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .full::before { animation: none; } }
 
 /* ---------- простой стиль: сплошные цвета, один шрифт, никаких размытий ---------- */
 :root { --night: #14121B; --velvet: #1E1B28; --velvet-2: #272333; --display: var(--ui); --accent: hsl(var(--h) calc(var(--s) * .8) 74%); }
@@ -670,9 +648,6 @@ body:not(.playing) .stack { transform: none; }
 .full .fmeta > * { animation: none; }
 
 /* волна и плитки без анимации */
-.orb { width: 72px; height: 72px; background: var(--accent); filter: none; scale: none; transition: none; }
-.orb i, .orb::before, .orb::after { display: none; }
-.orb svg { width: 30px; height: 30px; }
 .tile { transition: background .15s; }
 .tile:hover { transform: none; }
 .tile .cov { box-shadow: none; }
@@ -697,7 +672,6 @@ body:not(.playing) .stack { transform: none; }
   .dialog { animation: none; }
   .tile, .wavetile { width: 110px; }
   .tile .cov, .wavetile .tileorb { width: 98px; height: 98px; }
-  .orb { width: 64px; height: 64px; margin: 0; }
 }
 .fmeta .label { display: none; }
 @media (max-width: 900px) { .row.on { padding-left: 4px; } }

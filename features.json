@@ -1,6 +1,16 @@
 [
   {
     "added": "2026-12-31",
+    "ru": "<b>Рандом</b>: рулетка выбирает любую из твоих песен. Порядок полностью случайный, без алгоритмов. «Моя волна» осталась и теперь течёт из твоих обложек.",
+    "en": "<b>Random</b>: a roulette picks any of your songs. The order is fully random, no algorithms. My wave stays and now flows out of your covers."
+  },
+  {
+    "added": "2026-12-31",
+    "ru": "<b>Живые значки</b>: наведи мышку или подержи палец на кнопке, и значок оживёт.",
+    "en": "<b>Live icons</b>: hover over a button or hold a finger on it and the icon comes alive."
+  },
+  {
+    "added": "2026-12-31",
     "ru": "<b>Своя картинка у плейлиста</b>: нажми на обложку вверху плейлиста и выбери фото или обложку песни.",
     "en": "<b>Your own playlist picture</b>: tap the cover at the top of a playlist and choose a photo or a song cover."
   },

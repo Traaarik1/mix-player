@@ -715,18 +715,6 @@ span.cov { background: hsl(var(--ch) 18% 14%) !important; color: hsl(var(--ch) 5
 .fyshelf > small .shelfall { order: 2; text-transform: none; letter-spacing: 0; }
 .head h1, h1#viewTitle { font-size: clamp(34px, 4.8vw, 64px) !important; line-height: .95 !important; letter-spacing: -.035em !important; }
 
-/* винил вместо кнопки-шара */
-.orb.vinyl { width: 148px; height: 148px; border-radius: 50%; color: #fff; isolation: isolate;
-  background: repeating-radial-gradient(circle at center, #111 0 1px, #1b1b1d 1.5px 3px); box-shadow: 0 18px 50px rgb(0 0 0 / .5), inset 0 0 0 1px rgb(255 255 255 / .06); }
-.orb.vinyl i { mix-blend-mode: normal !important; transform: none !important; background: none !important; opacity: 1 !important; }
-.orb.vinyl i:nth-child(1) { inset: 0; background: conic-gradient(from 30deg, transparent 0 40deg, rgb(255 255 255 / .09) 50deg, transparent 70deg 210deg, rgb(255 255 255 / .06) 225deg, transparent 245deg) !important; }
-.orb.vinyl i:nth-child(2) { inset: 34%; border-radius: 50%; overflow: hidden; background: hsl(var(--h) 40% 30%) !important; box-shadow: 0 0 0 3px #0e0e10; }
-.orb.vinyl i:nth-child(2) .cov { width: 100%; height: 100%; border-radius: 50%; font-size: 14px; }
-.orb.vinyl i:nth-child(2)::after { content: ''; position: absolute; inset: 44%; border-radius: 50%; background: #0e0e10; }
-.orb.vinyl svg { width: 40px; height: 40px; z-index: 2; filter: drop-shadow(0 2px 8px rgb(0 0 0 / .7)); opacity: 0; transition: opacity .2s; }
-.orb.vinyl:hover svg, .orb.vinyl:focus-visible svg, .orb.vinyl:not(.spin) svg { opacity: 1; }
-.orb.vinyl.spin { animation: vinyl 3.2s linear infinite; }
-.orb.vinyl.spin svg { animation: vinyl 3.2s linear infinite reverse; }
 @keyframes vinyl { to { transform: rotate(360deg); } }
 .wavehero h2 { font-size: clamp(28px, 3vw, 40px) !important; letter-spacing: -.03em !important; }
 
@@ -755,7 +743,7 @@ span.cov { background: hsl(var(--ch) 18% 14%) !important; color: hsl(var(--ch) 5
 .main.vin .shelf > :nth-child(n+5), .main.vin .shelfrow > :nth-child(n+5) { animation-delay: .2s; }
 @keyframes rise { from { opacity: 0; transform: translateY(18px); } }
 
-@media (prefers-reduced-motion: reduce) { .orb.vinyl.spin, .orb.vinyl.spin svg, .main.vin .shelf > *, .main.vin .shelfrow > *, .main.vin .albums > * { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .main.vin .shelf > *, .main.vin .shelfrow > *, .main.vin .albums > * { animation: none; } }
 
 /* текст песни можно выделять: слова, строки, копировать */
 
@@ -816,19 +804,6 @@ body.hasart .fullbg > :not(.fxart), body.hasart #fx > :not(.fxart) { display: no
 .fxsun canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
 body.hassun .fullbg > :not(.fxsun), body.hassun #fx > :not(.fxsun) { display: none; }
 
-/* Волна: вместо непонятного чёрного шара — понятная кнопка: обложка + подпись */
-.wavehero .orb.vinyl { width: auto !important; height: auto !important; border-radius: 999px !important; display: inline-flex !important; align-items: center; gap: 12px; padding: 6px 22px 6px 6px !important; background: var(--acc, #fff) !important; color: var(--acc-ink, #111) !important; box-shadow: none !important; animation: none !important; border: 0 !important; }
-.wavehero .orb.vinyl::before, .wavehero .orb.vinyl::after { display: none !important; }
-.wavehero .orb.vinyl > i:first-child { display: none !important; }
-.wavehero .orb.vinyl > i:nth-child(2) { position: relative !important; inset: auto !important; display: block !important; width: 52px !important; height: 52px !important; border-radius: 50% !important; overflow: hidden; flex: none; background: rgb(0 0 0 / .25); animation: none !important; transform: none !important; }
-.wavehero .orb.vinyl.spin > i:nth-child(2) { animation: vinyl 6s linear infinite !important; }
-.wavehero .orb.vinyl > i:nth-child(2) img, .wavehero .orb.vinyl > i:nth-child(2) .cov { width: 100% !important; height: 100% !important; object-fit: cover; border-radius: 50%; }
-.wavehero .orb.vinyl svg { position: absolute !important; left: 6px; top: 6px; width: 52px !important; height: 52px !important; padding: 15px; color: #fff; background: rgb(0 0 0 / .35); border-radius: 50%; animation: none !important; transform: none !important; }
-.wavehero .orb.vinyl .orblabel { font-size: 16px; font-weight: 600; white-space: nowrap; }
-.wavehero .orb.vinyl:hover { transform: translateY(-1px); }
-.wavehero .orb.vinyl:active { transform: scale(.97); }
-@media (prefers-reduced-motion: reduce) { .wavehero .orb.vinyl.spin > i:nth-child(2) { animation: none !important; } }
-.wavehero .orb.vinyl { position: relative !important; overflow: visible !important; } .wavehero .orb.vinyl svg { inset: auto !important; left: 6px !important; top: 50% !important; margin-top: -26px !important; }
 
 /* ---------- профиль: баннер, любимое, оформление, «поделиться» ---------- */
 .pf { --pfa: var(--acc, #f2efe9); }
@@ -1012,3 +987,19 @@ body .plico { width: 22px; height: 22px; flex: none; margin: 0 -2px; border-radi
 .chats img.ava { object-fit: cover; border-radius: 8px; }
 .plpics { display: grid; grid-template-columns: repeat(auto-fill, minmax(72px, 1fr)); gap: 8px; max-height: 42vh; overflow-y: auto; } .plpics button { padding: 0; border: 0; background: none; border-radius: var(--r-sm); aspect-ratio: 1; }
 .plpics .cov { width: 100%; height: 100%; display: grid; place-items: center; object-fit: cover; border-radius: var(--r-sm); } .plpics button:focus-visible { outline: 2px solid var(--t1); }
+
+/* ---------- «Моя волна» и «Рандом» ---------- */
+.tileorb.haswave > svg { display: none; } .wavecv { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.rndtile .tileorb { background: radial-gradient(110% 90% at 50% 12%, color-mix(in srgb, var(--c1, #555) 42%, #26262a), #111113) !important; }
+.roul { position: absolute; inset: 0; } .roul > * { position: absolute; inset: 0; width: 100% !important; height: 100% !important; margin: 0 !important; border-radius: 0 !important; box-shadow: none !important; }
+.rndtile { transition: transform .25s var(--ease); } .rndtile:active, .wavebtn:active { transform: scale(.96); }
+.wavetop { display: grid; grid-template-columns: minmax(0, 360px) 160px; gap: 14px; align-items: start; width: 100%; }
+.wavebtn, .wavetop .rndtile { padding: 0; border: 0; background: none; color: inherit; font: inherit; cursor: pointer; position: relative; }
+.wavebtn { height: 160px; border-radius: var(--r-lg); overflow: hidden; background: var(--ink-2, #1b1b1f); transition: transform .25s var(--ease); }
+.wavepic { position: absolute; inset: 0; } .wavepic::after { content: ''; position: absolute; inset: 35% 0 0; background: linear-gradient(transparent, rgb(0 0 0 / .72)); }
+.wavego { position: absolute; left: 14px; bottom: 14px; display: flex; align-items: center; gap: 12px; color: #fff; } .wavego b { font-size: 17px; font-weight: 600; }
+.wavego i { width: 44px; height: 44px; border-radius: 50%; display: grid; place-items: center; background: var(--acc, #fff); color: var(--acc-ink, #111); } .wavego svg { width: 22px; height: 22px; fill: currentColor; }
+.wavetop .rndtile .tileorb { position: relative; display: block; width: 160px; height: 160px; border-radius: var(--r-lg); overflow: hidden; } .wavetop .rndtile b { position: absolute; left: 0; right: 0; bottom: 11px; text-align: center; font-size: 15px; font-weight: 600; color: #fff; } .wavetop .roul { inset: -3% 8% auto; height: 84%; }
+.wavebtn:focus-visible, .rndtile:focus-visible { outline: 2px solid var(--t1); outline-offset: 2px; }
+@media (max-width: 480px) { .wavetop { grid-template-columns: minmax(0, 1fr) 132px; gap: 10px; } .wavebtn, .wavetop .rndtile .tileorb { height: 132px; } .wavetop .rndtile .tileorb { width: 132px; } .wavego { left: 11px; bottom: 11px; gap: 9px; } .wavego b { font-size: 15px; } .wavego i { width: 38px; height: 38px; } }
+.liverec { position: absolute; border-radius: 50%; background: radial-gradient(closest-side, transparent 98%, #000 99%), repeating-radial-gradient(closest-side, #141416 0 1.4%, #26262a 1.4% 2.2%); pointer-events: none; } .liverec i { position: absolute; inset: 31%; border-radius: 50%; background: #333 center/cover; box-shadow: 0 0 0 2px #0c0c0e; }
