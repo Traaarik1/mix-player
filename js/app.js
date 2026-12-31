@@ -1,4 +1,5 @@
 import * as db from './db.js';
+import { mergeRenames } from './renames.js';
 import { SKINS, skin, part, skinOn, skinOff, setSkinCtx, skinCall, FOOT, FOOT_DEF, paintFoot } from './skins.js';
 import { hasSite, readTags } from './id3.js';
 import { searchItunes, searchDeezer, searchArtists, fetchArt, albumTracks, artistCatalog, artistTop, artistRelated, jsonp, deezerSimilarTracks, findDeezer } from './covers.js';
@@ -70,7 +71,7 @@ const LIB_FILE = 'mix-library.json';
 let libEditAt = 0, libHash = '', libPushT = 0, libFileBusy = false;
 const libSnap = () => JSON.stringify([[...lib.likes].sort(), lib.playlists.map(p => [p.id, p.name, p.ids, ...(p.pic ? [p.pic] : [])]), [...tracks.values()].filter(t => t.fixedBy === 'manual').map(t => [t.id, t.artist, t.title]), lib.profile?.at || 0]);
 // Когда что меняли — по каждому лайку и плейлисту. Так устройства сливают изменения, а не затирают друг друга.
-let libMeta = { likes: {}, pls: {} }, libPrev = null;
+let libMeta = { likes: {}, pls: {}, names: {}, far: {} }, libPrev = null;
 const plKey = p => JSON.stringify([p.name, p.ids, ...(p.pic ? [p.pic] : [])]);
 const libState = () => ({ likes: new Set(lib.likes), pls: new Map(lib.playlists.map(p => [p.id, plKey(p)])) });
 function stampLib() {
@@ -83,6 +84,7 @@ function stampLib() {
   }
   libPrev = cur; db.put('kv', 'libMeta', libMeta);
 }
+const nameAt = t => { (libMeta.names ??= {})[t.id] = Date.now(); libChanged(); }; // человек исправил название: запоминаем когда и отправляем
 function libChanged() {
   if (!libReady) return;
   const h = libSnap(); if (h === libHash) return;
@@ -94,10 +96,11 @@ const idOf = c => typeof c === 'number' ? `tg:${tgCfg.chatId}:m${c}` : c;
 function libDoc() {
   const names = {}, code = id => { const c = codeOf(id), t = tracks.get(id); if (t) names[c] = `${t.artist || '?'} — ${t.title || '?'}`; return c; };
   const likes = [...lib.likes].map(code), playlists = lib.playlists.map(p => ({ id: p.id, name: p.name, tracks: p.ids.map(code), ...(p.pic != null ? { pic: p.pic } : {}) }));
-  const renamed = {}; for (const t of tracks.values()) if (t.fixedBy === 'manual') renamed[codeOf(t.id)] = { artist: t.artist, title: t.title };
+  const renamed = {}, renamedAt = {}; for (const [c, f] of Object.entries(libMeta.far || {})) { renamed[c] = { artist: f.artist, title: f.title }; if (f.at) renamedAt[c] = f.at; }
+  for (const t of tracks.values()) if (t.fixedBy === 'manual') { const c = codeOf(t.id), at = libMeta.names?.[t.id]; renamed[c] = { artist: t.artist, title: t.title }; if (at) renamedAt[c] = at; else delete renamedAt[c]; }
   const dev = {}; for (const [k, v] of Object.entries(waveFx)) if (k.startsWith('listens:') && Array.isArray(v)) dev[k.slice(8)] = v;
   dev[deviceId] = lib.listens.slice(-3000).map(({ id, at, played, artist }) => ({ id, at, played, artist }));
-  return { app: 'mix-library', v: 2, listens: dev, likesAt: Object.fromEntries(Object.entries(libMeta.likes).map(([id, v]) => [codeOf(id), v])), plsAt: libMeta.pls, updated: new Date(libEditAt || Date.now()).toISOString(), profile: profileDoc(), about: 'Код трека — номер сообщения с ним в этом канале. renamed — названия, исправленные вручную', likes, playlists, renamed, names };
+  return { app: 'mix-library', v: 2, listens: dev, likesAt: Object.fromEntries(Object.entries(libMeta.likes).map(([id, v]) => [codeOf(id), v])), plsAt: libMeta.pls, updated: new Date(libEditAt || Date.now()).toISOString(), profile: profileDoc(), about: 'Код трека — номер сообщения с ним в этом канале. renamed — названия, исправленные вручную', likes, playlists, renamed, renamedAt, names };
 }
 async function libEntity() { const tg = await ensureTg(); return [tg, await tg.peer(tgCfg.chatId)]; }
 async function pushLibFile() {
@@ -117,7 +120,10 @@ async function pullLibFile() {
     const doc = JSON.parse(await tg.downloadSyncDoc(item));
     if (doc?.app !== 'mix-library') return;
     const at = Date.parse(doc.updated) || 0;
-    for (const [c, n] of Object.entries(doc.renamed || {})) { const t = tracks.get(idOf(/^\d+$/.test(c) ? +c : c)); if (t && n?.title && !(t.fixedBy === 'manual' && libEditAt > at) && (t.title !== n.title || t.artist !== n.artist || t.fixedBy !== 'manual')) { Object.assign(t, { title: n.title, artist: n.artist || '', fixedBy: 'manual', conf: true, verified: true, ident: { status: 'kept' } }); saveTrack(t); } }
+    const byCode = c => tracks.get(idOf(/^\d+$/.test(c) ? +c : c)), hand = [...tracks.values()].filter(t => t.fixedBy === 'manual').map(t => String(codeOf(t.id)));
+    const nm = mergeRenames({ remote: doc.renamed || {}, remoteAt: doc.renamedAt || {}, at: Object.fromEntries(Object.entries(libMeta.names || {}).map(([id, v]) => [codeOf(id), v])), mine: hand, fileNewer: at >= libEditAt,
+      local: c => { const t = byCode(c); return t ? { title: t.title, artist: t.artist, manual: t.fixedBy === 'manual' } : null; } });
+    for (const [c, n] of Object.entries(nm.take)) { const t = byCode(c); Object.assign(t, { ...n, fixedBy: 'manual', conf: true, verified: true, ident: { status: 'kept' } }); saveTrack(t); }
     // Слияние по каждому треку и плейлисту: побеждает более позднее изменение; без отметки времени — ничего не удаляем
     const rLikes = new Set((doc.likes || []).map(idOf)), rLA = {}; for (const [c, v] of Object.entries(doc.likesAt || {})) rLA[idOf(/^\d+$/.test(c) ? +c : c)] = v;
     for (const id of Object.keys(libMeta.likes)) if (/^\d+$/.test(id)) delete libMeta.likes[id]; // мусор от прежней ошибки разбора номеров
@@ -140,11 +146,11 @@ async function pullLibFile() {
     let gotListens = false; for (const [d, v] of Object.entries(doc.listens || {})) if (d !== deviceId && Array.isArray(v) && JSON.stringify(waveFx['listens:' + d]) !== JSON.stringify(v)) { waveFx['listens:' + d] = v; gotListens = true; }
     const mine = (doc.listens || {})[deviceId] || [], myLast = lib.listens.at(-1)?.at || 0, needPush = myLast > (mine.at(-1)?.at || 0) || (lib.profile?.at || 0) > (doc.profile?.at || 0);
     if (takeProfile(doc.profile)) { renewTierKeys(); if (view === 'profile') setTimeout(render); }
-    libMeta = { likes: lm, pls: pm }; db.put('kv', 'libMeta', libMeta);
+    libMeta = { likes: lm, pls: pm, far: nm.far, names: Object.fromEntries(Object.entries(nm.times).map(([c, v]) => [byCode(c)?.id || c, v])) }; db.put('kv', 'libMeta', libMeta);
     lib.likes = likes; lib.playlists = pls; libPrev = libState(); libHash = libSnap(); libEditAt = Math.max(libEditAt, at); db.put('kv', 'libEditAt', libEditAt);
     await writeLib(); rebuildOrder?.(); render(); renderNav(); paintLike();
     const same = (a, b) => a.size === b.size && [...a].every(x => b.has(x));
-    if (!same(likes, rLikes) || pls.length !== rPls.size || pls.some(p => plKey(p) !== plKey(rPls.get(p.id) || {})) || JSON.stringify(pm) !== JSON.stringify(rPA) || needPush) pushLibFile();
+    if (!same(likes, rLikes) || pls.length !== rPls.size || pls.some(p => plKey(p) !== plKey(rPls.get(p.id) || {})) || JSON.stringify(pm) !== JSON.stringify(rPA) || nm.push || needPush) pushLibFile();
     if (gotListens) render();
   } catch (e) { console.warn('lib file', e); }
 }
@@ -753,7 +759,7 @@ function renderStats() {
   const chip = (k, n) => `<button class="chip${statsPeriod === k ? ' on' : ''}" data-act="stats:${k}">${n}</button>`;
   const lib2 = artistGroups();
   rows.innerHTML = `<li class="stats">
-    <div class="presets">${chip('month', 'Месяц')}${chip('year', 'Год')}${chip('all', 'Всё время')}<button class="chip" data-act="yearCard">Итоги года</button></div>
+    <div class="presets">${chip('month', 'Месяц')}${chip('year', 'Год')}${chip('all', 'Всё время')}${yearChips()}</div>
     <div class="statnums"><div><b>${Math.round(sec / 60).toLocaleString('ru')}</b><small>минут музыки</small></div><div><b>${ls.length}</b><small>прослушиваний</small></div><div><b>${trs.size}</b><small>разных треков</small></div><div><b>${arts.size}</b><small>артистов</small></div></div>
     ${ta.length ? `<div class="sechead"><div><b>Топ артистов</b></div></div><ol class="toplist">${ta.map((a, i) => `<li${lib2.some(g => g.key === a.key) ? ` data-view="artist:${esc(a.key)}"` : ''}><span class="num">${i + 1}</span>${a.t ? coverHTML(a.t) : '<span class="cov"></span>'}<span class="ttl"><span class="t">${esc(a.name)}</span><span class="a">${Math.round(a.sec / 60)} мин · ${a.n} раз</span></span></li>`).join('')}</ol>` : ''}
     ${tt.length ? `<div class="sechead"><div><b>Топ треков</b></div></div><ol class="toplist">${tt.map((x, i) => `<li data-stat-play="${esc(x.t.id)}"><span class="num">${i + 1}</span>${coverHTML(x.t)}<span class="ttl"><span class="t">${esc(x.t.title)}</span><span class="a">${esc(x.t.artist || '')} · ${x.n} раз</span></span></li>`).join('')}</ol>` : ''}
@@ -1199,7 +1205,15 @@ const yearCtx = {
   shareYear: (y, card) => shareSheet({ title: 'Поделиться итогами', note: 'Уйдут карточка и ссылка на Mix.', name: 'Мой ' + y + ' в Mix', text: settings.lang === 'en' ? 'My ' + y + ' in Mix' : 'Мой ' + y + ' в Mix', url: () => SITE, card }),
   savePlaylist: (y, ids) => { const id = 'year' + y, name = settings.lang === 'en' ? 'My ' + y : 'Мой ' + y; let p = lib.playlists.find(q => q.id === id); if (p) p.ids = ids; else lib.playlists.push(p = { id, name, ids }); saveLib(); renderNav(); toast('Плейлист сохранён'); },
 };
-async function openYear(y = new Date().getFullYear()) { const m = await import('./year.js'); if (!await m.startYear(yearCtx, y) && !await m.startYear(yearCtx, y - 1)) toast('Пока мало прослушиваний для итогов'); }
+// в январе «Итоги года» — это прошлый год: новый только начался
+const yearNow = () => { const d = new Date(); return d.getFullYear() - (d.getMonth() ? 0 : 1); };
+// годы, за которые есть что показать: если их несколько, у каждого своя кнопка
+function yearChips() {
+  const n = {}; for (const l of allListens()) { const y = new Date(l.at).getFullYear(); n[y] = (n[y] || 0) + 1; }
+  const ys = Object.keys(n).filter(y => n[y] >= 9).sort((a, b) => b - a);
+  return ys.length < 2 ? '<button class="chip" data-act="yearCard">Итоги года</button>' : ys.map(y => `<button class="chip" data-act="yearCard:${y}">Итоги ${y}</button>`).join('');
+}
+async function openYear(y = yearNow()) { const m = await import('./year.js'); for (const k of new Set([y, new Date().getFullYear(), y - 1])) if (await m.startYear(yearCtx, k)) return; toast('Пока мало прослушиваний для итогов'); }
 // 30 декабря (или 31-го, если 30-го Mix не открывали) итоги показываются сами, один раз
 async function yearAuto() {
   const d = new Date(), y = d.getFullYear();
@@ -2426,7 +2440,7 @@ function openMenu(id, x, y) {
       t.title = t.orig.title; t.artist = t.orig.artist || ''; delete t.orig;
       clearAlbum(t);
       if (t.coverOriginal) { t.coverOriginal = false; t.cover = false; db.del('covers', t.id); db.del('covers', 'th2:' + t.id); coverUrls.delete(t.id); thumbUrls.delete(t.id); thumbReady.delete(t.id); }
-      t.verified = true; t.conf = true; t.fixedBy = 'manual'; t.ident = { status: 'kept' };
+      t.verified = true; t.conf = true; t.fixedBy = 'manual'; t.ident = { status: 'kept' }; nameAt(t);
       if (settings.writeChannel && inCurrentChat(t)) { t.chanPending = true; t.artChecked = true; }
       await saveTrack(t); updateRow(t.id); if (t.id === curId) { paintNow(); mediaMeta(t); }
       if (t.chanPending) chanQueue();
@@ -2964,7 +2978,7 @@ async function acceptFix(t, c) {
   if (c.source === 'sound' || picked) t.conf = true; else delete t.conf;
   if (picked) t.fixedBy = 'manual'; else delete t.fixedBy;
   if (other) { clearAlbum(t); t.coverOriginal = false; t.artChecked = false; } // альбом, год и обложка были от другой песни
-  t.title = c.title; t.artist = c.artist;
+  t.title = c.title; t.artist = c.artist; if (picked) nameAt(t);
   t.verified = true; t.ident = { status: 'done', v: IDENT_VER };
   for (const k of ['nameFrom', 'renew', 'soundBad']) delete t[k];
   // Альбом сам не вписываем: у найденной записи он часто от сборника. Верный найдёт albumFor.
@@ -4276,6 +4290,7 @@ document.addEventListener('click', async e => {
   else if (a === 'offline') downloadAll(viewIds());
   else if (a === 'nowCard') shareSong(engine.track);
   else if (a === 'yearCard') openYear();
+  else if (a?.startsWith('yearCard:')) openYear(+a.slice(9));
   else if (a?.startsWith('speed:')) { settings.speed = +a.slice(6); engine.setSpeed(settings.speed); saveSettings(); toast(settings.speed === 1 ? 'Обычная скорость' : settings.speed > 1 ? 'Speed up' : 'Slowed'); layer.querySelectorAll('[data-act^="speed:"]').forEach(b => b.classList.toggle('on', +b.dataset.act.slice(6) === settings.speed)); paintMixChip?.(); }
   else if (a === 'syncNow') { cloud ? cloud.push().then(r => { toast(r?.ok === false ? 'Синхронизация не удалась: ' + (r.error || 'нет связи') : 'Синхронизировано'); if (view === 'settings') render(); }) : (initCloud().then(() => cloud?.push()).catch(() => toast('Сначала подключи Telegram'))); }
   else if (a === 'collab') openCollab();
@@ -4775,7 +4790,8 @@ engine.addEventListener('track', () => { const f = $('#full'); f.classList.remov
   if (!phone) {
     let an = null, buf = null, lv = 0, at = 0, was = '';
     // пишем только туда, где бас виден: запись на всю страницу заставляла браузер каждый кадр пересчитывать стили всего
-    const put = () => { bassNow = lv; const v = lv.toFixed(2); if (v === was) return; was = v; for (const el of [fx, ...$$('.orbs')]) if (el.getClientRects().length) el.style.setProperty('--bass', v); };
+    const put = () => { bassNow = lv; const v = lv.toFixed(2); if (v === was) return; was = v; for (const el of eyes) el.style.setProperty('--bass', v); };
+    let eyes = []; setInterval(() => { eyes = document.hidden ? [] : [fx, ...$$('.orbs')].filter(el => el.getClientRects().length); }, 700); // видимость узнаём изредка: каждый такой вопрос заставляет браузер заново считать страницу
     const tick = ts => {
       requestAnimationFrame(tick); if (ts - at < 30) return; at = ts;
       if (document.hidden || engine.paused || !engine.ctx || !engine.master) { if (lv > .005) { lv *= .82; put(); } return; }
@@ -4796,8 +4812,9 @@ engine.addEventListener('track', () => { const f = $('#full'); f.classList.remov
 let setBgTheme = () => {}, bassNow = 0;
 // темы из готовых библиотек (Paper Shaders, Vanta.js) — грузятся только когда выбраны
 const PRO_BG = ['blobs', 'meshg', 'grain', 'halo', 'fog', 'water', 'glass', 'sun'];
-import('./sun.js').then(m => m.init({ getTheme: () => settings.bgTheme, isPaused: () => engine.paused })).catch(e => console.warn(e));
-if (!matchMedia('(prefers-reduced-motion: reduce)').matches) import('./themes-pro.js').then(m => m.init({ getTheme: () => settings.bgTheme, isPaused: () => engine.paused })).catch(e => console.warn(e));
+const bgNow = () => skin()?.ownBg ? '' : settings.bgTheme; // у «Вертушки», «Караоке», «Среза» и «Разреза» свой фон: обычный под ними не виден, и рисовать его незачем
+import('./sun.js').then(m => m.init({ getTheme: bgNow, isPaused: () => engine.paused })).catch(e => console.warn(e));
+if (!matchMedia('(prefers-reduced-motion: reduce)').matches) import('./themes-pro.js').then(m => m.init({ getTheme: bgNow, isPaused: () => engine.paused })).catch(e => console.warn(e));
 if (false) (() => { // старая лава на видео — заменена живым шейдером ниже
   const cv = document.createElement('canvas'); cv.id = 'glass'; cv.setAttribute('aria-hidden', 'true');
   const gl = cv.getContext('webgl', { antialias: false, alpha: false });
@@ -5012,7 +5029,7 @@ void main(){vec2 uv=gl_FragCoord.xy/r;vec2 p=uv*vec2(r.x/r.y,1.)*1.5;
     const U = {}; for (const u of ['r', 't', 'bass', 'a', 'b', 'c']) U[u] = gl.getUniformLocation(pr, u);
     return progs[k] = { pr, U, loc: gl.getAttribLocation(pr, 'p') };
   };
-  const themeOf = () => PRO_BG.includes(settings.bgTheme) ? null : ({ lava: 'lava', mesh: 'mesh', cover: null }[settings.bgTheme] ?? (settings.bgTheme === undefined || settings.bgTheme === 'orbs' ? 'orbs' : 'orbs'));
+  const themeOf = () => skin()?.ownBg || PRO_BG.includes(settings.bgTheme) ? null : ({ lava: 'lava', mesh: 'mesh', cover: null }[settings.bgTheme] ?? (settings.bgTheme === undefined || settings.bgTheme === 'orbs' ? 'orbs' : 'orbs'));
   // качество: на телефоне и слабых — меньше пикселей; лава и шары резче, градиенту хватает половины
   const scaleOf = k => (k === 'mesh' ? .5 : .65) * (isPhone() ? .7 : 1);
   let sc = 0;
@@ -5023,7 +5040,7 @@ void main(){vec2 uv=gl_FragCoord.xy/r;vec2 p=uv*vec2(r.x/r.y,1.)*1.5;
   const lift = v => { const mx = Math.max(...v, .001), k = Math.max(1, .62 / mx); return v.map(x => Math.min(1, x * k)); }; // тёмные цвета обложки делаем ярче, оттенок сохраняем
   let A = [.6, .3, .5], B = [.3, .3, .6], C = [.5, .4, .3], TA = A, TB = B, TC = C, time = Math.random() * 500, last = 0, colT = 0, bass = 0, cur = '';
   const step = now => {
-    requestAnimationFrame(step);
+    requestAnimationFrame(step); if (now - last < 13) return; // на мониторе 144–240 Гц хватает каждого второго-третьего кадра
     const k = themeOf(), on = !!k && !document.hidden;
     document.body.classList.toggle('hasmesh', !!k || PRO_BG.includes(settings.bgTheme)); document.body.classList.toggle('glorbs', k === 'orbs'); document.body.classList.toggle('gllava', k === 'lava');
     if (cv.hidden === !!k) cv.hidden = !k; if (!on) { last = now; return; }

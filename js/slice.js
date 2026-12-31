@@ -57,7 +57,8 @@ const busy = () => swap < 1 || Math.abs(eq - (eqOn ? 1 : 0)) > .003 || shown.som
 function wake() { if (!raf && c && !document.hidden) { last = 0; raf = requestAnimationFrame(frame); } }
 document.addEventListener('visibilitychange', () => { if (c) wake(); });
 function frame(t) {
-  raf = 0; if (!c) return; const dt = last ? Math.min(50, t - last) : 16; last = t; const play = !c.engine.paused && !calm() && document.getElementById('full').classList.contains('open') && listen();
+  raf = 0; if (!c) return; if (last && t - last < 13) { raf = requestAnimationFrame(frame); return; } // на 180 Гц рисуем каждый третий кадр
+  const dt = last ? Math.min(50, t - last) : 16; last = t; const play = !c.engine.paused && !calm() && document.getElementById('full').classList.contains('open') && listen();
   const up = 1 - Math.pow(.82, dt / 16), dn = 1 - Math.pow(.93, dt / 16);
   for (let i = 0; i < N; i++) { const v = play ? level(i) : 0; lev[i] += (v - lev[i]) * (v > lev[i] ? up : dn); }
   swap = Math.min(1, swap + dt / 900); if (swap === 1) was = null;
@@ -98,7 +99,8 @@ function words() { const i = band; c.part('sname').textContent = i < 0 ? c.word(
 function open(v) { if (eqOn !== v) { eqOn = v; if (v) { G = c.eq(); words(); } document.getElementById('full').classList.toggle('seq', v); } wake(); }
 function hold() { clearTimeout(eqT); eqT = setTimeout(() => { if (c && !drag) { band = -1; open(false); } }, 3500); }
 function down(e) {
-  if (e.button || drag) return; e.stopPropagation(); const r = box.getBoundingClientRect(), x0 = e.clientX, y0 = e.clientY, id = e.pointerId; G = c.eq(); const from = G.slice(), pull = e.pointerType !== 'mouse' && !eqOn; let ax = ''; // пальцем эквалайзер крутим только после тапа: иначе любой свайп по обложке портил бы звук drag = {};
+  if (e.button || drag) return; e.stopPropagation(); const r = box.getBoundingClientRect(), x0 = e.clientX, y0 = e.clientY, id = e.pointerId; G = c.eq(); const from = G.slice(), pull = e.pointerType !== 'mouse' && !eqOn; let ax = ''; // пальцем эквалайзер крутим только после тапа: иначе любой свайп по обложке портил бы звук
+  drag = {};
   const move = e => { if (e.pointerId !== id) return; const dx = e.clientX - x0, dy = e.clientY - y0;
     if (!ax && Math.hypot(dx, dy) > 8) { ax = Math.abs(dy) >= Math.abs(dx) ? 'y' : 'x'; if (ax === 'y' && !pull) { try { box.setPointerCapture(id); } catch {} band = clamp((x0 - r.left) / r.width * 7 | 0, 0, 6); open(true); clearTimeout(eqT); } }
     if (ax !== 'y' || pull) return; e.preventDefault(); const d = -dy / (H * .3) * 12; // соседние тянутся следом

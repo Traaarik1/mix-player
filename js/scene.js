@@ -168,24 +168,43 @@ function start() {
   tex = gl.createTexture(); fbo = gl.createFramebuffer(); gl.bindTexture(gl.TEXTURE_2D, tex); for (const [k, v] of [[gl.TEXTURE_MIN_FILTER, gl.NEAREST], [gl.TEXTURE_MAG_FILTER, gl.NEAREST], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, k, v); return true;
 }
 const SRC = { deck: () => HEAD + SHAPE.replace('SHAPE(p)', 'deck(p)'), arm: () => HEAD + SHAPE.replace('SHAPE(p)', 'arm(p)'), grip: () => HEAD + SHAPE.replace('SHAPE(p)', 'grip(p)'), light: () => HEAD + LIGHT + BODY, disc: () => HEAD + LIGHT + DISC };
+// Программу собирает видеокарта в фоне; build только заказывает её, built ждёт без остановки страницы
+function build(name) {
+  if (progs[name]) return progs[name];
+  const p = gl.createProgram(), sh = [[gl.VERTEX_SHADER, VS], [gl.FRAGMENT_SHADER, SRC[name]()]].map(([t, s]) => { const x = gl.createShader(t); gl.shaderSource(x, s); gl.compileShader(x); gl.attachShader(p, x); return x; });
+  gl.bindAttribLocation(p, 0, 'a'); gl.linkProgram(p); return progs[name] = { p, sh, loc: {} };
+}
+function built(name) { const o = build(name), ext = gl.getExtension('KHR_parallel_shader_compile'); return o.ok || !ext || gl.isContextLost() || !!gl.getProgramParameter(o.p, ext.COMPLETION_STATUS_KHR); }
 function use(name, u) {
-  let o = progs[name];
-  if (!o) { const p = gl.createProgram(); for (const [t, s] of [[gl.VERTEX_SHADER, VS], [gl.FRAGMENT_SHADER, SRC[name]()]]) { const x = gl.createShader(t); gl.shaderSource(x, s); gl.compileShader(x); if (!gl.getShaderParameter(x, gl.COMPILE_STATUS) && !gl.isContextLost()) throw new Error(gl.getShaderInfoLog(x)); gl.attachShader(p, x); }
-    gl.bindAttribLocation(p, 0, 'a'); gl.linkProgram(p); o = progs[name] = { p, loc: {} }; }
+  const o = build(name);
+  if (!o.ok) { if (!gl.getProgramParameter(o.p, gl.LINK_STATUS) && !gl.isContextLost()) throw new Error(o.sh.map(x => gl.getShaderInfoLog(x)).join() || gl.getProgramInfoLog(o.p)); o.ok = true; }
   gl.useProgram(o.p);
   for (const n in u) { if (n === 'w' || n === 'h') continue; const v = u[n], l = o.loc[n] ??= gl.getUniformLocation(o.p, n); if (l == null) continue; if (typeof v === 'number') gl.uniform1f(l, v); else if (n === 'pk') gl.uniform1fv(l, v); else gl[`uniform${/^(spk|drv|body|kn|slot|grl|amp|vu|btn)/.test(n) ? 4 : v.length}fv`](l, v); }
 }
-// u.w, u.h — размер в точках экрана; рисуем крупнее и уменьшаем, чтобы края были ровные
-export function paint(canvas, u) {
-  if (!start()) return false; const k = Math.min(3, devicePixelRatio || 1), out = Math.min(2, k), K = Math.min(out * 2, 3.2, maxTex / Math.max(u.w, u.h)), W = Math.round(u.w * K), H = Math.round(u.h * K);
+let ver = 0, spent = 0; const wait = () => new Promise(r => requestAnimationFrame(r)), shapeOf = u => u.kind > 4.5 ? 'grip' : u.kind > 1.5 ? 'arm' : 'deck';
+// шаги рисования: сначала высоты, потом свет. Каждый шаг — полоса картинки, чтобы большая сцена не держала видеокарту целый кадр
+function* steps(canvas, u, part) {
+  const k = Math.min(3, devicePixelRatio || 1), out = Math.min(2, k), K = Math.min(out * 2, 3.2, maxTex / Math.max(u.w, u.h)), W = Math.round(u.w * K), H = Math.round(u.h * K);
   if (cv.width !== W || cv.height !== H) { cv.width = W; cv.height = H; }
   const disc = u.kind === 1, mg = disc ? 0 : Math.max(0, Math.min(Math.round(u.R * .62 * K), Math.floor((maxTex - Math.max(W, H)) / 2), u.w < u.R ? 1e4 : 0)), tw = W + mg * 2, th = H + mg * 2, all = { ...u, res: [W, H], K, tsz: [tw, th], mg }; // запас по краям: тень приходит и из-за края картинки
+  function* bands(w, h, mp) { const n = part ? Math.max(1, Math.ceil(w * h / mp)) : 1; for (let i = 0; i < n; i++) { const a = Math.round(h * i / n); yield w * h / n / mp; gl.enable(gl.SCISSOR_TEST); gl.scissor(0, a, w, Math.round(h * (i + 1) / n) - a); gl.drawArrays(gl.TRIANGLES, 0, 3); gl.disable(gl.SCISSOR_TEST); } }
   if (!disc) { if (size !== tw + 'x' + th) { size = tw + 'x' + th; gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, tw, th, 0, gl.RGBA, gl.UNSIGNED_BYTE, null); }
-    gl.bindFramebuffer(gl.FRAMEBUFFER, fbo); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, tex, 0); gl.viewport(0, 0, tw, th); use(u.kind > 4.5 ? 'grip' : u.kind > 1.5 ? 'arm' : 'deck', all); gl.drawArrays(gl.TRIANGLES, 0, 3); gl.bindFramebuffer(gl.FRAMEBUFFER, null); }
-  gl.viewport(0, 0, W, H); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT); use(disc ? 'disc' : 'light', all); gl.drawArrays(gl.TRIANGLES, 0, 3);
-  canvas.width = Math.round(u.w * out); canvas.height = Math.round(u.h * out); const g = canvas.getContext('2d'); g.imageSmoothingQuality = 'high'; g.drawImage(cv, 0, 0, canvas.width, canvas.height); return true;
+    gl.bindFramebuffer(gl.FRAMEBUFFER, fbo); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, tex, 0); gl.viewport(0, 0, tw, th); use(shapeOf(u), all); yield* bands(tw, th, 3e6); gl.bindFramebuffer(gl.FRAMEBUFFER, null); }
+  gl.viewport(0, 0, W, H); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT); use(disc ? 'disc' : 'light', all); yield* bands(W, H, disc ? 1.6e6 : 1e6);
+  yield .5; canvas.width = Math.round(u.w * out); canvas.height = Math.round(u.h * out); const g = canvas.getContext('2d'); g.imageSmoothingQuality = 'high'; g.drawImage(cv, 0, 0, canvas.width, canvas.height);
 }
-// тень руки: тот же силуэт, чёрный и размытый
+export function paint(canvas, u) { if (!start()) return false; ver++; gl.bindFramebuffer(gl.FRAMEBUFFER, null); for (const _ of steps(canvas, u, false)); return true; }
+// то же самое, но по частям, за несколько кадров: страница и анимации в это время не замирают. alive() === false — картинка уже не нужна
+const line = []; let going = false;
+export const paintLater = (canvas, u, alive = () => true) => new Promise(r => { line.push({ canvas, u, alive, r }); if (!going) pump(); });
+async function pump() { going = true; while (line.length) { const j = line.shift(); let ok = false; try { ok = j.alive() && await slow(j); } catch (e) { console.warn('сцена', e); } j.r(ok); } going = false; }
+async function slow({ canvas, u, alive }) {
+  if (!start()) return false; const names = u.kind === 1 ? ['disc'] : [shapeOf(u), 'light']; names.forEach(build);
+  while (!names.every(built)) { await wait(); if (!alive()) return false; }
+  for (let my = -1; my !== ver;) { my = ver; gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+    for (const cost of steps(canvas, u, true)) { if (spent && spent + cost > 1) { await wait(); spent = 0; if (!alive()) { gl.bindFramebuffer(gl.FRAMEBUFFER, null); return false; } if (my !== ver) break; } spent += cost; } }
+  return true;
+}
 export function shade(from, to, blur) { to.width = from.width; to.height = from.height; const g = to.getContext('2d'), s = document.createElement('canvas'), k = Math.max(1.5, blur * .9 * to.width / (parseFloat(from.style.width) || to.width)); s.width = Math.ceil(to.width / k); s.height = Math.ceil(to.height / k); s.getContext('2d').drawImage(from, 0, 0, s.width, s.height); g.imageSmoothingQuality = 'high'; g.globalAlpha = .25; for (const [x, y] of [[-1, 0], [1, 0], [0, -1], [0, 1]]) g.drawImage(s, x * k * .5, y * k * .5, to.width, to.height); g.globalAlpha = 1; /* размытие без filter: в Safari его у холста нет */ g.globalCompositeOperation = 'source-in'; g.fillStyle = '#000'; g.fillRect(0, 0, to.width, to.height); }
 export const lin = (h, s, l) => { const a = s * Math.min(l, 1 - l), f = n => { const k = (n + h / 30) % 12, x = l - a * Math.max(-1, Math.min(k - 3, 9 - k, 1)); return x ** 2.2; }; return [f(0), f(8), f(4)]; };
-export const hexLin = s => { const c = document.createElement('canvas').getContext('2d'); c.fillStyle = s; c.fillRect(0, 0, 1, 1); return [...c.getImageData(0, 0, 1, 1).data].slice(0, 3).map(x => (x / 255) ** 2.2); };
+export const hexLin = s => { const c = document.createElement('canvas').getContext('2d', { willReadFrequently: true }); c.fillStyle = s; c.fillRect(0, 0, 1, 1); return [...c.getImageData(0, 0, 1, 1).data].slice(0, 3).map(x => (x / 255) ** 2.2); };

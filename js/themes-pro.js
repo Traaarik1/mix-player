@@ -40,7 +40,7 @@ const loadScript = src => new Promise((ok, no) => { if (document.querySelector(`
 export function init({ getTheme, isPaused }) {
   const box = document.createElement('div'); box.className = 'fxpro'; box.setAttribute('aria-hidden', 'true');
   (document.querySelector('#full.open') ? document.querySelector('#fullbg') : document.querySelector('#fx')).prepend(box);
-  let imgSrc = '', glassT = 0, cur = null, mount = null, vanta = null, key = '', noise = null, busy = false;
+  let imgSrc = '', glassT = 0, glassAt = 0, cur = null, mount = null, vanta = null, key = '', noise = null, busy = false;
   const stop = () => { mount?.dispose(); mount = null; vanta?.destroy(); vanta = null; box.replaceChildren(); cur = null; key = ''; };
   const start = async t => {
     busy = true; stop(); cur = t; const c = colors(); key = c.join();
@@ -63,7 +63,8 @@ export function init({ getTheme, isPaused }) {
   };
   let paused = null;
   // стекло само по себе неподвижное — медленно покачиваем рёбра
-  const glassLoop = now => { requestAnimationFrame(glassLoop); if (cur !== 'glass' || !mount || document.hidden) return; glassT += isPaused() ? .0012 : .005; mount.setUniforms({ u_shift: Math.sin(glassT) * .5, u_angle: 8 * Math.sin(glassT * .37) }); };
+  const glassLoop = now => { requestAnimationFrame(glassLoop); if (cur !== 'glass' || !mount || document.hidden || now - glassAt < 13) return; const dt = Math.min(3, (now - glassAt) / 16.7); glassAt = now; glassT += (isPaused() ? .0012 : .005) * dt; // скорость одна и та же на 60 и 180 Гц
+     mount.setUniforms({ u_shift: Math.sin(glassT) * .5, u_angle: 8 * Math.sin(glassT * .37) }); };
   // стекло неподвижное: покачивание рёбер на телефоне выглядело как дрожание фона
   setInterval(() => {
     const t = getTheme(); const on = PRO_THEMES.includes(t);

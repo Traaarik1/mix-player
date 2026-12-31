@@ -1,7 +1,7 @@
 // Тема «Вертушка»: пластинка нарезана из громкости самой песни, игла едет от края к середине.
 // Песню двигают иглой или самой пластинкой. Фон и конверты берут цвет обложки.
 import { fitRound } from './fit.js';
-import { paint, shade, lin, hexLin } from './scene.js';
+import { paintLater, shade, lin, hexLin } from './scene.js';
 import * as ctl from './vctl.js';
 import { mainColor, pairOf, fallback, seen, css, colorOf } from './tone.js';
 const R_OUT = .955, LAB = .3, R_IN = LAB + .055;   // всё в долях радиуса пластинки
@@ -31,19 +31,21 @@ function press(d) { // нарезать пластинку заново: нов�
   const t = c.engine.track; if (!t || !size) return;
   const k = [t.id, t.peaks?.length, Math.round(size), tone?.h | 0, tone?.s?.toFixed(2)].join(); if (d.dataset.k === k) return; d.dataset.k = k;
   const P = [...(t.peaks || '55555555')].map(Number), pk = new Float32Array(64).map((_, i) => { const x = i / 63 * (P.length - 1), n = Math.floor(x); return Math.max(.02, ((P[n] * (1 - x + n) + (P[n + 1] ?? P[n]) * (x - n)) - 1) / 8); });
-  [...d.querySelectorAll('canvas:not(.vdust)')].forEach((x, played) => paint(x, { w: size * 2, h: size * 2, off: [size, size], R: size, kind: 1, played, pk, ...inks() }));
+  [...d.querySelectorAll('canvas:not(.vdust)')].forEach((x, played) => paintLater(x, { w: size * 2, h: size * 2, off: [size, size], R: size, kind: 1, played, pk, ...inks() }, () => !!deck && d.dataset.k === k));
 }
 function paintTone(q) {
-  const m = pairOf(q), sh = [q[0], Math.min(q[1], .5) * .8]; tone = { h: q[0], s: q[1] };
-  for (const [k, v] of Object.entries({ '--vb': m.bg, '--vi': m.ink, '--vd': css(...sh, .1), '--vd2': css(...sh, .16), '--vl': css(q[0], Math.min(.8, q[1] * 1.2), .8) })) root.style.setProperty(k, v);
-  root.classList.toggle('vlight', m.dark); if (discs) { press(discs[cur]); gear(); }
+  const m = pairOf(q), sh = [q[0], Math.min(q[1], .5) * .8]; tone = { h: q[0], s: q[1], bg: m.bg };
+  const dress = () => { for (const [k, v] of Object.entries({ '--vb': m.bg, '--vi': m.ink, '--vd': css(...sh, .1), '--vd2': css(...sh, .16), '--vl': css(q[0], Math.min(.8, q[1] * 1.2), .8) })) root.style.setProperty(k, v); root.classList.toggle('vlight', m.dark); };
+  if (discs) press(discs[cur]); if (!discs || !gear(dress)) dress(); // цвет надписей меняется вместе с готовой сценой
 }
 // цвета сцены: корпус почти чёрный с оттенком обложки, колонки и диффузоры цветнее
-function inks() { const h = tone?.h || 0, s = Math.min(.62, tone?.s || 0); return { cTab: hexLin(getComputedStyle(root).getPropertyValue('--vb').trim() || '#333'), cBody: lin(h, s * .35, .13), cSpk: lin(h, s * .3, .155), cCone: lin(h, s * .5, .3), cAcc: lin(h, Math.min(.75, s * 1.3), .62) }; }
-let gearKey = ''; const LAMP = [-1.12, .66];
-function gear() {
+function inks() { const h = tone?.h || 0, s = Math.min(.62, tone?.s || 0); return { cTab: hexLin(tone?.bg || '#333'), cBody: lin(h, s * .35, .13), cSpk: lin(h, s * .3, .155), cCone: lin(h, s * .5, .3), cAcc: lin(h, Math.min(.75, s * 1.3), .62) }; }
+let gearKey = '', gearN = 0, dressed = null; const LAMP = [-1.12, .66];
+// отдаёт true, если сцена будет перерисована: тогда и цвета темы она поменяет сама, когда будет готова
+function gear(dress) {
   if (!deck || !size) return; const full = c.$('#full'), W = full.clientWidth, H = full.clientHeight; if (!pad.offsetWidth || !pad.getClientRects().length) return; const wide = matchMedia('(min-width: 1000px)').matches, o = full.getBoundingClientRect(); if (!W || !H) return;
-  const k = [W, H, Math.round(size), tone?.h | 0, tone?.s?.toFixed(2), ...['.vamp', '.vspks', '.vbar'].flatMap(x => { const r = c.$('#full').querySelector(x)?.getBoundingClientRect(); return r ? [r.left | 0, r.top | 0, r.width | 0] : []; }), pad.getBoundingClientRect().left | 0].join(); if (k === gearKey) return; gearKey = k;
+  if (dress && scene.dataset.ok) dressed = dress; else if (dress) dress();
+  const k = [W, H, Math.round(size), tone?.h | 0, tone?.s?.toFixed(2), ...['.vamp', '.vspks', '.vbar'].flatMap(x => { const r = c.$('#full').querySelector(x)?.getBoundingClientRect(); return r ? [r.left | 0, r.top | 0, r.width | 0] : []; }), pad.getBoundingClientRect().left | 0].join(); if (k === gearKey) { if (dress && !gearBusy) { dress(); dressed = null; } return true; } gearKey = k;
   const at = e => { const r = e?.getBoundingClientRect(); return r && r.width ? [r.left - o.left + r.width / 2, r.top - o.top + r.height / 2, r.width / 2, r.height / 2] : null; };
   const pd = at(pad), rel = b => b ? [(b[0] - pd[0]) / size, (b[1] - pd[1]) / size, b[2] / size, b[3] / size] : [0, 0, 0, 0], drv = [], sp = [...full.querySelectorAll('.vspk')].map(at).filter(Boolean).map(rel);
   for (const [x, y, w, h] of sp) { const r = w * .8, t = w * .4, two = h / w > 2.5, gap = (h * 2 - w * .95 - t * 2 - r * (two ? 4 : 2)) / (two ? 4 : 3); let q = y - h + gap + t; drv.push(x, q, t, 1); q += t + gap + r; drv.push(x, q, r, 0); if (two) drv.push(x, q + r * 2 + gap, r, 0); }
@@ -52,30 +54,45 @@ function gear() {
   const cones = []; for (let i = 0; i < drv.length; i += 4) cones.push(drv.slice(i, i + 4));
   while (drv.length < 24) drv.push(0); while (sp.length < 2) sp.push([0, 0, 0, 0]);
   const U = { R: size, kind: 0, L, wide: wide ? 1 : 0, pv: [PX, PY], body: rel(at(deck.querySelector('.vbody'))), 'kn[0]': kn, amp: A, 'vu[0]': vus, btn: rel(at(full.querySelector('.vstart'))), lamp: LAMP, ex: -1, lit: 0, slot: rel(at(full.querySelector('.vfade i'))), 'spk[0]': sp.flat(), 'drv[0]': drv, grl, ...inks() };
-  full.classList.toggle('vflat', !paint(scene, { ...U, w: W, h: H, off: [pd[0], pd[1]] }));
+  const my = ++gearN, live = () => my === gearN && !!deck, jobs = [], next = document.createElement('canvas'); next.className = 'vscene'; gearBusy = true;
+  const later = (x, u) => { jobs.push(paintLater(x, u, live)); return x; };
+  later(next, { ...U, w: W, h: H, off: [pd[0], pd[1]] });
   // вырезки той же сцены: диффузор выдвинут, лампа горит. Проявляются поверх, и свет на них настоящий
-  const patch = (x, y, r, more) => { const e = document.createElement('canvas'), q = Math.ceil(r * size), X = Math.floor(pd[0] + x * size) - q, Y = Math.floor(pd[1] + y * size) - q; e.className = 'vpatch'; Object.assign(e.style, { left: X + 'px', top: Y + 'px', width: q * 2 + 'px', height: q * 2 + 'px' }); paint(e, { ...U, ...more, w: q * 2, h: q * 2, off: [pd[0] - X, pd[1] - Y] }); return e; };
-  full.querySelectorAll('.vpatch').forEach(e => e.remove());
+  const patch = (x, y, r, more) => { const e = document.createElement('canvas'), q = Math.ceil(r * size), X = Math.floor(pd[0] + x * size) - q, Y = Math.floor(pd[1] + y * size) - q; e.className = 'vpatch'; Object.assign(e.style, { left: X + 'px', top: Y + 'px', width: q * 2 + 'px', height: q * 2 + 'px' }); return later(e, { ...U, ...more, w: q * 2, h: q * 2, off: [pd[0] - X, pd[1] - Y] }); };
   const mv = cones.map(q => { const e = patch(q[0], q[1], q[2] * .885, { ex: 1 }); e.classList.add('vconeup'); return [e, q[3]]; }); let lampE = null; if (wide) { lampE = patch(LAMP[0] + .13, LAMP[1] - .06, .5, { lit: 1 }); lampE.classList.add('vlampon'); }
-  scene.after(...mv.map(x => x[0]), ...(lampE ? [lampE] : [])); ctl.cones(mv);
-  const gp = full.querySelector('.vgrip'); if (gp && wide) { const gw = Math.ceil(size * .2), gh = Math.ceil(size * .14), [a, b] = gp.querySelectorAll('canvas'); for (const x of [a, b]) Object.assign(x.style, { width: gw + 'px', height: gh + 'px', left: -gw / 2 + 'px', top: -gh / 2 + 'px' }); paint(b, { ...U, kind: 5, w: gw, h: gh, off: [gw / 2, gh / 2] }); shade(b, a, size * .012); }
-  const aw = size * .6, ah = size * (L + .5); paint(armC, { w: aw, h: ah, off: [aw / 2, size * .36], R: size, kind: 2, L, wide: 0, ...inks() }); shade(armC, armS, size * .02);
-  for (const x of [armC, armS]) Object.assign(x.style, { width: aw + 'px', height: ah + 'px', left: -aw / 2 + 'px', top: -size * .36 + 'px' });
+  const gp = full.querySelector('.vgrip'); let grip = () => {}; if (gp && wide) { const gw = Math.ceil(size * .2), gh = Math.ceil(size * .14), [a, b] = gp.querySelectorAll('canvas'); const x2 = later(document.createElement('canvas'), { ...U, kind: 5, w: gw, h: gh, off: [gw / 2, gh / 2] }); grip = () => { for (const x of [a, b]) Object.assign(x.style, { width: gw + 'px', height: gh + 'px', left: -gw / 2 + 'px', top: -gh / 2 + 'px' }); copy(x2, b); shade(b, a, size * .012); }; }
+  const aw = size * .6, ah = size * (L + .5), arm2 = later(document.createElement('canvas'), { w: aw, h: ah, off: [aw / 2, size * .36], R: size, kind: 2, L, wide: 0, ...inks() }), up = size * .36, soft = size * .02;
+  // всё готово: меняем сцену, вырезки, руку и цвета одним кадром
+  Promise.all(jobs).then(ok => {
+    if (!live()) return; gearBusy = false; const good = ok[0]; full.classList.toggle('vflat', !good); next.dataset.ok = 1; scene.replaceWith(next); scene = next;
+    full.querySelectorAll('.vpatch').forEach(e => e.remove()); scene.after(...mv.map(x => x[0]), ...(lampE ? [lampE] : [])); ctl.cones(mv);
+    if (good) { grip(); copy(arm2, armC); for (const x of [armC, armS]) Object.assign(x.style, { width: aw + 'px', height: ah + 'px', left: -aw / 2 + 'px', top: -up + 'px' }); shade(armC, armS, soft); }
+    dressed?.(); dressed = null;
+  });
+  return true;
 }
+let gearBusy = false;
+const copy = (a, b) => { b.width = a.width; b.height = a.height; b.getContext('2d').drawImage(a, 0, 0); };
 const label = async d => {
   const t = c.engine.track, box = d.querySelector('.vlab'), my = ++look; box.innerHTML = t ? c.coverHTML(t) : ''; if (!t) return;
   c.hydrateIn(box, true); const img = box.querySelector('img'); if (!img) { paintTone(fallback(t)); return; }
-  paintTone(seen.get(t.id) || fallback(t));
-  const q = await colorOf(t.id, img); if (my === look && deck && q) paintTone(q);
+  const old = seen.get(t.id); if (old) { paintTone(old); return; }
+  // цвет обложки обычно готов за миг: ждём его, чтобы не рисовать сцену дважды
+  const late = setTimeout(() => { if (my === look && deck) paintTone(fallback(t)); }, tone ? 700 : 150);
+  const q = await colorOf(t.id, img); clearTimeout(late); if (my === look && deck) paintTone(q || fallback(t));
 };
 const calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches || document.body.classList.contains('lite');
 
+// цвет следующей песни узнаём заранее, пока играет эта
+let soon = 0;
+async function ahead() { for (const n of [c?.after?.(), c?.before?.()]) if (n && !seen.has(n.id)) try { const u = await c.art(n); if (u) { const i = new Image(); i.src = u; await colorOf(n.id, i); } } catch {} }
 export function track(t) {
   if (!deck) return; ctl.sync(); const k = t ? [t.id, !!t.cover, t.art].join() : ''; 
   deck.classList.toggle('vempty', !t);
   if (k === key) { if (t) press(discs[cur]); return; }
   const swap = id && t && t.id !== id && !calm(); key = k; id = t?.id || null;
   if (!t) { setArm(REST); return; }
+  clearTimeout(soon); soon = setTimeout(ahead, 2500);
   if (!swap) { label(discs[cur]); press(discs[cur]); tick(c.engine.position, c.engine.duration, true); return; }
   // рука поднимается, старая пластинка уезжает, новая ложится, рука опускается на край
   const old = discs[cur]; cur ^= 1; const nu = discs[cur]; drag = null; deck.classList.remove('vscrub', 'vgrab');
@@ -136,7 +153,7 @@ function tap() { const n = Date.now(); if (n - tapAt < 340) { tapAt = 0; c.like(
 export function on(ctx) {
   c = ctx; deck = c.part('deck'); if (!deck) return; key = ''; id = null; cur = 0; last = 99;
   const disc = '<div class="vdisc"><canvas></canvas><canvas class="vcut"></canvas><div class="vlab"></div><canvas class="vdust"></canvas></div>';
-  place(matchMedia('(min-width: 1000px)').matches); scene = document.createElement('canvas'); scene.className = 'vscene'; c.$('#full').prepend(scene); gearKey = '';
+  place(matchMedia('(min-width: 1000px)').matches); scene = document.createElement('canvas'); scene.className = 'vscene'; c.$('#full').prepend(scene); gearKey = ''; tone = null;
   deck.innerHTML = `<div class="vbody"></div><div class="vpad">${disc}${disc}<div class="vshine"></div><i class="vpin"></i></div><div class="varm vsha"><canvas></canvas></div><div class="varm vtop"><canvas></canvas></div>`;
   discs = [...deck.querySelectorAll('.vdisc')]; deck.querySelectorAll('.vdust').forEach((x, i) => ctl.dust(x, i)); discs[1].hidden = true; arm = deck.querySelector('.vtop'); sha = deck.querySelector('.vsha'); armC = arm.firstChild; armS = sha.firstChild; pad = deck.querySelector('.vpad'); setArm(REST);
   deck.onpointerdown = grab; deck.onpointermove = move; deck.onpointerup = e => drop(e); deck.onpointercancel = e => drop(e, true);
@@ -150,7 +167,7 @@ export function off() {
   ctl.off(); c?.$('#full')?.querySelectorAll('.vpatch').forEach(e => e.remove());
   coverEye?.disconnect(); coverEye = null; for (const i of document.querySelectorAll('.np-cover img')) i.style.content = '';
   ro?.disconnect(); clearTimeout(deck?.tm); if (drag && c) c.commit(null);
-  scene?.remove(); scene = null; deck = null; discs = null; drag = null; ro = null; look++;
+  clearTimeout(soon); gearN++; gearBusy = false; dressed = null; scene?.remove(); scene = null; deck = null; discs = null; drag = null; ro = null; look++;
   for (const k of ['--vb', '--vi', '--vd', '--vd2', '--vl']) root.style.removeProperty(k); root.classList.remove('vlight');
 }
 // ---------- корешки в библиотеке: цвет настоящей обложки ----------
