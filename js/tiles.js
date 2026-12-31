@@ -18,7 +18,10 @@ export async function setWaveCovers(k, pics) {
       const g = c.getContext('2d'); g.imageSmoothingQuality = 'high'; g.drawImage(b, (b.width - s) / 2, (b.height - s) / 2, s, s, 0, 0, SIDE, SIDE); b.close?.(); out.push(c); } catch {}
     if (k !== key) return; if (out.length === N) break;
   }
-  if (out.length < 2) { key = ''; return; }
+  if (out.length < 2) { // обложек ещё нет: слои просто цветные, оттенки по цвету темы
+    const hue = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--h')) || 265;
+    while (out.length < N) { const i = out.length, c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d'), q = g.createLinearGradient(0, 0, 64, 64), h = hue + i * 16 - 32; q.addColorStop(0, `hsl(${h} 42% ${58 - i * 7}%)`); q.addColorStop(1, `hsl(${h + 14} 46% ${44 - i * 6}%)`); g.fillStyle = q; g.fillRect(0, 0, 64, 64); out.push(c); }
+  }
   strips = out; for (const c of seen.keys()) draw(c); wake();
 }
 export const waveReady = () => strips.length > 1;

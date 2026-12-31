@@ -1041,9 +1041,9 @@ function renderSettings() {
     <div class="sechead"><div><b>Виджет iPhone</b></div></div><p class="pfnote">Трек и итоги недели на экране «Домой», как у Spotify. Нужны Telegram, свой бот и приложение Scriptable — инструкция в «Как подключить».</p>
     <div class="presets"><button class="chip${settings.widget ? ' on' : ''}" data-act="widget:toggle">${settings.widget ? 'Включён' : 'Включить'}</button><button class="chip" data-act="widget:copy">Скопировать скрипт</button><button class="chip" data-act="widget:help">Как подключить</button></div>
     <div class="sechead"><div><b>Верхняя панель</b></div></div><p class="pfnote">Нажимай, чтобы добавить или убрать раздел. Порядок — как нажимал. «Ещё» всегда последняя.</p>
-    <div class="presets">${Object.entries(TAB_OPTS).map(([k, [, n]]) => { const i = tabIds().indexOf(k); return `<button class="chip${i >= 0 ? ' on' : ''}" data-act="tabpin:${k}">${i >= 0 ? (i + 1) + '. ' : ''}${n}</button>`; }).join('')}<button class="chip" data-act="tabpin:reset">Как было</button></div>
+    <div class="presets">${Object.entries(TAB_OPTS).map(([k, [, n]]) => { const i = tabIds().indexOf(k); return `<button class="chip${i >= 0 ? ' on' : ''}" data-act="tabpin:${k}">${i >= 0 ? (i + 1) + '. ' : ''}<span>${n}</span></button>`; }).join('')}<button class="chip" data-act="tabpin:reset">Как было</button></div>
     ${skin()?.foot ? `<div class="sechead"><div><b>Нижняя полоска плеера</b></div></div><p class="pfnote">Нажимай, чтобы добавить или убрать кнопку. Порядок — как нажимал.</p>
-    <div class="presets">${Object.entries(FOOT).filter(([k]) => k !== "mini" || canMini()).map(([k, [, n]]) => { const i = footIds().indexOf(k); return `<button class="chip${i >= 0 ? ' on' : ''}" data-act="foot:${k}">${i >= 0 ? (i + 1) + '. ' : ''}${n}</button>`; }).join('')}<button class="chip" data-act="foot:reset">Как было</button></div>` : ''}
+    <div class="presets">${Object.entries(FOOT).filter(([k]) => k !== "mini" || canMini()).map(([k, [, n]]) => { const i = footIds().indexOf(k); return `<button class="chip${i >= 0 ? ' on' : ''}" data-act="foot:${k}">${i >= 0 ? (i + 1) + '. ' : ''}<span>${n}</span></button>`; }).join('')}<button class="chip" data-act="foot:reset">Как было</button></div>` : ''}
     <div class="sechead"><div><b>Перевод текста песен</b></div></div><p class="pfnote">Под каждой строкой — перевод. Бесплатно: встроенный переводчик браузера или MyMemory.</p>
     <div class="presets">${[['', 'Не переводить'], ['ru', 'На русский'], ['en', 'На английский']].map(([k, n]) => `<button class="chip${(settings.lyTrans || '') === k ? ' on' : ''}" data-act="lytr:${k}">${n}</button>`).join('')}</div>
     <div class="sechead"><div><b>Тема</b></div></div><p class="pfnote">Меняет весь вид: расположение, форму кнопок и шрифты. Все функции остаются.</p>
@@ -1315,7 +1315,7 @@ function fillTiles(root) {
   for (const [sel, k] of [['.wavetile:not(.rndtile) .tileorb', 'tile'], ['.wavebtn .wavepic', 'page']]) { const o = root.querySelector(sel); if (!o) continue; o.append(waveCv[k] ??= waveCanvas()); o.classList.toggle('haswave', waveReady()); if (waveReady()) drawWave(waveCv[k]); }
   root.querySelector('.rndtile .tileorb')?.append(roulette());
   const seenAl = new Set(), pick = [...new Set([...lib.history.slice(0, 60).map(h => h.id), ...order])].map(id => tracks.get(id)).filter(t => { if (!t || t.previewOnly || !(t.cover || t.art)) return false; const k = t.artist + '|' + (albumKeyOf(t.album) || t.id); return !seenAl.has(k) && seenAl.add(k); }).slice(0, 7);
-  if (pick.length > 1 && (!waveReady() || Date.now() - waveAt > 6 * 36e5 || (waveGot < 5 && pick.length > waveGot))) { waveAt = Date.now(); waveGot = pick.length; setWaveCovers(pick.map(t => t.id).join(), pick.map(t => () => t.cover ? db.get('covers', t.id) : fetchArt(t.art))).then(() => { if (waveReady()) for (const o of $$('.tileorb, .wavepic')) if (o.querySelector('.wavecv')) o.classList.add('haswave'); }).catch(() => {}); }
+  if ((!waveReady() || Date.now() - waveAt > 6 * 36e5 || (waveGot < 5 && pick.length > waveGot))) { waveAt = Date.now(); waveGot = pick.length; setWaveCovers(pick.map(t => t.id).join() || '0', pick.map(t => () => t.cover ? db.get('covers', t.id) : fetchArt(t.art))).then(() => { if (waveReady()) for (const o of $$('.tileorb, .wavepic')) if (o.querySelector('.wavecv')) o.classList.add('haswave'); }).catch(() => {}); }
 }
 let waveAt = 0, waveGot = 0;
 // Виртуальный список: при тысячах треков в странице лежат только те строки, что видно на экране
@@ -1537,16 +1537,19 @@ async function playOrNext(id) {
   for (let i = 0; nx && nx !== id && i < SKIP_MAX; i++) { if (await playId(nx, 0, true)) { toast('Этот трек сейчас недоступен — включил следующий'); return; } if (my !== skipToken) return; nx = neighbour(nx, 1); }
 }
 // Трек, который не открывается (не скачан, из другого канала), пропускаем и берём следующий
+let aim = null; // куда уже нажали «Дальше», пока песня грузится: следующее нажатие считается оттуда
 async function next() {
-  const my = ++skipToken, lost = [];
-  let id = curId && neighbour(curId, 1), first = id;
+  const from = aim?.tok === skipToken && aim.was === curId ? aim.id : curId, my = ++skipToken, lost = [];
+  let id = curId && neighbour(from, 1), first = id;
+  aim = { id, tok: my, was: curId };
   for (let i = 0; id && i < SKIP_MAX; i++) {
     if (await playId(id, 0, true)) { if (lost.length && my === skipToken) toast(lost.length > 1 ? `Пропустил ${tracksWord(lost.length)}: сейчас не открываются` : `Пропустил «${lost[0]}»: сейчас не открывается`); return; } // очередь не пересобираем: она должна оставаться такой, какой её видишь
     if (my !== skipToken) return;
     lost.push(getT(id)?.title || '?');
     if (userQueue[0] === id) { userQueue.shift(); saveQueue(); }
     id = neighbour(id, 1);
-    if (id === first) break;
+    if (id === first || id === curId) break; // круг пройден: играющую песню заново не начинаем
+    aim = { id, tok: my, was: curId };
   }
   if (my === skipToken && first) { engine.settle(); toast('Дальше нет треков, которые можно включить'); }
 }
@@ -2182,14 +2185,15 @@ function tinyBlur(url) {
 }
 async function paintBackdrop(t) {
   const url = !t ? '' : t.cover ? await coverUrl(t.id).catch(() => '') : (t.art || '');
-  if (url === bdUrl) return;
+  const stale = () => engine.track?.id !== t?.id; // пока картинка грузилась, включили другую песню
+  if (url === bdUrl || stale()) return;
   // цвета шаров
   if (t) {
     let pal = palCache.get(url);
     if (!pal && url) { pal = await fetch(url).then(r => r.blob()).then(paletteOf).catch(() => []); palCache.set(url, pal); }
     if (engine.track?.id === t.id) orbSwap(() => setPalette(pal || [], toneFor(t)));
   }
-  bdUrl = url; bdFlip ^= 1;
+  if (stale()) return; bdUrl = url; bdFlip ^= 1;
   // при смене трека шары плавно разъезжаются на новые места
   const rnd = m => ((Math.random() * 2 - 1) * m).toFixed(1);
   for (const box of $$('#backdrop, #fullbg')) {
@@ -4419,8 +4423,9 @@ document.addEventListener('click', async e => {
   }
   const v = e.target.closest('[data-view]')?.dataset.view;
   if (v) {
-    if (v !== view) { navStack.push({ v: view, top: $('#main').scrollTop }); if (navStack.length > 50) navStack.shift(); history.pushState({ mix: navStack.length }, ''); }
+    if (v !== view) { navStack.push({ v: view, top: $('#main').scrollTop, q: query }); if (navStack.length > 50) navStack.shift(); history.pushState({ mix: navStack.length }, ''); }
     artistAll = false;
+    if (v !== view) setQuery('');
     view = v; $('#main').scrollTop = 0; render();
     const mainEl = $('#main'); mainEl.classList.remove('fadein'); void mainEl.offsetWidth; mainEl.classList.add('fadein');
     if (v === 'smart:day') fillDayFresh();
@@ -4561,7 +4566,7 @@ $('#miniBtn').hidden = !canMini();
 $('#miniBtn').onclick = () => openMini(engine, { toggle, next, prev }, async t => t.cover ? coverUrl(t.id) : t.art || null).then(ok => { if (ok === false) toast('Браузер заблокировал окно мини-плеера. Разреши всплывающие окна для этой страницы'); });
 $('#npAdd').onclick = e => openAddMenu(e.currentTarget);
 $('#fAdd').onclick = e => openAddMenu(e.currentTarget);
-$('#sort').onchange = e => { settings.sort = e.target.value; saveSettings(); render(); };
+$('#sort').onchange = e => { settings.sort = e.target.value; saveSettings(); $('#main').scrollTop = 0; render(); };
 // «вперемешку» — разовое: перемешивает только эту очередь, общий режим перемешивания не трогает
 function playAllOf(shuf) {
   const ids = viewIds(); if (!ids.length) return;
@@ -4579,7 +4584,13 @@ $('#main').addEventListener('scroll', e => {
 }, { passive: true });
 addEventListener('resize', () => { listFrom = -1; if (listIds.length) paintList(); });
 $('#fileInput').onchange = e => { addFiles(e.target.files); e.target.value = ''; };
-let qT; $('#search').oninput = e => { clearTimeout(qT); qT = setTimeout(() => { query = e.target.value.trim(); render(); }, 120); };
+// поиск открывается сверху, а когда его стёрли, список возвращается на прежнее место
+let qT, qFrom = null;
+function setQuery(q) { clearTimeout(qT); query = q; qFrom = null; if ($('#search').value !== q) $('#search').value = q; }
+$('#search').oninput = e => { clearTimeout(qT); qT = setTimeout(() => {
+  const q = e.target.value.trim(), m = $('#main'); if (q === query) return; if (!query) qFrom = { view, top: m.scrollTop };
+  query = q; const back = !q && qFrom?.view === view ? qFrom.top : 0; m.scrollTop = 0; render(); if (back) { m.scrollTop = back; listFrom = -1; paintList(); }
+}, 120); };
 $('#mixChip').onclick = () => layer.querySelector('.mixviz') ? closeLayer() : openMix();
 $('#eqBtn').onclick = $('#fEq').onclick = () => layer.querySelector('.eqgraph') ? closeLayer() : openEq();
 $('#queueBtn').onclick = $('#fQueue').onclick = openQueue;
@@ -4719,10 +4730,12 @@ setInterval(() => lyricsHunt(), 30 * 60e3);
 function goBack() {
   const p = navStack.pop(); if (!p) return false;
   if ($('#full').classList.contains('open')) closeFull();
-  artistAll = false; view = p.v; render(); $('#main').scrollTop = p.top || 0;
+  artistAll = false; setQuery(p.q || ''); view = p.v; render(); $('#main').scrollTop = p.top || 0;
   return true;
 }
-addEventListener('popstate', () => { if (layer.firstElementChild) { closeLayer(); return; } goBack(); });
+addEventListener('popstate', () => { if (layer.firstElementChild) { closeLayer(); return; }
+  if (isClassic() && $('#full').classList.contains('open')) { closeFull(); if (navStack.length) history.pushState({ mix: navStack.length }, ''); return; } // «Назад» сначала закрывает большой плеер
+  goBack(); });
 setupEdgeBack($('#main'), { canBack: () => navStack.length > 0 && !$('#full').classList.contains('open'), onBack: () => history.back() }); // скачались новые треки — сверим и их
 async function boot() {
   // сначала рисуем интерфейс, потом читаем сохранённое — чтобы кнопки работали сразу

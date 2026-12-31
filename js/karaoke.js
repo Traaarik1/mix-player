@@ -198,7 +198,17 @@ const MOVING = new Set(['camera', 'marquee', 'spiral', 'wallpaper', 'focus', 'tr
 const root = document.documentElement, calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches || document.body.classList.contains('lite');
 const fmt = s => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
 const seed = s => { let n = 2166136261; for (const x of String(s)) n = Math.imul(n ^ x.charCodeAt(0), 16777619); return () => ((n = Math.imul(n ^ n >>> 15, 2246822507) ^ Math.imul(n ^ n >>> 13, 3266489909)) >>> 0) / 4294967296; };
-const lines = () => { const l = c.lyr(); return l?.synced?.length ? l.synced : null; };
+const lines = () => { const l = c.lyr(); return l?.synced?.length ? apart(l.synced) : null; };
+// две строки с одним временем (дуэт, бэк-вокал): делим промежуток до следующей, чтобы на сцену вышли обе
+const spread = new WeakMap();
+function apart(L) {
+  let R = spread.get(L); if (R) return R; R = L;
+  for (let i = 0; i < L.length; i++) {
+    let j = i; while (j + 1 < L.length && L[j + 1].t - L[i].t < .02) j++;
+    if (j > i) { if (R === L) R = L.slice(); const end = Math.min(L[j + 1]?.t ?? L[i].t + 4, L[i].t + 8), n = j - i + 1; for (let k = i + 1; k <= j; k++) if (!L[k].words) R[k] = { ...L[k], t: L[i].t + (end - L[i].t) * (k - i) / n }; i = j; }
+  }
+  spread.set(L, R); return R;
+}
 const wordsOf = (L, i) => { let at = 0; const ws = c.wordTimes(L, i).map(w => ({ ...w, t: at = Math.max(at, w.t) })), end = Math.min(L[i + 1]?.t ?? 1e9, ws[ws.length - 1].t + 2.2); return ws.map((w, k) => ({ w: w.w.trim(), t: w.t, d: Math.max(.12, (ws[k + 1]?.t ?? end) - w.t) })).filter(x => x.w); };
 // настроение строк: громкость этого места в песне, скорость слов, повтор (припев), крик или подпевка в скобках
 function moods(L) {

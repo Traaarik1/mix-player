@@ -108,11 +108,11 @@ function col(im, x, w, sx, sw, sy, sh, hb, keep, k, dy) {
 
 // ---------- эквалайзер пальцем ----------
 const db = v => (v > 0 ? '+' : v < 0 ? '−' : '') + Math.abs(Math.round(v)) + ' ' + c.word('дБ');
-function words() { const i = band; c.part('sname').textContent = i < 0 ? c.word('Эквалайзер') : c.word(NAMES[i]) + ' ' + db(G[i]); c.part('shz').textContent = i < 0 ? c.word('Тяни полосы вверх и вниз') : F[i] < 1000 ? F[i] + ' ' + c.word('Гц') : String(F[i] / 1000).replace('.', ',') + ' ' + c.word('кГц'); c.part('sreset').hidden = !G.some(v => Math.round(v)); }
+function words() { const i = band; c.part('sname').textContent = i < 0 ? c.word('Эквалайзер') : c.word(NAMES[i]) + ' ' + db(G[i]); c.part('shz').textContent = i < 0 ? c.word('Тяни полосы вверх и вниз') : F[i] < 1000 ? F[i] + ' ' + c.word('Гц') : String(F[i] / 1000).replace('.', document.documentElement.lang === 'en' ? '.' : ',') + ' ' + c.word('кГц'); c.part('sreset').hidden = !G.some(v => Math.round(v)); }
 function open(v) { if (eqOn !== v) { eqOn = v; if (v) { G = c.eq(); words(); } document.getElementById('full').classList.toggle('seq', v); } wake(); }
 function hold() { clearTimeout(eqT); eqT = setTimeout(() => { if (c && !drag) { band = -1; open(false); } }, 3500); }
 function down(e) {
-  if (e.button || drag) return; e.stopPropagation(); const r = box.getBoundingClientRect(), x0 = e.clientX, y0 = e.clientY, id = e.pointerId; G = c.eq(); const from = G.slice(), pull = e.pointerType !== 'mouse' && !eqOn; let ax = '', held = 0; // пальцем эквалайзер крутим только после долгого нажатия: иначе любой свайп по обложке портил бы звук
+  if (e.button || drag) return; e.stopPropagation(); const r = box.getBoundingClientRect(), x0 = e.clientX, y0 = e.clientY, id = e.pointerId; G = c.eq(); const from = G.slice(), pull = e.pointerType !== 'mouse' && !eqOn; let ax = '', held = 0; const t0 = e.timeStamp; // пальцем эквалайзер крутим только после долгого нажатия: иначе любой свайп по обложке портил бы звук
   drag = {}; const wasOn = eqOn; // открытый эквалайзер нажатие закрывает, паузу при этом не ставим
   if (pull) held = setTimeout(() => { if (!c || ax) return; held = -1; band = -1; open(true); hold(); navigator.vibrate?.(12); }, 420);
   const move = e => { if (e.pointerId !== id) return; const dx = e.clientX - x0, dy = e.clientY - y0;
@@ -120,7 +120,7 @@ function down(e) {
     if (ax !== 'y' || pull) return; e.preventDefault(); const d = -dy / (H * .3) * 12; // соседние тянутся следом
     G = from.map((v, i) => clamp(Math.round(v + d * ([1, .35, .1][Math.abs(i - band)] || 0)), -12, 12)); c.setEq(G); words(); wake(); };
   const up = e => { if (e.pointerId !== id) return; removeEventListener('pointermove', move); removeEventListener('pointerup', up); removeEventListener('pointercancel', up); drag = null; if (held !== -1) clearTimeout(held); if (!c) return;
-    const dx = e.clientX - x0; if (ax === 'y') { if (!pull) hold(); else if (e.clientY - y0 > 90 && e.type !== 'pointercancel') c.close(); return; } if (e.type === 'pointercancel' || held === -1) return;
+    const dx = e.clientX - x0; if (ax === 'y') { if (!pull) hold(); else if ((e.clientY - y0 > 90 || (e.clientY - y0 > 40 && (e.clientY - y0) / Math.max(1, e.timeStamp - t0) > .7)) && e.type !== 'pointercancel') c.close(); return; } if (e.type === 'pointercancel' || held === -1) return;
     if (ax === 'x') { if (Math.abs(dx) > 60) dx < 0 ? c.next() : c.prev(); return; }
     if (e.timeStamp - tap < 320) { tap = 0; c.like(box); open(false); return; } tap = e.timeStamp; if (wasOn) { band = -1; open(false); } };
   addEventListener('pointermove', move, { passive: false }); addEventListener('pointerup', up); addEventListener('pointercancel', up);

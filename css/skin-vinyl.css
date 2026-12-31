@@ -271,3 +271,4 @@ html body .shelfrow .wavetile .tileorb { margin-bottom: 7px !important; }
 }
 @media (prefers-reduced-motion: reduce) { #full .vxf.vglide .vgrip2 { transition: none; } }
 @media (min-width: 1000px) and (max-width: 1240px) { #full .vt3 small { font-size: 8.5px; letter-spacing: -.01em; } #full .vpult small { font-size: 9px; letter-spacing: -.01em; } }
+#full .vt3 .vk::after, #full .vpk .vk::after { content: ""; position: absolute; inset: -7px; border-radius: 50%; } /* маленькую ручку легче поймать */

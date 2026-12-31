@@ -908,9 +908,9 @@ body.pmode.noplay #fTitle { font-size: 28px !important; line-height: 1.2; -webki
 
 /* невысокий экран: обложка уступает место кнопкам, «Играть» всегда видна (телефон с адресной строкой, маленький iPhone) */
 @media (max-width: 999px) and (min-height: 481px) {
-  body.pmob:not(.noplay) .full .stack { width: min(86vw, 52vh, max(120px, calc(100dvh - 474px - env(safe-area-inset-top) - var(--sab)))) !important; }
+  body:not(.pmode):not(.noplay) .full .stack { width: min(86vw, 52vh, max(120px, calc(100dvh - 474px - env(safe-area-inset-top) - var(--sab)))) !important; }
 }
-@media (max-width: 999px) and (min-height: 481px) and (max-height: 600px) { body.pmob .full .lypeek { display: none; } }
+@media (max-width: 999px) and (min-height: 481px) and (max-height: 600px) { body:not(.pmode) .full .lypeek { display: none; } }
 /* телефон боком: обложка слева, название и кнопки справа */
 @media (max-width: 999px) and (max-height: 480px) {
   body:not(.pmode) .full.open:not(.ly) { display: grid !important; grid-template-columns: auto minmax(0, 1fr); align-items: center !important; justify-content: stretch !important; column-gap: 28px !important; row-gap: 0 !important; padding: 12px calc(24px + env(safe-area-inset-right)) 12px calc(24px + env(safe-area-inset-left)) !important; }
@@ -956,7 +956,7 @@ body.pmode.noplay #fTitle { font-size: 28px !important; line-height: 1.2; -webki
   .fullgrab { top: calc(12px + env(safe-area-inset-top)); }
   .full .fextra { margin: 6px 0 0 !important; padding-top: 0; }
   body .full .fnext { margin-top: 12px; }
-  body.pmob:not(.noplay) .full .stack { width: min(86vw, 52vh, max(120px, calc(100dvh - 506px - env(safe-area-inset-top) - var(--sab)))) !important; }
+  body:not(.pmode):not(.noplay) .full .stack { width: min(86vw, 52vh, max(120px, calc(100dvh - 506px - env(safe-area-inset-top) - var(--sab)))) !important; }
 }
 /* хвосты букв «р», «у», «ф» в названии не обрезаются */
 html:not([data-skin]) body .full .ftitle { padding-bottom: .16em; margin-bottom: -.16em; }
@@ -1024,3 +1024,9 @@ body.pmob.haspro .fullbg .fxpro::after { background: linear-gradient(180deg, rgb
 @media (min-width: 901px) { .nowln { padding-left: 44px; padding-right: 14px; } }
 @media (max-width: 900px) { #main .row.nowx { height: 112px !important; grid-template-rows: 66px 46px; } }
 @media (min-width: 901px) { body:not(.pmode):not(.pmob) .full:not(.ly) .fextra { display: flex; align-items: center; gap: 8px; justify-content: flex-start; margin: 12px 0 0; } body:not(.pmode) .fextra .vol { display: block; width: 110px; } body:not(.pmode) .fextra #volBtn { display: grid; margin-right: -8px; } }
+@media (max-width: 900px) { #bar .np .ttl { flex: 1; } }
+/* низкое окно на компьютере: название не заходит под кнопку «Библиотека» */
+@media (min-width: 1000px) and (max-height: 700px) { html:not([data-skin]) body.pmode .full:not(.ly) .ftitle { padding-right: 130px; } }
+/* слои, которых под плеером и стеклом не видно, не двигаем: браузер перерисовывал их впустую */
+body.pmode #fx .fxfog { display: none; }
+body.haspro .backdrop i.on, body.haspro .fullbg i.on { animation: none; }
