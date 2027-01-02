@@ -21,6 +21,7 @@ import { openMini, canMini } from './mini.js';
 import { setupGestures, setupRowSwipe, setupEdgeBack } from './gestures.js';
 import { initLive } from './live.js';
 import { remoteStart, remoteTouch, remoteCode, coverOf } from './remote.js';
+import { deskStart } from './desk.js';
 import { setTiles, waveCanvas, setWaveCovers, waveReady, draw as drawWave, roulette, spin } from './tiles.js';
 import { setLang, defaultLang, tr } from './i18n.js';
 import { count, countOf, dashboard, GC } from './counter.js';
@@ -4256,6 +4257,10 @@ function remoteState() {
 for (const ev of ['track', 'state']) engine.addEventListener(ev, remoteTouch);
 setInterval(remoteTouch, 5000); // очередь меняют из многих мест: раз в 5 секунд сверяем, повторно то же самое не шлётся
 remoteStart({ state: remoteState, cmd: c => c === 'play' ? (engine.paused ? (engine.track ? engine.resume() : toggle()) : 0) : c === 'pause' ? (engine.paused ? 0 : engine.pause()) : c === 'next' ? next() : prev() });
+
+// ---------- виджет на рабочем столе Windows (js/desk.js) ----------
+deskStart({ engine, toggle, next, prev, theme: () => settings.skin || '', random: () => !!settings.skinRnd, lang: () => settings.lang === 'en' ? 'en' : 'ru', speed: () => engine.baseRate || 1, wordTimes, lyr: () => engine.track && lyrFor === engine.track.id ? lyr : null,
+  art: async t => (t.cover ? await coverUrl(t.id).catch(() => '') : t.art) || '', after: () => { const n = engine.nextTrack || (curId && getT(neighbour(curId, 1))); return n && n.id !== curId ? n : null; } });
 
 // ---------- события ----------
 // Зажатие кнопок, как в плеере Telegram: «вперёд» играет ускоренно и разгоняется, «назад» перематывает рывками
