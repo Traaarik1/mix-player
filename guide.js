@@ -23,6 +23,13 @@
     show(map[h] || (/iPhone|iPad|iPod/.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1) ? 'iphone' : /Android/.test(ua) ? 'android' : /Mac/.test(ua) ? 'mac' : 'pc'));
   }
 
+  // «Копировать» у полей формы my.telegram.org
+  document.addEventListener('click', function (e) {
+    var b = e.target.closest('[data-copy]'); if (!b) return;
+    var was = lang === 'en' ? 'Copy' : 'Копировать';
+    navigator.clipboard.writeText(b.dataset.copy).then(function () { b.textContent = lang === 'en' ? 'Copied' : 'Готово'; setTimeout(function () { b.textContent = was; }, 1500); }, function () {});
+  });
+
   var esc = function (s) { return String(s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); };
   var fresh = function (d) { return Date.now() - new Date(d).getTime() < 7 * 864e5; };
 

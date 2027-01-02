@@ -1,5 +1,10 @@
 [
   {
+    "added": "2027-01-02",
+    "ru": "<b>Инструкция проще</b>: сначала слушаешь свои файлы, потом по шагам подключаешь Telegram. У самого трудного места, ключей, есть рисунки и кнопки «Копировать».",
+    "en": "<b>Simpler guide</b>: listen to your own files first, then connect Telegram step by step. The hardest part, the keys, now has pictures and Copy buttons."
+  },
+  {
     "added": "2026-12-31",
     "ru": "<b>«Классическая»: живая строка.</b> Песня, которая играет, раскрывается прямо в списке: строчка текста и волна, по которой можно перемотать.",
     "en": "<b>Classic: live row.</b> The playing song expands right in the list with the current lyric line and a waveform you can seek."
@@ -396,8 +401,8 @@
   },
   {
     "added": "2026-11-12",
-    "ru": "<b>Поиск любой песни</b> в интернете и кнопка «Найти», которая открывает твоего музыкального бота с названием.",
-    "en": "<b>Search any song</b> on the web and a “Find” button that opens your music bot with the title."
+    "ru": "<b>Поиск любой песни</b> в интернете: послушай отрывок и запомни песню в «Хочу скачать».",
+    "en": "<b>Search any song</b> on the web: play a preview and keep the song in your “Wishlist”."
   },
   {
     "added": "2026-11-14",

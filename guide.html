@@ -48,6 +48,25 @@
   .ptabs button { border: 1px solid var(--line); background: var(--velvet); color: var(--paper); padding: 9px 16px; border-radius: 999px; font: 700 15px system-ui; cursor: pointer; }
   .ptabs button.on { color: #1a1226; background: linear-gradient(135deg, var(--lilac), var(--pink) 55%, var(--amber)); border-color: transparent; }
   .ppane[hidden] { display: none; }
+  .ways { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin: 18px 0; }
+  .ways a { display: block; text-decoration: none; color: var(--paper); background: var(--velvet); border: 1px solid var(--line); border-radius: 18px; padding: 16px 18px; }
+  .ways a:hover { background: var(--velvet-2); }
+  .ways small { display: block; color: var(--mist); font-size: 14px; line-height: 1.45; margin-top: 4px; }
+  .ways em { display: block; font-style: normal; color: var(--amber); font-size: 14px; }
+  a:focus-visible, button:focus-visible, summary:focus-visible { outline: 2px solid var(--lilac); outline-offset: 3px; }
+  h2, h3 { scroll-margin-top: 16px; }
+  .ic { display: inline-grid; place-items: center; width: 28px; height: 28px; border-radius: 8px; background: var(--velvet-2); vertical-align: -8px; margin: 0 2px; }
+  .ic svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+  .site { background: #fff; color: #222; border-radius: 14px; margin: 14px 0 6px; overflow: hidden; font-size: 15px; }
+  .site .url { background: #e9ebee; color: #555; font: 13px/1 ui-monospace, Consolas, monospace; padding: 10px 14px; }
+  .site dl { display: grid; grid-template-columns: max-content 1fr; gap: 8px 16px; align-items: center; margin: 0; padding: 14px; }
+  .site dt { color: #555; } .site dd { margin: 0; min-width: 0; }
+  .site .f { display: flex; align-items: center; justify-content: space-between; gap: 10px; border: 1px solid #c9ced6; border-radius: 6px; padding: 6px 8px 6px 10px; min-height: 42px; }
+  .site .f.no { color: #8a8f98; border-style: dashed; }
+  .site .f button { border: 0; border-radius: 6px; background: #e4e0f5; color: #33265c; font: 600 13px system-ui; padding: 8px 10px; cursor: pointer; }
+  .site .key { font-family: ui-monospace, Consolas, monospace; background: #fff3d6; border-radius: 6px; padding: 6px 10px; overflow-wrap: anywhere; }
+  .cap { color: var(--mist); font-size: 14px; margin: 0 0 16px; }
+  @media (max-width: 560px) { .ways { grid-template-columns: 1fr; } .site dl { grid-template-columns: 1fr; gap: 4px; } .site dd { margin-bottom: 8px; } }
 </style>
 </head>
 <body>
@@ -56,43 +75,35 @@
     <svg viewBox="0 0 100 100" aria-hidden="true"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#B69CFF"/><stop offset=".5" stop-color="#FF8FB8"/><stop offset="1" stop-color="#FFC56B"/></linearGradient></defs><circle cx="50" cy="50" r="50" fill="url(#g)"/><g fill="#fff"><rect x="29" y="33" width="10" height="34" rx="5"/><rect x="45" y="24" width="10" height="52" rx="5"/><rect x="61" y="37" width="10" height="26" rx="5"/></g></svg>
     <h1>Как начать пользоваться Mix</h1>
   </header>
-  <p class="lead">Mix — бесплатный музыкальный плеер. Музыка хранится в твоём собственном Telegram-канале, а Mix играет её на телефоне и компьютере: с плавными переходами, без интернета, с обложками, текстами и подборками.</p>
+  <p class="lead">Mix — бесплатный плеер для твоей собственной музыки. Слушать можно сразу, а Telegram подключишь, когда захочешь музыку на всех устройствах.</p>
   <p><a class="btn" href="./">Открыть Mix</a> <a href="guide-en.html" style="margin-left:12px">Guide in English</a></p>
 
-  <div class="card news" hidden><b>Что нового</b><ul id="newsList"></ul></div>
-
-  <div class="card">
-    <b>Коротко, что понадобится</b>
-    <ul>
-      <li>Аккаунт в Telegram.</li>
-      <li>Свой канал в Telegram, куда ты складываешь музыку (создаётся за минуту).</li>
-      <li>Два бесплатных ключа Telegram — <code>api_id</code> и <code>api_hash</code> (5 минут, один раз).</li>
-    </ul>
-    Всё бесплатно, без подписок и рекламы. Твоя музыка, лайки и плейлисты видны только тебе.
+  <div class="ways">
+    <a href="#files"><b>Просто попробовать</b> <em>1 минута</em><small>Добавь файлы с телефона или компьютера и слушай. Ничего подключать не нужно.</small></a>
+    <a href="#channel"><b>Музыка на всех устройствах</b> <em>около 10 минут</em><small>Один раз подключи свой Telegram-канал, и музыка будет и на телефоне, и на компьютере.</small></a>
   </div>
 
   <ol class="toc">
-    <li><a href="#install">Установить Mix</a> · <a href="#shortcut">Ярлык</a> · <a href="#mac">Mac</a></li>
-    <li><a href="#channel">Создать канал с музыкой</a></li>
-    <li><a href="#keys">Получить ключи Telegram</a></li>
-    <li><a href="#connect">Подключить Telegram к Mix</a></li>
-    <li><a href="#add">Как добавлять музыку</a></li>
-    <li><a href="#import">Перенести плейлисты из Spotify и др.</a></li>
-    <li><a href="#devices">Компьютер и телефон вместе</a></li>
+    <li><a href="#install">Поставить Mix</a></li>
+    <li><a href="#files">Включить первую песню</a></li>
+    <li><a href="#channel">Подключить Telegram</a>: <a href="#channel">канал</a>, <a href="#keys">ключи</a>, <a href="#connect">вход</a></li>
+    <li><a href="#devices">Добавить второе устройство</a></li>
+    <li><a href="#add">Пополнять музыку</a></li>
+    <li><a href="#import">Перенести плейлисты</a></li>
+    <li><a href="#faq">Если что-то не так</a></li>
     <li><a href="#features">Что умеет Mix</a></li>
-    <li><a href="#faq">Частые вопросы</a></li>
   </ol>
 
-  <h2 id="install"><span class="n">1</span>Установить Mix и сделать ярлык</h2>
+  <h2 id="install"><span class="n">1</span>Поставить Mix</h2>
   <div class="ptabs" id="ptabs"><button data-p="iphone" class="on">iPhone</button><button data-p="android">Android</button><button data-p="mac">Mac</button><button data-p="pc">ПК (Windows)</button></div>
   <div class="ppane" data-p="iphone" id="iphone">
     <ol>
-      <li>Открой <a href="./">ссылку на Mix</a> именно в <b>Safari</b> (не в Telegram и не в Chrome).</li>
-      <li>Нажми «Поделиться» — квадрат со стрелкой вверх внизу экрана.</li>
-      <li>Пролистай вниз → <b>«На экран Домой»</b> → «Добавить». На экране появится иконка Mix.</li>
-      <li><b>Всегда открывай Mix этой иконкой</b>, а не из Safari: так он работает как приложение, играет с погашенным экраном и управляется с экрана блокировки и наушниками.</li>
+      <li>Открой <a href="./">Mix</a> в <b>Safari</b>. Если ссылка открылась внутри Telegram, выбери там «Открыть в Safari».</li>
+      <li>Нажми «Поделиться» <span class="ic"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15V3M8 7l4-4 4 4M7 11H5v10h14V11h-2"/></svg></span>. На новых iPhone эта кнопка спрятана за тремя точками <span class="ic"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h.01M12 12h.01M19 12h.01"/></svg></span> рядом с адресом.</li>
+      <li>Пролистай вниз, нажми <b>«На экран „Домой“»</b>, потом «Добавить». Если есть переключатель «Открывать как веб-приложение», оставь его включённым.</li>
+      <li>Открой Mix <b>с новой иконки</b>.</li>
     </ol>
-    <div class="card tip"><b>Совет</b>Если Mix стал вести себя странно, смахни его из списка открытых приложений и открой иконкой ещё раз.</div>
+    <div class="card warn"><b>Сначала иконка, потом музыка</b>У Mix с иконки своя память. Песни и вход в Telegram, сделанные в Safari, в неё не попадут. Поэтому всё остальное делай уже в Mix с иконки.</div>
   </div>
   <div class="ppane" data-p="android" id="android" hidden>
     <ol>
@@ -121,70 +132,83 @@
     <div class="card tip"><b>Важно</b>Открывай Mix только из одного места — одного ярлыка или одной вкладки. Если Mix открыт в двух окнах сразу, Telegram может сбросить вход.</div>
   </div>
 
-  <h2 id="channel"><span class="n">2</span>Создать канал с музыкой</h2>
+  <h2 id="files"><span class="n">2</span>Включить первую песню</h2>
   <ol>
-    <li>В Telegram нажми «Новое сообщение» (карандаш) → <b>«Создать канал»</b>.</li>
-    <li>Назови как хочешь, например «Моя музыка». Тип — <b>частный</b>, чтобы его видел только ты.</li>
-    <li>Готово. Всё, что ты сюда отправишь или перешлёшь в виде аудио, появится в Mix.</li>
+    <li>Открой Mix и нажми <b>«Выбрать музыку»</b> (на компьютере «Выбрать файлы»). На компьютере песни можно просто перетащить в окно.</li>
+    <li>Отметь песни: подойдут mp3, m4a, flac, ogg и wav.</li>
+    <li>Нажми на любую песню. Обложки, названия и тексты Mix найдёт сам.</li>
   </ol>
-  <div class="card tip"><b>Уже есть канал или чат с музыкой?</b>Подойдёт и он, и даже «Избранное». Новый канал создавать не обязательно.</div>
+  <p>Готово, Mix уже работает. Эти песни лежат только на этом устройстве. Чтобы они были везде, переходи к шагу 3.</p>
 
-  <h2 id="keys"><span class="n">3</span>Получить ключи Telegram</h2>
-  <p>Mix подключается к Telegram напрямую с твоего устройства, без чужих серверов. Для этого Telegram выдаёт каждому бесплатные ключи.</p>
+  <h2 id="channel"><span class="n">3</span>Подключить Telegram</h2>
+  <p>Твой закрытый канал в Telegram становится бесплатным облаком для музыки. Делается один раз. <b>Если есть компьютер, начни с него:</b> там удобнее копировать, а телефон потом подключится по коду.</p>
+  <h3>Канал для музыки</h3>
   <ol>
-    <li>Открой <a href="https://my.telegram.org/apps" target="_blank" rel="noopener">my.telegram.org</a> и войди по номеру телефона. Код придёт в сам Telegram (от официального аккаунта «Telegram»).</li>
-    <li>Нажми <b>«API development tools»</b>.</li>
-    <li>Заполни форму: <b>App title</b> — <code>Mix</code>, <b>Short name</b> — <code>mixplayer</code> (любое латиницей), Platform — <b>Web</b>. Остальное можно не трогать. Нажми «Create application».</li>
-    <li>На странице появятся <b>App api_id</b> (число) и <b>App api_hash</b> (длинная строка). Их вставишь в Mix на следующем шаге.</li>
+    <li>В Telegram нажми «Новое сообщение» (карандаш), затем <b>«Создать канал»</b>.</li>
+    <li>Назови его, например, «Моя музыка» и выбери тип <b>«Частный»</b>.</li>
+    <li>Отправь туда несколько песен файлами.</li>
   </ol>
-  <div class="card warn"><b>Никому не отправляй ключи и коды из Telegram</b>Вводи их только в самом Mix. Mix хранит их у тебя на устройстве и никуда не пересылает.</div>
-  <details><summary>Сайт пишет «ERROR» при создании приложения</summary>
-    <p>Так бывает: отключи VPN и блокировщики рекламы, попробуй с компьютера или другого браузера, поменяй Short name на другое слово. Иногда помогает повторить через несколько минут.</p></details>
+  <p class="cap">Уже есть канал, чат или «Избранное» с музыкой? Подойдёт, новый не нужен.</p>
 
-  <h2 id="connect"><span class="n">4</span>Подключить Telegram к Mix</h2>
+  <h3 id="keys">Ключи Telegram</h3>
+  <p>Это самый непривычный шаг, он занимает минут пять. Ключи — два значения, по которым Telegram разрешает программе войти в твой аккаунт. Они бесплатные и выдаются один раз.</p>
+  <ol>
+    <li>Выключи VPN и открой <a href="https://my.telegram.org/apps" target="_blank" rel="noopener">my.telegram.org/apps</a>. Сайт на английском, это нормально.</li>
+    <li>Введи номер телефона с кодом страны, например +372… Код придёт <b>сообщением в Telegram</b>, а не по СМС. Это буквы и цифры, проще скопировать.</li>
+    <li>Если видишь список ссылок, нажми <b>«API development tools»</b>.</li>
+    <li>Заполни форму, как на рисунке, и нажми <b>«Create application»</b>.
+      <div class="site"><div class="url">my.telegram.org/apps</div><dl>
+        <dt>App title</dt><dd><div class="f"><span>Mix</span><button type="button" data-copy="Mix">Копировать</button></div></dd>
+        <dt>Short name</dt><dd><div class="f"><span>mixplayer</span><button type="button" data-copy="mixplayer">Копировать</button></div></dd>
+        <dt>URL</dt><dd><div class="f no">оставь пустым</div></dd>
+        <dt>Platform</dt><dd><div class="f">Web</div></dd>
+        <dt>Description</dt><dd><div class="f no">оставь пустым</div></dd>
+      </dl></div><p class="cap">Рисунок, на сайте выглядит немного иначе.</p></li>
+    <li>Появится страница с ключами. <b>Скопируй её целиком</b>: на компьютере Ctrl+A и Ctrl+C (на Mac ⌘A и ⌘C), на телефоне зажми любой текст, «Выбрать всё», «Скопировать». Mix сам найдёт в тексте нужное.
+      <div class="site"><div class="url">my.telegram.org/apps</div><dl>
+        <dt>App api_id</dt><dd><div class="key">12345678</div></dd>
+        <dt>App api_hash</dt><dd><div class="key">0123456789abcdef0123456789abcdef</div></dd>
+      </dl></div><p class="cap">Это пример. Твои значения будут другими.</p></li>
+  </ol>
+  <div class="card warn"><b>Никому не отправляй ключи и коды из Telegram</b>Вводи их только в самом Mix. Они хранятся на твоём устройстве, автор Mix их не видит и никогда не попросит.</div>
+  <details><summary>Сайт пишет «ERROR»</summary><p>Чаще всего мешает VPN: выключи его и обнови страницу. Ещё помогает выключить блокировщик рекламы, открыть сайт в другом браузере или с компьютера, заменить Short name на другое слово латиницей без пробелов. Если не вышло, попробуй через пару часов.</p></details>
+  <details><summary>Код от сайта не приходит</summary><p>Ищи его в самом Telegram, в чате «Telegram» с синей галочкой, на устройстве, где ты уже вошёл. Проверь, что номер введён с «+» и кодом страны.</p></details>
+
+  <h3 id="connect">Вход в Mix</h3>
   <ol>
     <li>В Mix нажми <b>«Подключить Telegram»</b>.</li>
-    <li>Вставь api_id и api_hash.</li>
-    <li>Введи свой номер телефона и код, который пришлёт Telegram (если стоит облачный пароль — и его).</li>
-    <li>Выбери канал с музыкой из списка.</li>
-    <li>Mix начнёт загружать треки. На компьютере он скачает весь канал, на телефоне — то, что ты включаешь.</li>
+    <li>Вставь скопированную страницу в поле <b>«Вставь сюда скопированное»</b>. Поля api_id и api_hash заполнятся сами. Нажми «Продолжить».</li>
+    <li>Введи номер телефона и новый код, он тоже придёт в Telegram. Если у тебя включён облачный пароль, Mix спросит и его.</li>
+    <li>Выбери канал с музыкой. Песни начнут появляться сразу.</li>
   </ol>
+  <p>На компьютере Mix скачает весь канал, на телефоне только то, что ты включаешь.</p>
 
-  <h2 id="add"><span class="n">5</span>Как добавлять музыку</h2>
+  <h2 id="devices"><span class="n">4</span>Добавить второе устройство</h2>
+  <p>Ключи заново получать не нужно.</p>
+  <ol>
+    <li>В Mix на компьютере нажми <b>«Подключить телефон»</b>: появится QR-код.</li>
+    <li>Наведи на него камеру телефона, открой ссылку и делай, что подскажет Mix. На iPhone он попросит скопировать код и вставить его в Mix с иконки.</li>
+    <li>Введи номер и код из Telegram. Лайки, плейлисты и история приедут сами.</li>
+  </ol>
+  <div class="card warn"><b>Не показывай этот QR-код</b>В нём твои ключи Telegram. Не снимай его и не отправляй другим.</div>
+  <p class="cap">В «Избранном» появится файл <code>mix-sync.json</code>. Через него устройства обмениваются лайками, не удаляй его.</p>
+
+  <h2 id="add"><span class="n">5</span>Пополнять музыку</h2>
   <ul>
-    <li><b>Переслать в канал</b> любое аудио из Telegram: из чатов, каналов, музыкальных ботов.</li>
-    <li><b>Файлы с компьютера</b>: перетащи mp3/m4a/flac в окно Mix или нажми «+ Файлы». Mix предложит отправить их в канал, чтобы они появились и на телефоне.</li>
-    <li><b>«Хочу скачать»</b>: в Волне, поиске, альбомах и у артистов есть плюс — песня попадает в список желаемого. Кнопка «Найти» открывает твоего музыкального бота в Telegram с уже вставленным названием. Перешли найденный трек в канал — Mix сам заменит превью полной версией.</li>
+    <li><b>Через Telegram:</b> отправь песню файлом в свой канал. Она появится в Mix на всех устройствах.</li>
+    <li><b>Через Mix:</b> кнопка «Файлы», а на компьютере ещё и перетаскивание. Mix предложит отправить песни в канал.</li>
+    <li><b>«Хочу скачать»:</b> плюс у песни в Волне, поиске и альбомах запоминает её. Когда добавишь полную версию, Mix сам заменит отрывок.</li>
   </ul>
-  <div class="card tip"><b>Названия и обложки</b>Mix сам узнаёт треки по звуку, исправляет кривые названия, ставит оригинальные обложки и раскладывает треки по альбомам и артистам. Для самого точного распознавания можно добавить бесплатный ключ AcoustID: «Проверка названий» → «Включить распознавание по звуку».</div>
 
   <h2 id="import"><span class="n">6</span>Перенести плейлисты из Spotify, Apple Music и др.</h2>
   <ol>
     <li>В Mix: меню → <b>«Импорт плейлиста»</b>.</li>
     <li>Вставь ссылку на плейлист <b>Deezer</b> (работает везде), <b>Spotify</b> или <b>Apple Music</b> (работают в Mix на компьютере, запущенном через ярлык). Из любого другого сервиса можно вставить список песен текстом: по одной в строке, «Артист - Название».</li>
-    <li>Mix соберёт плейлист из того, что у тебя уже есть, а остальное положит в «Хочу скачать» — оттуда треки удобно добавлять кнопкой «Найти».</li>
+    <li>Mix соберёт плейлист из того, что у тебя уже есть, а остальное положит в «Хочу скачать».</li>
   </ol>
   <p>Сами файлы песен Spotify и Apple Music не отдают, поэтому Mix переносит список, а музыку ты добавляешь в свой канал.</p>
 
-  <h2 id="devices"><span class="n">7</span>Компьютер и телефон вместе</h2>
-  <ul>
-    <li>Войди в Mix одним и тем же Telegram на всех устройствах — лайки, плейлисты, история и исправленные названия станут общими. Синхронизация идёт через «Избранное» в твоём Telegram (там появится служебный файл <code>mix-sync.json</code>, не удаляй его).</li>
-    <li>Быстрее всего подключить телефон с компьютера: в Mix на компьютере нажми «Подключить телефон» и наведи камеру телефона на QR-код.</li>
-  </ul>
-
-  <h2 id="features"><span class="n">8</span>Что умеет Mix</h2>
-  <ul id="featList">
-    <li><b>Волна</b> — бесконечная подборка из твоей музыки и похожих новых треков, учится на том, что ты слушаешь и пропускаешь.</li>
-    <li><b>Плавные переходы</b> как у диджея, ровная громкость, эквалайзер.</li>
-    <li><b>Работает без интернета</b>: скачанные треки играют всегда.</li>
-    <li><b>Артисты и альбомы</b>: дискография, популярное, похожие артисты, чего не хватает в альбоме.</li>
-    <li><b>Новинки</b> твоих артистов, <b>подборки</b> (любимое за месяц, давно не слушал…), <b>итоги</b> — сколько и что ты слушал.</li>
-    <li><b>Тексты песен</b> синхронно с музыкой и поиск песни по строчке.</li>
-    <li><b>«Что играет?»</b> — узнаёт песню вокруг по микрофону.</li>
-    <li><b>Радио по треку</b>, очередь, свайпы на телефоне, управление с экрана блокировки и клавишами.</li>
-  </ul>
-
-  <h2 id="faq"><span class="n">9</span>Частые вопросы</h2>
+  <h2 id="faq"><span class="n">7</span>Если что-то не так</h2>
   <details><summary>Это безопасно? Кто видит мою музыку?</summary>
     <p>Mix — это страница, которая работает у тебя на устройстве. Он подключается напрямую к Telegram с твоими ключами, всё хранится у тебя в браузере и в твоём Telegram. Другие пользователи Mix (и автор Mix) твоих данных не видят.</p></details>
   <details><summary>Mix что-то обо мне отправляет?</summary>
@@ -199,6 +223,21 @@
     <p>Открывай Mix иконкой с экрана Домой, а не из Safari. Так он играет в фоне и управляется с экрана блокировки.</p></details>
   <details><summary>Пропало всё после обновления страницы</summary>
     <p>Подожди несколько секунд — Mix сам перезагрузится, если обновление пришло не полностью. Данные хранятся на устройстве и никуда не деваются. Не очищай данные сайта в настройках браузера.</p></details>
+  <details><summary>На iPhone Mix с иконки пустой, хотя в Safari музыка была</summary><p>Это две разные памяти. Добавь песни или подключи Telegram ещё раз уже в Mix с иконки и дальше открывай только её.</p></details>
+
+  <h2 id="features"><span class="n">8</span>Что умеет Mix</h2>
+  <ul>
+    <li><b>Волна</b> — бесконечная подборка из твоей музыки и похожих новых треков, учится на том, что ты слушаешь и пропускаешь.</li>
+    <li><b>Плавные переходы</b> как у диджея, ровная громкость, эквалайзер.</li>
+    <li><b>Работает без интернета</b>: скачанные треки играют всегда.</li>
+    <li><b>Артисты и альбомы</b>: дискография, популярное, похожие артисты, чего не хватает в альбоме.</li>
+    <li><b>Новинки</b> твоих артистов, <b>подборки</b> (любимое за месяц, давно не слушал…), <b>итоги</b> — сколько и что ты слушал.</li>
+    <li><b>Тексты песен</b> синхронно с музыкой и поиск песни по строчке.</li>
+    <li><b>«Что играет?»</b> — узнаёт песню вокруг по микрофону.</li>
+    <li><b>Радио по треку</b>, очередь, свайпы на телефоне, управление с экрана блокировки и клавишами.</li>
+  </ul>
+  <details><summary>Все возможности</summary><ul id="featList"><li>Список не загрузился. Проверь интернет и обнови страницу.</li></ul></details>
+  <details class="news" hidden><summary>Последние обновления</summary><ul id="newsList"></ul></details>
 
   <footer>Mix · бесплатно и без рекламы · <a href="./">открыть плеер</a></footer>
 </main>

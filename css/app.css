@@ -408,7 +408,6 @@ input[type=range]::-moz-range-thumb { width: 12px; height: 12px; border: 0; bord
 .pvtag { font-style: normal; font-size: 11px; font-weight: 700; padding: 1px 7px; margin-left: 8px; border-radius: 999px; background: hsl(40 100% 71% / .18); color: var(--amber); vertical-align: 1px; }
 .sug [data-wish=play] { position: absolute; inset: 0; display: grid; place-items: center; border-radius: var(--r-sm); background: rgb(0 0 0 / .4); color: #fff; opacity: 0; transition: opacity .15s; }
 .sug:hover [data-wish=play] { opacity: 1; }
-.wishfind { padding: 8px 16px; font-size: 13px; margin-right: 4px; }
 @media (pointer: coarse) { .sug [data-wish=play], .sug [data-sug=play] { opacity: 1; background: rgb(0 0 0 / .28); } }
 
 /* ---------- подключить телефон ---------- */
@@ -617,6 +616,8 @@ body { background: var(--night); }
 .row .cov { box-shadow: none; }
 .eqi i { height: 100%; transform-origin: bottom; animation: eqi2 .9s infinite ease-in-out; }
 @keyframes eqi2 { 0%, 100% { transform: scaleY(.3); } 50% { transform: scaleY(1); } }
+/* Firefox из-за трёх плавных полосок перерисовывает весь экран каждый кадр: там они двигаются ступеньками */
+@supports (-moz-appearance: none) { .eqi i { animation-timing-function: steps(3, end); animation-duration: 1.2s; } }
 .dur, .idx { contain: content; }
 
 /* полоса прогресса двигается преобразованием, без пересчёта страницы */
@@ -1097,7 +1098,6 @@ button:disabled, .btn:disabled, .chip:disabled { opacity: .45; cursor: not-allow
 
 /* ПК: полноэкранный плеер — крупнее обложка, подсветка цветом обложки */
 @media (min-width: 901px) {
-  .full #stack { filter: drop-shadow(0 30px 60px color-mix(in srgb, var(--c1, #b79cff) 35%, transparent)); }
   .full .ftitle { font-size: clamp(32px, 3.4vw, 52px); letter-spacing: -.02em; line-height: 1.05; }
   .full .fartist { font-size: 18px; }
 }
@@ -1146,11 +1146,18 @@ body.playing .full.open #stack { animation: coverSway 9s ease-in-out infinite; }
 #stack::after { content: ""; position: absolute; inset: 0; border-radius: inherit; pointer-events: none; z-index: 5; mix-blend-mode: soft-light;
   background: radial-gradient(circle at var(--gx, 50%) var(--gy, 30%), rgb(255 255 255 / .45), transparent 55%); opacity: 0; transition: opacity .3s; }
 .full.tilting #stack::after { opacity: 1; }
-/* лёгкое «дыхание» обложки в такт: пульс тени */
-@keyframes coverGlow { 0%, 100% { box-shadow: 0 30px 70px color-mix(in srgb, var(--c1, #b79cff) 25%, transparent); } 50% { box-shadow: 0 36px 90px color-mix(in srgb, var(--c2, #ff7eb6) 40%, transparent); } }
-body.playing .full.open #stack > :first-child { animation: coverGlow 6s steps(24, end) infinite; }
-@media (prefers-reduced-motion: reduce) { #stack { transition: none; } body.playing .full.open #stack > :first-child { animation: none; } }
-@media (max-width: 900px) { body.playing .full.open #stack > :first-child { animation: none; } }
+/* ПК: свет от обложки «дышит». Тень рисуется один раз, меняется только прозрачность: размытую тень на каждом кадре Firefox пересчитывал заново */
+@keyframes coverGlow { from { opacity: .6; } to { opacity: 1; } }
+@media (min-width: 901px) {
+  #stack::before { content: ""; display: block; position: absolute; inset: 0; border-radius: 18px; pointer-events: none; z-index: -1; opacity: .6;
+    box-shadow: 0 30px 75px color-mix(in srgb, var(--c1, #b79cff) 48%, transparent), 0 36px 90px color-mix(in srgb, var(--c2, #ff7eb6) 34%, transparent); }
+  #stack > :first-child { box-shadow: none; }
+}
+@media (prefers-reduced-motion: reduce) { #stack { transition: none; } }
+/* Firefox: размытую тень под вращающейся обложкой заменяет готовый градиент, он в разы дешевле */
+@supports (-moz-appearance: none) { @media (min-width: 901px) {
+  .full.open #stack::before { animation: none !important; opacity: .65; box-shadow: none; inset: -24%; border-radius: 50%; background: radial-gradient(closest-side, color-mix(in srgb, var(--c1, #b79cff) 60%, transparent) 60%, transparent); }
+} }
 /* обложка в большом плеере чуть меньше */
 .full .stack { width: min(78%, 46vh); justify-self: center; margin-inline: auto; }
 
@@ -1531,3 +1538,5 @@ body:not(.hasglass) .full .fullbg .orbs span:nth-child(n+4) { width: 18vmax !imp
 
 .np > .ib { flex: none; } .np > .ttl { min-width: 0; }
 @media (pointer: coarse) { .shelfall { padding: 14px 6px; margin: -14px 0; } }
+
+textarea.inp { font: inherit; color: inherit; }

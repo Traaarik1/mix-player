@@ -123,10 +123,9 @@ body .full .fnext img, body .full .fnext .cov { border-radius: 6px; }
 /* Пауза: анимации обложки замирают, а не сбрасываются (иначе заново проигрывалось появление обложки) */
 @media (prefers-reduced-motion: no-preference) {
   body .full.open #stack { animation: coverSway 9s ease-in-out infinite; }
-  body .full.open #stack > :first-child { animation: coverGlow 6s steps(24, end) infinite; }
-  body:not(.playing) .full.open #stack, body:not(.playing) .full.open #stack > :first-child { animation-play-state: paused; }
+  body .full.open #stack::before { animation: coverGlow 3s ease-in-out infinite alternate; }
+  body:not(.playing) .full.open #stack, body:not(.playing) .full.open #stack::before { animation-play-state: paused; }
 }
-@media (max-width: 900px) { body .full.open #stack > :first-child { animation: none; } }
 
 /* Фильтры-чипы: везде одинаковые */
 body .chip { height: 32px; padding: 0 12px; border-radius: var(--r-sm) !important; border: 1px solid var(--hair) !important; background: rgb(255 255 255 / .04) !important; color: var(--t2) !important; font-weight: 500 !important; font-size: 13px; box-shadow: none !important; transition: background-color .15s var(--ease), color .15s var(--ease); }
@@ -852,7 +851,8 @@ body.hassun .fullbg > :not(.fxsun), body.hassun #fx > :not(.fxsun) { display: no
 body.pmode.noplay .full .stack { display: none !important; }
 body.noplay #fTitle { color: var(--t3); }
 /* без трека: карточка стоит ровно, без свечения, лишние кнопки трека спрятаны */
-body.noplay .full.open #stack, body.noplay .full.open #stack > :first-child { animation: none !important; }
+body.noplay .full.open #stack { animation: none !important; }
+body.noplay #stack::before { display: none; }
 .stack > .emptyplayer { box-shadow: none !important; transform: none !important; }
 body.noplay #fLike, body.noplay #fAdd { visibility: hidden; }
 body.pmode.noplay #fTitle { font-size: 28px !important; line-height: 1.2; -webkit-line-clamp: unset !important; white-space: normal !important; overflow-wrap: normal; word-break: normal; hyphens: none; }
