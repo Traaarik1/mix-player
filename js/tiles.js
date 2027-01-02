@@ -54,22 +54,44 @@ function tick(ts) {
 document.addEventListener('visibilitychange', wake);
 
 // ---------- рулетка ----------
-const COLS = 9, ROWS = 8, CELL = 264, SPIN = 2900;
-let sheet = null, box = null, going = null;
+const COLS = 9, ROWS = 8, CELL = 264, SPIN = 2900, POCKETS = 24, STEP = Math.PI * 2 / POCKETS;
+let sheet = null, box = null, going = null, pocket = Math.random() * POCKETS | 0;
+// Колесо нарисовано заранее и без шарика, а шарик Mix рисует сам: поэтому он может упасть в любую клетку.
+// Камера та же, что у картинки колеса: она стоит в EYE и смотрит вниз на середину.
+const EYE = [5.6, 5], F = [-5.7, -4.94].map(v => v / Math.hypot(5.7, 4.94)), ZOOM = 3.32; // только y и z: вбок камера не смещена
+function ballAt(a, r, y, S) { // угол, расстояние от середины, высота → точка на холсте
+  const x = Math.cos(a) * r, h = y - EYE[0], z = Math.sin(a) * r - EYE[1], k = ZOOM / (h * F[0] + z * F[1]) * S / 2;
+  return { x: S / 2 + x * k, y: S / 2 - (h * -F[1] + z * F[0]) * k, r: .105 * k };
+}
+function drawBall(g, S, a, r, y) {
+  const b = ballAt(a, r, y, S), sh = ballAt(a + .03, r + .03, Math.min(y, -.075), S);
+  g.fillStyle = 'rgb(0 0 0 / .38)'; g.beginPath(); g.ellipse(sh.x + b.r * .35, sh.y + b.r * .35, b.r * 1.05, b.r * .8, 0, 0, 7); g.fill();
+  const c = g.createRadialGradient(b.x - b.r * .35, b.y - b.r * .45, b.r * .1, b.x, b.y, b.r); c.addColorStop(0, '#fff'); c.addColorStop(.55, '#efede8'); c.addColorStop(1, '#a9a49b');
+  g.fillStyle = c; g.beginPath(); g.arc(b.x, b.y, b.r, 0, 7); g.fill();
+}
+const angle = n => (n + .5) * STEP;
+function rest() { const c = box.querySelector('.rball'), g = c.getContext('2d'); g.clearRect(0, 0, c.width, c.height); drawBall(g, c.width, angle(pocket), 1.115, -.075); }
+export const pocketNow = () => pocket;
 export function roulette() { // один и тот же элемент: список перерисовывается, а колесо крутится дальше
   if (box) return box;
-  box = document.createElement('span'); box.className = 'roul'; box.innerHTML = '<img src="icons/roulette.webp" alt="" decoding="async"><canvas hidden></canvas>'; return box;
+  box = document.createElement('span'); box.className = 'roul'; box.innerHTML = '<img src="icons/roulette.webp" alt="" decoding="async"><canvas class="rspin" hidden></canvas><canvas class="rball" width="336" height="336"></canvas>'; rest(); return box;
 }
 const warmRoulette = () => sheet ??= (async () => { const i = new Image(); i.src = 'icons/roulette-spin.webp'; await i.decode(); return i; })().catch(() => (sheet = null));
+const smooth = x => x * x * (3 - 2 * x), part01 = (t, a, len) => Math.max(0, Math.min(1, (t - a) / len));
 export function spin() { // отдаёт длину показа, 0 — крутить не нужно
   if (going || still() || !box) return 0;
+  const from = angle(pocket); pocket = (pocket + 1 + (Math.random() * (POCKETS - 1) | 0)) % POCKETS; // любая клетка, кроме прошлой
+  const way = angle(pocket) - from - Math.PI * 2 * (angle(pocket) > from ? 4 : 3); // три с лишним круга навстречу колесу
   going = (async () => {
-    const im = await Promise.race([warmRoulette(), new Promise(r => setTimeout(r, 1500))]); if (!im) return;
-    const cv = box.querySelector('canvas'), img = box.querySelector('img'), g = cv.getContext('2d'); cv.width = cv.height = CELL; let shown = -1; const t0 = performance.now();
+    const im = await Promise.race([warmRoulette(), new Promise(r => setTimeout(r, 1500))]); if (!im) { rest(); return; }
+    const cv = box.querySelector('.rspin'), img = box.querySelector('img'), bc = box.querySelector('.rball'), bg = bc.getContext('2d'), g = cv.getContext('2d'); cv.width = cv.height = CELL; let shown = -1; const t0 = performance.now();
     await new Promise(done => { const stop = setTimeout(done, SPIN + 600); const f = now => { const k = Math.min(1, Math.max(0, (now - t0) / SPIN)), i = Math.min(COLS * ROWS - 1, Math.round(k * (COLS * ROWS - 1)));
       if (i !== shown) { shown = i; g.clearRect(0, 0, CELL, CELL); g.drawImage(im, i % COLS * CELL, (i / COLS | 0) * CELL, CELL, CELL, 0, 0, CELL, CELL); if (cv.hidden) { cv.hidden = false; img.style.visibility = 'hidden'; } }
+      // шарик взлетает на борт, бежит навстречу, падает и скачет в свою клетку
+      const up = smooth(part01(k, 0, .1)), drop = smooth(part01(k, .62, .2)), b = part01(k, .62, .33);
+      bg.clearRect(0, 0, bc.width, bc.height); drawBall(bg, bc.width, from + way * (1 - (1 - Math.min(1, k / .86)) ** 2.2), 1.115 + .685 * (up - drop), -.075 + .275 * (up - drop) + (b > 0 && b < 1 ? Math.abs(Math.sin(b * Math.PI * 3)) * .2 * (1 - b) : 0));
       if (k < 1) requestAnimationFrame(f); else { clearTimeout(stop); done(); } }; requestAnimationFrame(f); });
-    img.style.visibility = ''; cv.hidden = true; cv.width = cv.height = 0; sheet = null; // лист кадров большой, в памяти не держим
+    rest(); img.style.visibility = ''; cv.hidden = true; cv.width = cv.height = 0; sheet = null; // лист кадров большой, в памяти не держим
   })().finally(() => { going = null; });
   return SPIN + 300;
 }

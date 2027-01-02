@@ -1,6 +1,21 @@
 [
   {
     "added": "2027-01-02",
+    "ru": "<b>Звонки и наушники</b>: музыка замолкает, когда тебе звонят, и больше не включается сама после чужого видео или вынутых наушников.",
+    "en": "<b>Calls and headphones</b>: music stops when someone calls you and no longer starts by itself after another app’s video or unplugged headphones."
+  },
+  {
+    "added": "2027-01-02",
+    "ru": "<b>Итоги с чистого листа</b>: «Месяц» считается с 1-го числа, «Год» с 1 января. Вся история осталась во «Всё время».",
+    "en": "<b>Fresh stats</b>: “Month” counts from the 1st and “Year” from January 1. Your whole history is still in “All time”."
+  },
+  {
+    "added": "2027-01-02",
+    "ru": "<b>Рулетка</b> у «Рандома»: шарик каждый раз падает в другую клетку.",
+    "en": "<b>Random roulette</b>: the ball lands in a different pocket every time."
+  },
+  {
+    "added": "2027-01-02",
     "ru": "<b>Сообщить о проблеме</b>: Настройки → «Журнал ошибок». Напиши, что сломалось, журнал приложится сам. Весь текст видно до отправки.",
     "en": "<b>Report a problem</b>: Settings → Error log. Describe what broke and the log is attached. You see the whole text before sending."
   },
@@ -228,11 +243,6 @@
     "added": "2026-12-10",
     "ru": "Дискография без однофамильцев: Mix берёт артиста, у которого есть минимум 2 твои песни, и не смешивает альбомы разных людей с одним именем",
     "en": "Discography no longer mixes up artists with the same name"
-  },
-  {
-    "added": "2026-12-05",
-    "ru": "Виджет для iPhone через Scriptable, как у Spotify: обложка, трек и итоги недели. Настройки → «Виджет iPhone».",
-    "en": "iPhone widget via Scriptable: cover, track and weekly stats. Settings → iPhone widget."
   },
   {
     "added": "2026-12-05",

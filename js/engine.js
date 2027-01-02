@@ -98,7 +98,9 @@ const MEM = SMALL ? { total: 240e6, one: 200e6 } : { total: 1.5e9, one: 4e9 };
 const KEEP = SMALL ? 2 : 4;            // сколько треков держать декодированными, если хватает памяти
 const MAX_SKIP = 100;        // сколько недоступных треков подряд можно пропустить
 const DECODE_TIMEOUT = 120e3;
-const RESUME_WINDOW = 10 * 60e3; // после прерывания (звонок) доигрываем сами, если прошло меньше 10 минут
+const RESUME_WINDOW = 3 * 60e3; // после короткого звонка доигрываем сами; позже музыка включалась бы «ни с того ни с сего»
+const onCall = () => navigator.audioSession?.state === 'interrupted'; // звук забрал звонок, Siri или другое приложение
+const note = text => { try { window.__mixLog?.('warn', 'Звук: ' + text); } catch {} }; // в журнал: почему музыка остановилась или пошла сама
 
 // Маршрут звука. direct — обычный выход AudioContext: с audioSession 'playback' WebKit разрешает ему играть
 // в фоне и показывает плеер на экране блокировки (webkit.org/b/261554, 275558@main, iOS 17.4+).
@@ -154,6 +156,9 @@ export class Engine extends EventTarget {
     this.paused = true;
     this.hold = false;        // пауза от человека (или конец очереди): система не должна нас будить
     this.resumeAfter = 0;     // когда случилось прерывание, после которого надо доиграть
+    this.asked = false;       // человек сам просил играть, а система не дала: можно повторить при касании
+    this.quiet = false;       // громкость убрана на время прерывания
+    this.breaks = 0; this.waking = false; this.lost = 0; this.hiddenAt = 0;
     this.unlocked = false;
     this.cf = 6; this.trim = true; this.skipFade = 1.5;
     this.cache = new Map(); this.sizes = new Map();
@@ -188,7 +193,7 @@ export class Engine extends EventTarget {
       this.master.connect(out);
       this.outEl = new Audio(); this.outEl.srcObject = out.stream; this.outEl.play().catch(noop);
       // система остановила <audio> (звонок, другое приложение)
-      this.outEl.addEventListener('pause', () => { if (!this.paused) this.interrupted(); });
+      this.outEl.addEventListener('pause', () => { if (!this.paused && !this.waking) this.interrupted(); });
     } else {
       this.master.connect(ctx.destination);
       // Кнопки экрана блокировки и клавиатуры браузер привязывает к настоящему медиа-элементу,
@@ -196,9 +201,9 @@ export class Engine extends EventTarget {
       if (this.route !== 'plain') { this.outEl = new Audio(silence()); this.outEl.loop = true; this.outEl.play().catch(noop); }
     }
     ctx.onstatechange = () => this.onCtxState();
-    navigator.audioSession?.addEventListener?.('statechange', () => { if (navigator.audioSession.state !== 'interrupted') this.recover(); });
+    navigator.audioSession?.addEventListener?.('statechange', () => this.onSession());
     const wake = () => { this.tick(); this.recover(); };
-    document.addEventListener('visibilitychange', () => { if (!document.hidden) wake(); });
+    document.addEventListener('visibilitychange', () => { if (document.hidden) this.hiddenAt = Date.now(); else wake(); });
     addEventListener('pageshow', wake);
     addEventListener('focus', wake);
     // Если iOS отказал в возобновлении без жеста, любое касание вернёт звук
@@ -212,21 +217,58 @@ export class Engine extends EventTarget {
     if (this.kicking) return;
     if (s === 'running') {
       if (this.hold) { this.ctx.suspend().catch(noop); return; } // система разбудила, а человек жал паузу
-      if (this.resumeAfter) {
-        this.resumeAfter = 0; this.paused = false;
-        this.outEl?.play().catch(noop);
-        this.emit('state');
-      }
-    } else if (!this.paused && s !== 'closed') this.interrupted();
+      if (this.resumeAfter) this.goOn();
+      return;
+    }
+    if (s === 'closed' || this.waking) return;
+    if (this.resumeAfter) { if (s === 'suspended' && !this.asked) { this.resumeAfter = 0; note('прерывание кончилось, система не разрешила продолжать'); } return; }
+    if (this.paused) return;
+    // 'interrupted' — звонок или другое приложение. 'suspended' не по нашей просьбе — вынули наушники: это пауза, само не продолжится
+    if (s === 'interrupted') this.interrupted(); else this.stopped('вынули наушники или звук остановила система');
   }
-  interrupted() {
-    this.paused = true; this.resumeAfter = Date.now();
+  onSession() {
+    if (onCall()) {
+      this.breaks++;
+      if (this.paused) return;
+      this.interrupted();
+      const mark = this.resumeAfter; // поток почему-то не остановился: снимаем песню сами, иначе она уйдёт вперёд в тишине
+      setTimeout(() => { if (this.resumeAfter === mark && onCall() && this.ctx.state === 'running') this.stopped('звонок, поток не остановился'); }, 1500);
+    } else if (this.resumeAfter && this.ctx.state === 'running' && !this.kicking) this.goOn();
+  }
+  interrupted(asked = false) {
+    this.paused = true; this.resumeAfter = Date.now(); this.asked = asked;
+    if (!asked) this.breaks++;
+    this.quiet = true; const g = this.master.gain, now = this.ctx.currentTime;
+    g.cancelScheduledValues(now); g.setValueAtTime(0, now);
+    note(`${asked ? 'система не дала включить' : 'прервано'} (поток ${this.ctx.state}, сессия ${navigator.audioSession?.state || '?'}, экран ${document.hidden ? 'скрыт' : 'открыт'})`);
     this.emit('state'); this.emit('interrupted');
+    // Mix свернули или погас экран, а звонка нет: звук остановился по ошибке, просим его обратно
+    if (!asked && this.ctx.state === 'interrupted' && document.hidden && Date.now() - this.hiddenAt < 4000 && navigator.audioSession?.state === 'active') {
+      this.asked = true; const mark = this.resumeAfter;
+      for (const ms of [400, 1500, 4000]) setTimeout(() => { if (this.resumeAfter === mark && navigator.audioSession.state === 'active') this.recover(); }, ms);
+    }
   }
-  // Попробовать доиграть после прерывания. Таймером не повторяем: иначе отберём звук у чужого приложения.
+  // Остановлено насовсем: дальше только по кнопке
+  stopped(why) { note(why); return this.pause(); }
+  // Система вернула звук после прерывания
+  goOn() {
+    if (onCall()) return; // ещё говорят по телефону
+    if (Date.now() - this.resumeAfter > RESUME_WINDOW) { this.stopped('прерывание было долгим, остаёмся на паузе'); return; }
+    this.resumeAfter = 0; this.asked = false; this.paused = false; this.louder();
+    this.outEl?.play().catch(noop);
+    note('продолжаю после прерывания');
+    this.emit('state');
+  }
+  louder() {
+    this.quiet = false; const g = this.master.gain, now = this.ctx.currentTime;
+    g.cancelScheduledValues(now); g.setValueAtTime(0, now); g.linearRampToValueAtTime(this.volume * this.volume, now + .06);
+  }
+  // Касание или возврат в Mix. Сами продолжаем, только если человек просил играть, а система не дала.
+  // После звонка, чужого видео и вынутых наушников не включаемся: иначе музыка заиграет ни с того ни с сего.
   recover() {
     if (!this.resumeAfter || !this.ctx) return;
     if (Date.now() - this.resumeAfter > RESUME_WINDOW) { this.resumeAfter = 0; return; }
+    if (!this.asked || onCall()) return;
     if (this.ctx.state === 'running') { this.onCtxState(); return; }
     this.ctx.resume().catch(noop);
     this.outEl?.play().catch(noop);
@@ -356,7 +398,7 @@ export class Engine extends EventTarget {
   // Если контекст уже будили, ждём конца декодирования, иначе на паузе снова зазвучит старый трек.
   unlock() {
     this.hold = false;
-    if (!this.unlocked || this.ctx.state === 'interrupted') { this.unlocked = true; this.ctx.resume().catch(noop); }
+    if (!this.unlocked || this.ctx.state === 'interrupted' || (this.softMode() && this.ctx.state !== 'running')) { this.unlocked = true; this.ctx.resume().catch(noop); }
     this.outEl?.play().catch(noop);
   }
 
@@ -367,7 +409,7 @@ export class Engine extends EventTarget {
     if (!keepPaused) this.unlock();
     // продолжаем с паузы: если браузер разрешает автозапуск, звук пошёл бы сам, хотя на экране пауза
     else if (this.paused && !this.softMode()) { this.hold = true; this.outEl?.pause(); this.ctx.suspend().catch(noop); }
-    const my = ++this.token;
+    const my = ++this.token, breaks = this.breaks;
     this.pending = keepPaused ? null : { track, offset };
     this.wantCur = track.id;
     let buf;
@@ -408,7 +450,7 @@ export class Engine extends EventTarget {
     }
     this.cur = d;
     this.evict(track.id);
-    if (!keepPaused) this.resume();
+    if (!keepPaused && this.breaks === breaks) this.resume(); // пока песня грузилась, зазвонил телефон: остаёмся на паузе
     // перемотка того же трека — не новый трек (иначе история и экран обновляются на каждую перемотку)
     if (old?.track !== track) this.emit('track');
     this.emit('state');
@@ -537,9 +579,12 @@ export class Engine extends EventTarget {
     if (this.nxt && now >= this.nxt.at) this.promote();
     if (this.fade && now > this.fade.t0 + this.fade.dur + 0.1) { this.fade = null; this.emit('state'); }
     if (!this.paused && this.cur && !this.cur.ended) {
-      if (this.outEl?.paused) this.outEl.play().catch(noop);
+      // Дорожка для кнопок встала: возвращаем, но не сразу и не во время звонка. В WebKit play() обрывает прерывание,
+      // и раньше музыка из-за этого играла поверх звонка.
+      if (!this.outEl?.paused) this.lost = 0;
+      else if (++this.lost >= 6 && !onCall() && ctx.state === 'running') { this.lost = 0; this.outEl.play().catch(noop); }
       // iOS иногда оставляет 'running', но время стоит (после прерывания): встряхиваем контекст
-      if (ctx.state === 'running' && now === this.lastNow) {
+      if (ctx.state === 'running' && now === this.lastNow && !onCall()) {
         if (++this.stall >= 8 && Date.now() - this.lastKick > 10e3) {
           this.stall = 0; this.lastKick = Date.now(); this.kicking = true;
           ctx.suspend().then(() => ctx.resume()).catch(noop).finally(() => { this.kicking = false; });
@@ -591,7 +636,8 @@ export class Engine extends EventTarget {
       return this.play(p.track, { offset: p.offset }).catch(e => { console.warn('resume', e); this.settle(); this.emit('ended'); });
     }
     if (!this.cur) { this.emit('state'); return; } // играть нечего: кнопка не должна показывать «играет»
-    this.hold = false; this.resumeAfter = 0;
+    this.hold = false; this.resumeAfter = 0; this.asked = false;
+    try { if (navigator.audioSession?.type === 'auto') navigator.audioSession.type = 'playback'; } catch {} // без этого iOS глушит музыку в фоне
     if (this.softPos != null) { // трек сняли при паузе: ставим с того же места
       const pos = this.softPos; this.softPos = null; clearTimeout(this.softTimer);
       return this.play(this.cur.track, { offset: pos });
@@ -600,26 +646,26 @@ export class Engine extends EventTarget {
     if (this.cur?.ended && !this.nxt && this.nextLoading !== this.nextToken) return this.play(this.cur.track);
     this.paused = false; this.unlocked = true;
     this.fadeToken = (this.fadeToken || 0) + 1;
-    {
-      const g = this.master.gain, now = this.ctx.currentTime;
-      g.cancelScheduledValues(now); g.setValueAtTime(0, now); g.linearRampToValueAtTime(this.volume * this.volume, now + .06);
-    }
+    this.louder();
     this.outEl?.play().catch(noop);
     this.emit('state');
     const ctx = this.ctx;
     if (ctx.state === 'running') return;
     // resume() на iOS и в браузерах с запретом автозапуска может не завершиться никогда: не ждём вечно
+    const my = this.waking = {};
     await Promise.race([ctx.resume().catch(noop), new Promise(r => setTimeout(r, 1500))]);
-    if (!this.paused && ctx.state !== 'running') this.interrupted();
+    if (this.waking !== my) return;
+    this.waking = false;
+    if (!this.paused && ctx.state !== 'running') this.interrupted(true);
   }
   async pause() {
     if (!this.ctx) return;
     this.token++; // трек, который ещё загружается, не должен заиграть после паузы
-    this.hold = true; this.resumeAfter = 0;
+    this.hold = true; this.resumeAfter = 0; this.asked = false; this.waking = false;
     this.paused = true; this.emit('state');
     // резкая остановка потока на iOS слышна как писк: сначала быстро убираем громкость
     const my = ++this.fadeToken, g = this.master.gain, now = this.ctx.currentTime;
-    g.cancelScheduledValues(now); g.setValueAtTime(this.volume * this.volume, now); g.linearRampToValueAtTime(0, now + .06);
+    g.cancelScheduledValues(now); g.setValueAtTime(this.quiet ? 0 : this.volume * this.volume, now); g.linearRampToValueAtTime(0, now + .06); this.quiet = false;
     await new Promise(r => setTimeout(r, 80));
     if (my !== this.fadeToken || !this.paused) return;
     if (this.softMode()) {
@@ -695,7 +741,7 @@ export class Engine extends EventTarget {
     return p < 0 || p > 1 ? null : { ...f, p, k: Math.sin(p * Math.PI / 2) };
   }
 
-  setVolume(v) { this.volume = v; if (this.master) this.master.gain.setTargetAtTime(v * v, this.ctx.currentTime, 0.03); }
+  setVolume(v) { this.volume = v; if (this.master && !this.quiet) this.master.gain.setTargetAtTime(v * v, this.ctx.currentTime, 0.03); }
   // Поднятые частоты выходят за предел громкости, и звук хрипит. Поэтому убавляем всё ровно на столько, на сколько эквалайзер поднимает самое громкое место
   headroom(gains) {
     if (!this.ctx || !gains.some(g => g > 0)) return 1;

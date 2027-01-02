@@ -497,7 +497,7 @@ async function paintAlbumMissing(g) {
   let k = 0;
   const ghost = (s, n) => `<li class="row ghost" data-mi="${k++}"><span class="idx"><span class="num">${n}</span></span>${s.art ? `<img class="cov" src="${esc(s.art)}" alt="" loading="lazy">` : '<span class="cov"></span>'}
     <span class="ttl"><span class="t">${esc(s.title)}</span><span class="a">${esc(s.artist)} · нет в библиотеке</span></span><span class="alb"></span>
-    <button class="ib" data-miss="wish" title="В «Хочу скачать»"><svg><use href="#i-plus"/></svg></button><span></span>
+    <button class="ib" data-miss="wish" title="В «Хочу скачать»"><svg><use href="#i-plus"/></svg></button>${settings.musicBot ? '<button class="ib" data-miss="find" title="Найти через бота в Telegram"><svg><use href="#i-tg"/></svg></button>' : '<span></span>'}
     <span class="dur">${fmt(s.duration)}</span><span></span></li>`;
   clearList(); listFrom = -2; // список короткий: рисуем целиком, без подгрузки при прокрутке
   const rows = $('#rows');
@@ -510,7 +510,7 @@ function paintWebList(head, note, list, numbered = false) {
   albumMissing = list;
   $('#extra').innerHTML = `<div class="sechead"><div><b>${esc(head)}</b><small>${esc(note)}</small></div></div>
     <ul class="rows">${list.map((s, i) => `<li class="sug" data-mi="${i}"><span class="art-wrap">${s.art ? `<img src="${esc(s.art)}" alt="" loading="lazy">` : ''}${s.preview ? '<button data-wish="play" title="Послушать 30 секунд"><svg><use href="#i-play"/></svg></button>' : ''}</span><span class="ttl"><span class="t">${numbered && s.trackNo ? s.trackNo + '. ' : ''}${esc(s.title)}</span><span class="a">${esc(s.artist)}${s.album && !numbered ? ' — ' + esc(s.album) : ''}</span></span>
-    <span class="acts"><button class="ib" data-miss="wish" title="В «Хочу скачать»"><svg><use href="#i-plus"/></svg></button></span></li>`).join('')}</ul>`;
+    <span class="acts"><button class="ib" data-miss="wish" title="В «Хочу скачать»"><svg><use href="#i-plus"/></svg></button>${settings.musicBot ? '<button class="btn primary wishfind" data-miss="find" title="Открыть бота в Telegram"><svg><use href="#i-tg"/></svg>Найти</button>' : ''}</span></li>`).join('')}</ul>`;
 }
 // Поиск любой песни: каталоги iTunes и Deezer, ниже своих треков
 let webQ = '', webT;
@@ -760,13 +760,14 @@ function renderNews() {
 function allListens() { const a = [...lib.listens]; for (const [k, v] of Object.entries(waveFx)) if (k.startsWith('listens:') && Array.isArray(v)) a.push(...v); const seen = new Set(); return a.filter(l => { const key = l.at + '|' + l.id; if (seen.has(key)) return false; seen.add(key); return true; }); }
 let statsPeriod = 'month';
 function renderStats() {
-  const empty = $('#empty'), rows = $('#rows'), DAY = 864e5, now = Date.now();
-  const from = { month: now - 30 * DAY, year: now - 365 * DAY, all: 0 }[statsPeriod];
+  const empty = $('#empty'), rows = $('#rows'), now = new Date();
+  // «Месяц» начинается 1-го числа, «Год» 1 января: в новом месяце и году счёт идёт заново, история остаётся в «Всё время» и «Итогах» за год
+  const from = { month: +new Date(now.getFullYear(), now.getMonth()), year: +new Date(now.getFullYear(), 0), all: 0 }[statsPeriod];
   const ls = allListens().filter(l => l.at >= from);
   $('#viewTitle').firstChild.textContent = 'Итоги';
   $('#viewSub').textContent = '';
   empty.hidden = !!ls.length;
-  if (!ls.length) empty.innerHTML = '<h2>Пока нечего считать</h2><p>Слушай музыку, и здесь появятся твои топ-артисты и треки.</p>';
+  if (!ls.length) empty.innerHTML = statsPeriod !== 'all' && lib.listens.length ? '<h2>Счёт начался заново</h2><p>Включи музыку, и здесь появятся топы. Всё прежнее осталось во «Всё время».</p>' : '<h2>Пока нечего считать</h2><p>Слушай музыку, и здесь появятся твои топ-артисты и треки.</p>';
   const idx = creditIndex(), arts = new Map(), trs = new Map();
   let sec = 0;
   for (const l of ls) {
@@ -797,7 +798,7 @@ async function paintArtistTop(box, cat, mine) {
   const html = `<div class="sechead"><div><b>Популярное</b><small>Серые — нет в библиотеке</small></div></div>
     <ul class="rows poplist">${popular.slice(0, 10).map((s, i) => `<li class="sug${s.own ? ' own' : ' ghost'}" data-pi="${i}"><span class="art-wrap">${s.art ? `<img src="${esc(s.art)}" alt="" loading="lazy">` : ''}${s.own || s.preview ? '<button data-pp title="Играть"><svg><use href="#i-play"/></svg></button>' : ''}</span>
     <span class="ttl"><span class="t">${esc(s.title)}</span><span class="a">${esc(s.album || s.artist)}${s.own ? '' : ' · нет в библиотеке'}</span></span>
-    <span class="acts">${s.own ? '' : '<button class="ib" data-miss="wish" title="В «Хочу скачать»"><svg><use href="#i-plus"/></svg></button>'}</span></li>`).join('')}</ul>`;
+    <span class="acts">${s.own ? '' : '<button class="ib" data-miss="wish" title="В «Хочу скачать»"><svg><use href="#i-plus"/></svg></button>' + (settings.musicBot ? '<button class="ib" data-miss="find" title="Найти через бота"><svg><use href="#i-tg"/></svg></button>' : '')}</span></li>`).join('')}</ul>`;
   box.querySelector('.arthead')?.insertAdjacentHTML('afterend', html);
   const rel = await artistRelated(cat.dzId).catch(() => []);
   if (!rel.length || !box.isConnected) return;
@@ -1058,8 +1059,6 @@ function renderSettings() {
   rows.innerHTML = `<li class="stats settings">
     <div class="sechead"><div><b>Язык</b></div></div>
     <div class="presets"><button class="chip${settings.lang !== 'en' ? ' on' : ''}" data-act="lang:ru">Русский</button><button class="chip${settings.lang === 'en' ? ' on' : ''}" data-act="lang:en">English</button></div>
-    <div class="sechead"><div><b>Виджет iPhone</b></div></div><p class="pfnote">Трек и итоги недели на экране «Домой», как у Spotify. Нужны Telegram, свой бот и приложение Scriptable — инструкция в «Как подключить».</p>
-    <div class="presets"><button class="chip${settings.widget ? ' on' : ''}" data-act="widget:toggle">${settings.widget ? 'Включён' : 'Включить'}</button><button class="chip" data-act="widget:copy">Скопировать скрипт</button><button class="chip" data-act="widget:help">Как подключить</button></div>
     <div class="sechead"><div><b>Верхняя панель</b></div></div><p class="pfnote">Нажимай, чтобы добавить или убрать раздел. Порядок — как нажимал. «Ещё» всегда последняя.</p>
     <div class="presets">${Object.entries(TAB_OPTS).map(([k, [, n]]) => { const i = tabIds().indexOf(k); return `<button class="chip${i >= 0 ? ' on' : ''}" data-act="tabpin:${k}">${i >= 0 ? (i + 1) + '. ' : ''}<span>${n}</span></button>`; }).join('')}<button class="chip" data-act="tabpin:reset">Как было</button></div>
     ${skin()?.foot ? `<div class="sechead"><div><b>Нижняя полоска плеера</b></div></div><p class="pfnote">Нажимай, чтобы добавить или убрать кнопку. Порядок — как нажимал.</p>
@@ -1094,6 +1093,7 @@ function renderSettings() {
     <div class="sechead"><div><b>Telegram</b></div></div>
     <div class="tgcard moretg">${$('#tgcard').innerHTML}</div>
     ${tgCfg?.chatId ? row('data-act="relogin"', 'repeat', 'Войти в Telegram заново', 'Если пишет «Нет связи с Telegram», а интернет есть') : ''}
+    ${row('data-act="musicBot"', 'tg', 'Музыкальный бот', settings.musicBot ? '@' + settings.musicBot : 'Укажи своего бота, и у песен появится кнопка «Найти»')}
     <div class="sechead"><div><b>Друзья</b></div></div>
     ${row('data-act="invite"', 'artist', 'Mix для друга', 'Отправь другу — там всё по шагам')}
     ${row('data-act="copyInvite"', 'copy', 'Ссылка-приглашение', guideUrl())}
@@ -1683,37 +1683,8 @@ function toggle() {
   engine.toggle();
 }
 
-// ---------- виджет iPhone (Scriptable): приложение правит в канале файл mix-widget.json, бот виджета получает правку ----------
-const WIDGET_FILE = 'mix-widget.json';
-let widgetT = 0, widgetTimer = 0;
-function widgetCover() {
-  const im = $('.np-cover img'); if (!im?.complete || !im.naturalWidth) return null;
-  try { const c = document.createElement('canvas'); c.width = c.height = 240; c.getContext('2d').drawImage(im, 0, 0, 240, 240); return c.toDataURL('image/jpeg', .8); } catch { return null; } // чужая картинка без CORS — тогда только ссылка
-}
-function widgetDoc() {
-  const t = engine.track, wk = Date.now() - 7 * 864e5, week = lib.listens.filter(l => l.at > wk);
-  const cnt = {}, art = {}; for (const l of week) { cnt[l.id] = (cnt[l.id] || 0) + 1; if (l.artist) art[l.artist] = (art[l.artist] || 0) + 1; }
-  const top = Object.entries(cnt).sort((a, b) => b[1] - a[1]).slice(0, 3).map(([id, n]) => { const x = tracks.get(id); return { title: x?.title || '?', artist: x?.artist || '', n }; });
-  return { app: 'mix-widget', v: 1, at: new Date().toISOString(), paused: engine.paused,
-    now: t ? { title: t.title || '', artist: t.artist || '', album: t.album || '', art: /^https:/.test(t.art || '') ? t.art : null, cover: widgetCover() } : null,
-    week: { minutes: Math.round(week.reduce((a, l) => a + (l.played || 0), 0) / 60), plays: week.length, top, artist: Object.entries(art).sort((a, b) => b[1] - a[1])[0]?.[0] || '' } };
-}
-let widgetLoud = false; // после нажатия «Включить» показываем, получилось ли
-function queueWidget() {
-  if (!settings.widget) return;
-  if (!tgCfg?.chatId || !tgCfg?.session) { if (widgetLoud) toast('Виджет: сначала подключи Telegram в Mix'); widgetLoud = false; return; }
-  clearTimeout(widgetTimer);
-  widgetTimer = setTimeout(async () => { // не чаще раза в минуту: Telegram не любит частые правки
-    if (Date.now() - widgetT < 60e3) return queueWidget(); widgetT = Date.now();
-    try { const [tg, ent] = await libEntity(); const id = await tg.putChannelDoc(ent, JSON.stringify(widgetDoc()), WIDGET_FILE, settings.widgetMsgId, 'Mix: виджет iPhone. Не удаляй — виджет берёт трек отсюда.');
-      if (id && id !== settings.widgetMsgId) { settings.widgetMsgId = id; saveSettings(); }
-      if (widgetLoud) toast(`Виджет: файл mix-widget.json в канале, сообщение №${id}`); } catch (e) { console.warn('виджет', e); if (widgetLoud) toast('Виджет: не отправилось — ' + (e?.errorMessage || e?.message || 'ошибка')); }
-    widgetLoud = false;
-  }, 4000);
-}
-
 engine.addEventListener('track', () => {
-  const t = engine.track; queueWidget();
+  const t = engine.track;
   closeListen();
   if (t) listening = { id: t.id, played: 0 };
   if (curId && goingBack !== t?.id && curId !== t?.id) { backStack.push(curId); if (backStack.length > 100) backStack.shift(); }
@@ -1907,15 +1878,38 @@ async function fulfilWish(t) {
 async function scanWishes() {
   for (const w of wishes()) { const t = [...tracks.values()].find(x => !x.previewOnly && sameTrack(w, x)); if (t) await fulfilWish(t); }
 }
+const botName = s => String(s || '').trim().replace(/^https?:\/\/t\.me\//i, '').replace(/^@/, '').replace(/[^\w]/g, '');
+// «Найти»: сразу открывает выбранного музыкального бота с названием трека в поле ввода
+async function findInTelegram(s) {
+  if (!settings.musicBot) { askMusicBot(() => findInTelegram(s)); return; }
+  const text = `${s.artist ? s.artist + ' - ' : ''}${s.title}`;
+  try { await navigator.clipboard.writeText(text); } catch {} // на всякий случай название ещё и в буфере обмена
+  const q = encodeURIComponent(text);
+  // на телефоне сразу в приложение Telegram; на компьютере — ссылка t.me в новой вкладке (откроет Telegram Desktop или веб-версию)
+  if (matchMedia('(pointer: coarse)').matches) location.href = `tg://resolve?domain=${settings.musicBot}&text=${q}`;
+  else window.open(`https://t.me/${settings.musicBot}?text=${q}`, '_blank', 'noopener');
+  toast('Отправь название боту, потом перешли трек в свой канал');
+}
+function askMusicBot(then) {
+  const d = modal(`<h2>Бот для поиска музыки</h2><p>Напиши имя бота в Telegram, через которого ты находишь треки. Mix будет открывать его с уже вставленным названием песни.</p>
+    <form><input class="inp" name="b" placeholder="@имя_бота" autocomplete="off" value="${settings.musicBot ? '@' + esc(settings.musicBot) : ''}">
+    <div class="acts"><button type="button" class="btn" data-x>Отмена</button><button class="btn primary">Сохранить</button></div></form>`);
+  $('[data-x]', d).onclick = closeLayer;
+  $('form', d).onsubmit = e => {
+    e.preventDefault();
+    settings.musicBot = botName(e.target.b.value).slice(0, 64); // пустое имя убирает кнопку «Найти»
+    saveSettings(); closeLayer(); then?.();
+  };
+}
 function renderWish() {
   const list = wishes(), empty = $('#empty');
   $('#viewTitle').firstChild.textContent = 'Хочу скачать';
   $('#viewSub').textContent = list.length ? tracksWord(list.length) : '';
   empty.hidden = !!list.length;
   if (!list.length) empty.innerHTML = '<h2>Пока пусто</h2><p>Нажми плюс у похожего трека в Волне. Он попадёт сюда, а когда полная версия появится в твоём канале, сама заменит превью.</p>';
-  $('#rows').innerHTML = list.length ? `<li class="sechead"><small>Добавь песню файлом или в свой канал, и Mix сам заменит превью полной версией.</small></li>` + list.map(w => `<li class="sug" data-w="${esc(w.key)}"><span class="art-wrap">${w.art ? `<img src="${esc(w.art)}" alt="" loading="lazy">` : `<span class="cov" style="--ch:${hash(w.artist)}">${esc(w.artist[0] || '?')}</span>`}${w.preview ? '<button data-wish="play" title="Послушать 30 секунд"><svg><use href="#i-play"/></svg></button>' : ''}</span>
+  $('#rows').innerHTML = list.length ? (settings.musicBot ? `<li class="sechead"><small>«Найти» откроет @${esc(settings.musicBot)} с названием трека. Перешли трек в свой канал, и Mix сам заменит превью полной версией. <button class="chip" data-act="musicBot">Сменить бота</button></small></li>` : `<li class="sechead"><small>Добавь песню файлом или в свой канал, и Mix сам заменит превью полной версией.</small></li>`) + list.map(w => `<li class="sug" data-w="${esc(w.key)}"><span class="art-wrap">${w.art ? `<img src="${esc(w.art)}" alt="" loading="lazy">` : `<span class="cov" style="--ch:${hash(w.artist)}">${esc(w.artist[0] || '?')}</span>`}${w.preview ? '<button data-wish="play" title="Послушать 30 секунд"><svg><use href="#i-play"/></svg></button>' : ''}</span>
     <span class="ttl"><span class="t">${esc(w.title)}</span><span class="a">${esc(w.artist)}${w.album ? ' — ' + esc(w.album) : ''}</span></span>
-    <span class="acts"><button class="ib" data-wish="del" title="Убрать из списка"><svg><use href="#i-x"/></svg></button></span></li>`).join('') : '';
+    <span class="acts">${settings.musicBot ? '<button class="btn primary wishfind" data-wish="find">Найти</button>' : ''}<button class="ib" data-wish="del" title="Убрать из списка"><svg><use href="#i-x"/></svg></button></span></li>`).join('') : '';
 }
 // Меню «Добавить» у играющего трека: любимое, альбом или плейлист, моя музыка
 const libIdOf = t => t.source === 'preview' ? (t.libId && tracks.has(t.libId) ? t.libId : null) : t.id;
@@ -1928,6 +1922,7 @@ function openAddMenu(btn, t = engine.track) {
     <button data-a="like"><svg><use href="#i-heart${liked ? '' : '-o'}"/></svg>${liked ? 'Убрать из любимого' : 'В любимое'}</button>
     ${t.id !== curId ? '<button data-a="qnext"><svg><use href="#i-next"/></svg>Играть следующим</button><button data-a="qadd"><svg><use href="#i-queue"/></svg>В очередь</button>' : ''}
     ${isPv && !id ? '<button data-a="keep"><svg><use href="#i-plus"/></svg>Во все песни (пока 30 секунд)</button>' : ''}
+    ${settings.musicBot && (isPv || t.previewOnly) ? '<button data-a="find"><svg><use href="#i-tg"/></svg>Найти полный трек в Telegram</button>' : ''}
     <hr><div class="menuhead">Альбом или плейлист</div>
     ${lib.playlists.map(p => `<button data-p="${esc(p.id)}"><svg><use href="#i-${id && p.ids.includes(id) ? 'check' : 'list'}"/></svg>${esc(p.name)}</button>`).join('')}
     <button data-a="new"><svg><use href="#i-plus"/></svg>Новый альбом или плейлист</button></div>`;
@@ -1938,6 +1933,7 @@ function openAddMenu(btn, t = engine.track) {
     const b = e.target.closest('button'); if (!b) return;
     const a = b.dataset.a, pid = b.dataset.p;
     closeLayer();
+    if (a === 'find') { findInTelegram(t); return; }
     if (a === 'qnext' || a === 'qadd') { addToQueue(t.id, a === 'qnext'); return; }
     try {
       if (a === 'keep') { await keepPreview(t); toast('Добавлено. Полная версия заменит превью, когда появится в канале'); return; }
@@ -4348,9 +4344,6 @@ document.addEventListener('click', async e => {
   }
   else if (a === 'logClear') { try { localStorage.removeItem('mixLog'); } catch {} render(); toast('Журнал очищен'); }
   else if (a?.startsWith('sleep:')) window.setSleep(+a.slice(6));
-  else if (a === 'widget:toggle') { settings.widget = !settings.widget; await saveSettings(); if (settings.widget) { if (!tgCfg?.session) toast('Сначала подключи Telegram'); else { widgetT = 0; widgetLoud = true; settings.widgetMsgId = null; /* при включении — всегда новое сообщение */ queueWidget(); toast('Виджет включён, отправляю файл в канал…'); } } render(); }
-  else if (a === 'widget:copy') { try { const txt = await (await fetch('widget/mix-widget.js', { cache: 'no-store' })).text(); await navigator.clipboard.writeText(txt); toast('Скрипт скопирован: открой Scriptable → «+» → вставь'); } catch { window.open('widget/mix-widget.js', '_blank'); } }
-  else if (a === 'widget:help') window.open('widget/README.md', '_blank');
   else if (a?.startsWith('tabpin:')) { const k = a.slice(7); let t = tabIds(); t = k === 'reset' ? null : t.includes(k) ? t.filter(x => x !== k) : t.length >= 7 ? (toast('Максимум 7 разделов'), t) : [...t, k]; if (t && !t.length) return toast('Нужен хотя бы один раздел'); settings.tabs = t || undefined; await saveSettings(); renderTabs(); render(); }
   else if (a?.startsWith('lytr:')) { settings.lyTrans = a.slice(5); await saveSettings(); render(); if (lyricsOn) paintLyrics(); }
   else if (a?.startsWith('artstyle:')) { settings.artStyle = a.slice(9); await saveSettings(); render(); }
@@ -4397,6 +4390,7 @@ document.addEventListener('click', async e => {
   else if (a === 'more') openMore();
   else if (a === 'pair') openPair();
   else if (a === 'upload') askUpload();
+  else if (a === 'musicBot') askMusicBot(() => render());
   else if (a === 'artistAll') { artistAll = true; render(); }
   else if (a?.startsWith('stats:')) { statsPeriod = a.slice(6); render(); }
   else if (a === 'tg') openTg();
@@ -4431,6 +4425,7 @@ $('#disc').addEventListener('click', e => {
   const li = e.target.closest('[data-pi]'); if (!li) return;
   const s = popular[+li.dataset.pi]; if (!s) return;
   const b = e.target.closest('[data-miss]');
+  if (b?.dataset.miss === 'find') { findInTelegram(s); return; }
   if (b) { addWish(s); toast('Добавлено в «Хочу скачать»'); b.disabled = true; return; }
   if (s.own) { waveMode = false; queue = queueBase = popular.filter(x => x.own).map(x => x.own); playId(s.own); }
   else if (s.preview) { waveMode = false; const v = previewTrack(s); queue = queueBase = [v.id]; playId(v.id); }
@@ -4448,6 +4443,7 @@ $('#extra').addEventListener('click', e => {
   const b = e.target.closest('[data-miss]'), li = e.target.closest('[data-mi]');
   const sng = li && albumMissing[+li.dataset.mi]; if (!sng) return;
   if (!b) { if (sng.preview) { waveMode = false; const v = previewTrack(sng); queue = queueBase = [v.id]; playId(v.id); } else toast('Этого трека у тебя нет. Плюс добавит его в «Хочу скачать»'); return; }
+  if (b.dataset.miss === 'find') { findInTelegram(sng); return; }
   addWish(sng); toast('Добавлено в «Хочу скачать»'); b.disabled = true;
 });
 $('#main').addEventListener('change', e => {
@@ -4467,6 +4463,7 @@ $('#rows').addEventListener('click', async e => {
   if (gh) {
     const sng = albumMissing[+gh.dataset.mi], b = e.target.closest('[data-miss]'); if (!sng) return;
     if (!b) toast('Этого трека у тебя нет. Плюс добавит его в «Хочу скачать»');
+    else if (b.dataset.miss === 'find') findInTelegram(sng);
     else { addWish(sng); toast('Добавлено в «Хочу скачать»'); b.disabled = true; }
     return;
   }
@@ -4491,7 +4488,8 @@ $('#rows').addEventListener('click', async e => {
   const wb = e.target.closest('[data-wish]');
   if (wb) {
     const w = wishes().find(x => x.key === wb.closest('.sug').dataset.w); if (!w) return;
-    if (wb.dataset.wish === 'del') removeWish(w);
+    if (wb.dataset.wish === 'find') findInTelegram(w);
+    else if (wb.dataset.wish === 'del') removeWish(w);
     else {
       waveMode = false;
       const ids = wishes().filter(x => x.preview).map(x => previewTrack(x).id);
@@ -4741,6 +4739,7 @@ async function boot() {
     if (!['glass', 'sun', 'cover', 'water'].includes(settings.bgTheme)) { settings.bgTheme = 'glass'; settings.glassDefault = true; saveSettings?.(); }
     if (!settings.glassDefault) { settings.glassDefault = true; if (!settings.bgTheme || settings.bgTheme === 'orbs') settings.bgTheme = 'glass'; saveSettings?.(); } // основная тема теперь «Стекло», шары больше не по умолчанию
     if (settings.layout) { if (settings.layout === 'classic' && !settings.skin) settings.skin = 'classic'; delete settings.layout; saveSettings(); } // раздел «Вид» убран, классический вид стал темой
+    if ('widget' in settings || 'widgetMsgId' in settings) { delete settings.widget; delete settings.widgetMsgId; saveSettings(); } // виджет из Mix убран
     if (!settings.lang) { settings.lang = defaultLang(); saveSettings(); }
     document.body.classList.toggle('lite', !!settings.lite);
     // Ручки и полосы тем легко было сдвинуть случайно, а это настоящий эквалайзер для всех песен и устройств. Один раз возвращаем ровный звук
