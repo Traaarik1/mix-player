@@ -4240,7 +4240,7 @@ if ('mediaSession' in navigator) {
 
 // ---------- личный пульт в приложении Claude (js/remote.js) ----------
 function remoteState() {
-  const t = engine.track, now = Date.now(); if (!t) return { on: false, q: [] };
+  const t = engine.track, now = Date.now(); const k = settings.skin || ''; if (!t) return { on: false, k, q: [] }; // k: тема, под неё рисуется и виджет
   const one = x => ({ t: (x.title || '').slice(0, 120), a: (x.artist || '').slice(0, 80), d: Math.round((x.duration || 0) * 1000), c: coverOf(x.art) });
   const pos = engine.position, rate = settings.speed || 1, cur = { ...one(t), d: Math.round((engine.duration || t.duration || 0) * 1000) };
   if (engine.paused) cur.p = Math.round(pos * 1000); else cur.s = Math.round(now - pos * 1000);
@@ -4252,7 +4252,7 @@ function remoteState() {
     const head = settings.trim ? n.bounds?.s || 0 : 0, end = (settings.trim && n.bounds?.e) || n.duration || 0;
     q.push({ ...one(n), s: Math.round(at - head * 1000) }); at += Math.max(5, end - head - Math.min(settings.cf || 0, 3)) * 1000 / rate;
   }
-  return { on: !engine.paused, q };
+  return { on: !engine.paused, k, q };
 }
 for (const ev of ['track', 'state']) engine.addEventListener(ev, remoteTouch);
 setInterval(remoteTouch, 5000); // очередь меняют из многих мест: раз в 5 секунд сверяем, повторно то же самое не шлётся
@@ -4675,7 +4675,7 @@ function setSkin() {
   const boot = settings.skinRnd ? settings.skinNext : settings.skin; // что boot.js покажет при следующем запуске: в режиме «Случайная тема» следующая выбрана заранее, чтобы не мелькала прежняя
   setLayout(); try { SKINS[boot]?.player ? localStorage.setItem('mixSkin', boot) : localStorage.removeItem('mixSkin'); } catch {}
   nextKey = null; lastIn = ''; if (toneNow) setToneVars(...toneNow);
-  listFrom = -1; paintNow(); paintState(); render();
+  listFrom = -1; paintNow(); paintState(); render(); remoteTouch();
 }
 new MutationObserver(() => { if (pmodeOn() && !$('#full').classList.contains('open')) $('#full').classList.add('open'); }).observe($('#full'), { attributes: true, attributeFilter: ['class'] });
 matchMedia('(min-width: 1000px)').addEventListener('change', setSkin);

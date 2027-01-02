@@ -15,17 +15,17 @@ export function coverOf(art) {
 }
 // Одна строка до 4096 байт: не влезает — убираем дальние песни
 export function pack(s, at) {
-  const q = s.q.slice(0, 20), make = () => JSON.stringify({ v: 1, at, on: s.on, q }), enc = new TextEncoder();
+  const q = s.q.slice(0, 20), make = () => JSON.stringify({ v: 1, at, on: s.on, k: s.k, q }), enc = new TextEncoder();
   let body = make(); while (q.length > 1 && enc.encode(body).length > MAX) { q.pop(); body = make(); }
   return body;
 }
 // То же самое второй раз не шлём. На паузе время следующих песен уезжает вместе с часами, это не изменение
 export function same(a, b) {
-  return !!b && a.on === b.on && a.q.length === b.q.length && a.q.every((t, i) => { const o = b.q[i]; return t.t === o.t && t.a === o.a && Math.abs((t.p ?? 0) - (o.p ?? 0)) < 1000 && (!a.on || Math.abs(t.s - o.s) < 3000); });
+  return !!b && a.on === b.on && a.k === b.k && a.q.length === b.q.length && a.q.every((t, i) => { const o = b.q[i]; return t.t === o.t && t.a === o.a && Math.abs((t.p ?? 0) - (o.p ?? 0)) < 1000 && (!a.on || Math.abs(t.s - o.s) < 3000); });
 }
 async function send() {
   const c = code(); if (!c || !x) return;
-  const s = x.state(); if (!force && same(s, last)) return;
+  const s = x.state(); if (!s.q.length && !last || !force && same(s, last)) return; // Mix только открыт, песни ещё нет: пустым сообщением не затираем прежнее
   const forced = force; force = false; last = s; sentAt = Date.now(); lastAt = Math.max(lastAt + 1, sentAt);
   try { const r = await fetch(`https://${HOST}/${c}-s`, { method: 'POST', body: pack(s, lastAt), referrerPolicy: 'no-referrer', signal: AbortSignal.timeout?.(8000) }); if (!r.ok) throw Error(r.status); }
   catch { last = null; if (forced && Date.now() - sentAt < 3000) { force = true; later(1200); } } // ответ на команду повторяем: виджет его ждёт
