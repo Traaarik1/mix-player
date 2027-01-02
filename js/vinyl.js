@@ -54,20 +54,19 @@ function gear(dress) {
   const A = rel(at(full.querySelector('.vamp'))), kn = [], vus = [...full.querySelectorAll('.vvu')].map(at).filter(Boolean).flatMap(rel); for (const e of full.querySelectorAll('.vk')) { const q = at(e); if (q) { const z = rel(q); kn.push(z[0], z[1], z[2], wide ? .14 : 0); } } while (kn.length < 20) kn.push(0); const pan = rel(at(full.querySelector('.vpult'))), pads = [...full.querySelectorAll('.vpult .vpd')].map(at).filter(Boolean).slice(0, 7).flatMap(rel); while (pads.length < 28) pads.push(0); while (vus.length < 8) vus.push(0);
   const cones = []; for (let i = 0; i < drv.length; i += 4) cones.push(drv.slice(i, i + 4));
   while (drv.length < 24) drv.push(0); while (sp.length < 2) sp.push([0, 0, 0, 0]);
-  const U = { R: size, kind: 0, L, wide: wide ? 1 : 0, pv: [PX, PY], body: rel(at(deck.querySelector('.vbody'))), 'kn[0]': kn, amp: A, 'vu[0]': vus, btn: rel(at(full.querySelector('.vstart'))), lamp: LAMP, ex: -1, lit: 0, slot: rel(at(full.querySelector('.vfade i'))), pan, 'pad[0]': pads, 'spk[0]': sp.flat(), 'drv[0]': drv, grl, ...inks() };
+  const U = { R: size, kind: 0, L, wide: wide ? 1 : 0, pv: [PX, PY], body: rel(at(deck.querySelector('.vbody'))), 'kn[0]': kn, amp: A, 'vu[0]': vus, btn: rel(at(full.querySelector('.vstart'))), lamp: LAMP, ex: -1, lit: 0, pan, 'pad[0]': pads, 'spk[0]': sp.flat(), 'drv[0]': drv, grl, ...inks() };
   const my = ++gearN, live = () => my === gearN && !!deck, jobs = [], next = document.createElement('canvas'); next.className = 'vscene'; gearBusy = true;
   const later = (x, u) => { jobs.push(paintLater(x, u, live)); return x; };
   later(next, { ...U, w: W, h: H, off: [pd[0], pd[1]] });
   // вырезки той же сцены: диффузор выдвинут, лампа горит. Проявляются поверх, и свет на них настоящий
   const patch = (x, y, r, more) => { const e = document.createElement('canvas'), q = Math.ceil(r * size), X = Math.floor(pd[0] + x * size) - q, Y = Math.floor(pd[1] + y * size) - q; e.className = 'vpatch'; Object.assign(e.style, { left: X + 'px', top: Y + 'px', width: q * 2 + 'px', height: q * 2 + 'px' }); return later(e, { ...U, ...more, w: q * 2, h: q * 2, off: [pd[0] - X, pd[1] - Y] }); };
   const mv = cones.map(q => { const e = patch(q[0], q[1], q[2] * .885, { ex: 1 }); e.classList.add('vconeup'); return [e, q[3]]; }); let lampE = null; if (wide) { lampE = patch(LAMP[0] + .13, LAMP[1] - .06, .5, { lit: 1 }); lampE.classList.add('vlampon'); }
-  const gp = full.querySelector('.vgrip'); let grip = () => {}; if (gp && wide) { const gw = Math.ceil(size * .2), gh = Math.ceil(size * .14), [a, b] = gp.querySelectorAll('canvas'); const x2 = later(document.createElement('canvas'), { ...U, kind: 5, w: gw, h: gh, off: [gw / 2, gh / 2] }); grip = () => { for (const x of [a, b]) Object.assign(x.style, { width: gw + 'px', height: gh + 'px', left: -gw / 2 + 'px', top: -gh / 2 + 'px' }); copy(x2, b); shade(b, a, size * .012); }; }
   const aw = size * .6, ah = size * (L + .5), arm2 = later(document.createElement('canvas'), { w: aw, h: ah, off: [aw / 2, size * .36], R: size, kind: 2, L, wide: 0, ...inks() }), up = size * .36, soft = size * .02;
   // всё готово: меняем сцену, вырезки, руку и цвета одним кадром
   Promise.all(jobs).then(ok => {
     if (!live()) return; gearBusy = false; const good = ok[0]; full.classList.toggle('vflat', !good); next.dataset.ok = 1; scene.replaceWith(next); scene = next;
     full.querySelectorAll('.vpatch').forEach(e => e.remove()); scene.after(...mv.map(x => x[0]), ...(lampE ? [lampE] : [])); ctl.cones(mv);
-    if (good) { grip(); copy(arm2, armC); for (const x of [armC, armS]) Object.assign(x.style, { width: aw + 'px', height: ah + 'px', left: -aw / 2 + 'px', top: -up + 'px' }); shade(armC, armS, soft); }
+    if (good) { copy(arm2, armC); for (const x of [armC, armS]) Object.assign(x.style, { width: aw + 'px', height: ah + 'px', left: -aw / 2 + 'px', top: -up + 'px' }); shade(armC, armS, soft); }
     dressed?.(); dressed = null;
   });
   return true;

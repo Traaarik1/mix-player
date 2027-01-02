@@ -2386,6 +2386,7 @@ function mixCurvePath(cf) {
   const inn = `M0,${H - 4} L${x0},${H - 4} L${pts(x => Math.sin(x * Math.PI / 2))} L${W},6`;
   return { out, inn };
 }
+const SPEEDS = [.85, 1, 1.15, 1.3]; // скорость меняют только здесь
 function openMix() {
   const el = popup(`<h3>Переход между треками</h3>
     <svg class="mixviz" viewBox="0 0 320 50" preserveAspectRatio="none"><path id="cOut" stroke="var(--accent)"/><path id="cIn" stroke="var(--amber)"/></svg>
@@ -2393,7 +2394,7 @@ function openMix() {
     <label class="check"><input type="checkbox" class="sw" id="trim"><span>Умный микс<small>Срезать тишину в начале и конце треков, чтобы на стыке не было паузы</small></span></label>
     <label class="check"><input type="checkbox" class="sw" id="norm"><span>Ровная громкость<small>Громкие треки чуть тише, тихие — громче, чтобы не крутить звук от песни к песне</small></span></label>
     <div class="field"><span>Скорость</span></div>
-    <div class="presets speeds">${[[.85, 'Slowed'], [1, 'Обычная'], [1.15, 'Speed up'], [1.3, 'Быстрее']].map(([r, n]) => `<button class="chip${(settings.speed || 1) === r ? ' on' : ''}" data-act="speed:${r}">${n}</button>`).join('')}</div>`);
+    <div class="presets speeds">${['Slowed', 'Обычная', 'Speed up', 'Быстрее'].map((n, i) => [SPEEDS[i], n]).map(([r, n]) => `<button class="chip${(settings.speed || 1) === r ? ' on' : ''}" data-act="speed:${r}">${n}</button>`).join('')}</div>`);
   const sync = () => {
     $('#cf', el).value = settings.cf; $('#cf', el).style.setProperty('--p', settings.cf / 12 * 100 + '%');
     $('#cfOut', el).textContent = settings.cf ? settings.cf + ' с' : 'выкл';
@@ -4632,14 +4633,13 @@ const volBtn = $('#volBtn'), pmHome = { vol: $('#vol').parentNode, mini: $('#min
 setSkinCtx({ engine, coverHTML, hydrateIn,
   preview: p => { dragging = { pos: p }; paintProgress(); },
   commit: p => seekFrom(p),
-  // ручки «Вертушки» и полосы «Среза»: тот же эквалайзер и та же скорость, что в окнах «Эквалайзер» и «Переход»
+  // ручки «Вертушки» и полосы «Среза»: тот же эквалайзер, что в окне «Эквалайзер»
   eq: () => settings.eq.slice(), setEq: g => { settings.eq = g.slice(); settings.eqPreset = g.some(v => v) ? '' : 'Ровно'; engine.setEq(settings.eq); saveSettings(); },
   // пульт «Вертушки»
   mixer: () => ({ cf: settings.cf, trim: !!settings.trim, norm: settings.norm !== false, eq: Object.keys(EQ_PRESETS).find(n => EQ_PRESETS[n].join() === settings.eq.join()) || '' }), setCf: v => { settings.cf = v; engine.setCrossfade(v); saveSettings(); paintMixChip?.(); }, say: s => toast(s),
   after: () => { const n = engine.nextTrack || (curId && getT(neighbour(curId, 1))); return n && n.id !== curId ? n : null; }, before: () => engine.position > 3 ? engine.track : getT(backStack.at(-1) || (curId && neighbour(curId, -1))) || engine.track, // для «Разреза»
   art: async t => (t.cover ? await coverUrl(t.id).catch(() => '') : t.art) || '', hue: t => toneFor(t)[0], word: s => settings.lang === 'en' ? tr(s) : s, // для «Среза»
   close: () => closeFull(),
-  setSpeed: r => { settings.speed = r; engine.setSpeed(r); saveSettings(); paintMixChip?.(); },
   lyr: () => engine.track && lyrFor === engine.track.id ? lyr : null, wordTimes, loadLyrics: () => loadLyrics().catch(() => {}), speed: () => engine.baseRate || 1, next: () => { const go = claim(next); return go ? Promise.resolve(go()) : null; }, prev: () => { const go = claim(prev); return go ? Promise.resolve(go()) : null; }, // null: жест не принят
   prevId: () => curId && neighbour(curId, 1)?.id, // листаем назад: прежняя песня стоит следующей
   like: box => { if (!engine.track) return; if (!$('#fLike').classList.contains('on')) $('#fLike').click(); const h = document.createElement('div'); h.className = 'bigheart'; h.innerHTML = '<svg><use href="#i-heart"/></svg>'; box.append(h); setTimeout(() => h.remove(), 900); } });
@@ -4761,6 +4761,7 @@ async function boot() {
     document.body.classList.toggle('lite', !!settings.lite);
     // Ручки и полосы тем легко было сдвинуть случайно, а это настоящий эквалайзер для всех песен и устройств. Один раз возвращаем ровный звук
     if (!settings.eqFix) { settings.eqFix = 1; if (SKINS[settings.skin]?.player && !Object.values(EQ_PRESETS).some(p => p.join() === settings.eq.join())) { settings.eq = EQ_PRESETS['Ровно'].slice(); settings.eqPreset = 'Ровно'; setTimeout(() => toast('Эквалайзер снова ровный: его случайно сдвинули ручки темы'), 2500); } engine.setEq(settings.eq); saveSettings(); }
+    if (settings.speed && !SPEEDS.includes(settings.speed)) { settings.speed = 1; saveSettings(); } // ползунок скорости «Вертушки» убран: что им накрутили, возвращаем к обычной
     if (settings.speed && settings.speed !== 1) engine.baseRate = settings.speed;
     if (!settings.refId) { settings.refId = Math.random().toString(36).slice(2, 10); saveSettings(); }
     { const ref = new URLSearchParams(location.search).get('ref'); if (ref && /^[a-z0-9]{4,16}$/.test(ref) && !lsGet('mixRef')) lsSet('mixRef', ref); }
@@ -5005,7 +5006,7 @@ void main(){
 // Нажатие в любое свободное место плеера — пауза, ещё одно — дальше. Кнопки, перемотка, ручки, свайпы и удержание работают как раньше.
 // Там, где двойное нажатие ставит лайк, ждём треть секунды: вдруг это лайк
 (() => {
-  const full = $('#full'), BUSY = 'button, a, input, select, textarea, label, #lyrics, #lyPeek, #fNext, #vol, [data-view], [data-seek], [data-act], .prog, .pwave, .track, .fnext, .fullgrab, .vk, .vfade, .vpult, .dialog, .klist, [role=button], [role=slider]', LIKE = '#stack, .vdeck, .kstage, .sbox, .xbox';
+  const full = $('#full'), BUSY = 'button, a, input, select, textarea, label, #lyrics, #lyPeek, #fNext, #vol, [data-view], [data-seek], [data-act], .prog, .pwave, .track, .fnext, .fullgrab, .vk, .vpult, .dialog, .klist, [role=button], [role=slider]', LIKE = '#stack, .vdeck, .kstage, .sbox, .xbox';
   let d = null, wait = 0;
   full.addEventListener('pointerdown', e => {
     const again = wait; clearTimeout(wait); wait = 0;
