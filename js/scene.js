@@ -4,7 +4,7 @@
 // Windows собирает эту программу целую минуту, и всё это время Mix стоит.
 const VS = 'attribute vec2 a;void main(){gl_Position=vec4(a,0.,1.);}';
 const HEAD = `precision highp float;
-uniform vec2 res,off; uniform float R,K,kind,L,fade,wide,played; uniform vec2 pv; uniform vec4 body,kn[5],pan,pad[7],xfs,slot,spk[2],drv[6],grl,amp,vu[2],btn; uniform vec2 lamp; uniform float ex,lit; uniform vec3 cTab,cBody,cSpk,cCone,cAcc; uniform float pk[64];
+uniform vec2 res,off; uniform float R,K,kind,L,fade,wide,played; uniform vec2 pv; uniform vec4 body,kn[5],pan,pad[7],slot,spk[2],drv[6],grl,amp,vu[2],btn; uniform vec2 lamp; uniform float ex,lit; uniform vec3 cTab,cBody,cSpk,cCone,cAcc; uniform float pk[64];
 #define PI 3.14159265
 uniform sampler2D tex; uniform vec2 tsz; uniform float mg;
 float hash(float n){return fract(sin(n*127.1)*43758.5453);} float hash2(vec2 p){return fract(sin(dot(p,vec2(12.9898,78.233)))*43758.5453);}
@@ -49,9 +49,8 @@ vec2 deck(vec2 p){
     // усилитель: алюминиевая панель, два окна для стрелок
     d=box(p-amp.xy,amp.zw,.045);put(o,rim(d,.14,.026),17.);
     if(d<0.)for(int i=0;i<2;i++){float dv=box(p-vu[i].xy,vu[i].zw,.02);if(dv<.02)o=dv>0.?vec2(rim(dv-.02,.158,.012),14.):vec2(.08,10.);}
-    // пульт: длинная панель, клавиши и прорезь кроссфейдера
-    if(pan.z>0.){d=box(p-pan.xy,pan.zw,.045);put(o,rim(d,.14,.026),17.);if(d<0.){for(int i=0;i<7;i++){vec4 s=pad[i];if(s.z>0.){d=box(p-s.xy,s.zw,.028);if(d<.012)o=vec2(.09,10.);put(o,rim(d,.17,.018),9.);}}
-      d=box(p-xfs.xy,vec2(xfs.z,.015),.015);if(d<0.)o=vec2(.07,10.);else if(d<.012)o=vec2(rim(d-.012,.152,.006),5.);}}
+    // пульт: длинная панель и клавиши
+    if(pan.z>0.){d=box(p-pan.xy,pan.zw,.045);put(o,rim(d,.14,.026),17.);if(d<0.){for(int i=0;i<7;i++){vec4 s=pad[i];if(s.z>0.){d=box(p-s.xy,s.zw,.028);if(d<.012)o=vec2(.09,10.);put(o,rim(d,.17,.018),9.);}}}}
     // пуск: утопленная клавиша
     d=box(p-btn.xy,btn.zw,.022);if(d<.012)o=vec2(-.04,10.);put(o,rim(d,.03,.016),19.);if(d<-.022&&d>-.0255)o=vec2(.022,19.);
     // лампа стробоскопа у края диска
@@ -170,7 +169,7 @@ function start() {
   gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer()); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW); gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
   tex = gl.createTexture(); fbo = gl.createFramebuffer(); gl.bindTexture(gl.TEXTURE_2D, tex); for (const [k, v] of [[gl.TEXTURE_MIN_FILTER, gl.NEAREST], [gl.TEXTURE_MAG_FILTER, gl.NEAREST], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, k, v); return true;
 }
-const SRC = { deck: () => HEAD + SHAPE.replace('SHAPE(p)', 'deck(p)'), arm: () => HEAD + SHAPE.replace('SHAPE(p)', 'arm(p)'), grip: () => HEAD + SHAPE.replace('SHAPE(p)', 'grip(kind>5.5?p.yx*.8:p)'), light: () => HEAD + LIGHT + BODY, disc: () => HEAD + LIGHT + DISC };
+const SRC = { deck: () => HEAD + SHAPE.replace('SHAPE(p)', 'deck(p)'), arm: () => HEAD + SHAPE.replace('SHAPE(p)', 'arm(p)'), grip: () => HEAD + SHAPE.replace('SHAPE(p)', 'grip(p)'), light: () => HEAD + LIGHT + BODY, disc: () => HEAD + LIGHT + DISC };
 // Программу собирает видеокарта в фоне; build только заказывает её, built ждёт без остановки страницы
 function build(name) {
   if (progs[name]) return progs[name];

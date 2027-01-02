@@ -1540,12 +1540,6 @@ async function playId(id, fade = 0, quiet = false) {
   try { await engine.play(t, { fade }); return true; }
   catch (e) { if (quiet) { console.warn('skip', t.title, e?.message || e); return false; } engine.settle(); toast(t.source === 'preview' ? 'Превью не загрузилось, проверь интернет' : t.downloaded ? 'Не получилось открыть этот файл' : 'Трек ещё не скачан, а Telegram сейчас недоступен'); console.error(e); return false; }
 }
-// «Свести сейчас»: переход на следующую песню начинается сразу, не дожидаясь конца этой
-function mixNow() {
-  if (engine.xf) { engine.xfDone(); return; } if (engine.mix) return; const id = curId && neighbour(curId, 1);
-  if (engine.paused || !id || id === curId) { toast(engine.paused ? 'Включи песню, и сведёшь её со следующей' : 'Пока не с чем сводить'); return; }
-  playId(id, Math.max(3, settings.cf || 6)).then(ok => { if (!ok) next(); });
-}
 const SKIP_MAX = 300; // без связи недоступные треки отсеиваются мгновенно, поэтому можно дойти до скачанного далеко по списку
 async function playFromView(id) {
   waveMode = false; buildQueue(id); if (document.body.classList.contains('pmob')) $('#full').classList.add('open');
@@ -4342,7 +4336,6 @@ document.addEventListener('click', async e => {
   else if (a === 'nowCard') shareSong(engine.track);
   else if (a === 'yearCard') openYear();
   else if (a?.startsWith('yearCard:')) openYear(+a.slice(9));
-  else if (a === 'mixNow') mixNow();
   else if (a === 'mixTrim') { settings.trim = !settings.trim; engine.setTrim(settings.trim); engine.refreshNext(); saveSettings(); }
   else if (a === 'mixNorm') { settings.norm = settings.norm === false; engine.setNorm(settings.norm); saveSettings(); }
   else if (a?.startsWith('eqp:')) { const p = a.slice(4); if (EQ_PRESETS[p]) { settings.eq = EQ_PRESETS[p].slice(); settings.eqPreset = p; engine.setEq(settings.eq); saveSettings(); } }
