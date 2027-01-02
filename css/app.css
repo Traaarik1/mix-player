@@ -1539,4 +1539,5 @@ body:not(.hasglass) .full .fullbg .orbs span:nth-child(n+4) { width: 18vmax !imp
 .np > .ib { flex: none; } .np > .ttl { min-width: 0; }
 @media (pointer: coarse) { .shelfall { padding: 14px 6px; margin: -14px 0; } }
 
+.repmore { margin: 12px 0; } .repmore summary { cursor: pointer; color: var(--t2); padding: 6px 0; } .repmore .logbox { max-height: 30vh; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; font: 12px/1.5 var(--mono); }
 textarea.inp { font: inherit; color: inherit; }

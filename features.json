@@ -1,6 +1,11 @@
 [
   {
     "added": "2027-01-02",
+    "ru": "<b>Сообщить о проблеме</b>: Настройки → «Журнал ошибок». Напиши, что сломалось, журнал приложится сам. Весь текст видно до отправки.",
+    "en": "<b>Report a problem</b>: Settings → Error log. Describe what broke and the log is attached. You see the whole text before sending."
+  },
+  {
+    "added": "2027-01-02",
     "ru": "<b>Инструкция проще</b>: сначала слушаешь свои файлы, потом по шагам подключаешь Telegram. У самого трудного места, ключей, есть рисунки и кнопки «Копировать».",
     "en": "<b>Simpler guide</b>: listen to your own files first, then connect Telegram step by step. The hardest part, the keys, now has pictures and Copy buttons."
   },

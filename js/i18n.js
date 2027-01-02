@@ -1,6 +1,7 @@
 // Английский интерфейс: переводим тексты прямо на странице, не трогая названия треков, артистов и альбомов.
 // Целые строки — по словарю, длинные фразы внутри строк — по словарю, числа с «треков/мин» — шаблонами.
 const EN = {
+  'Сообщить о проблеме': 'Report a problem', 'Расскажи, что сломалось. Журнал приложится сам': 'Tell us what broke. The log is attached automatically', 'Что случилось?': 'What happened?', 'Что случилось? Например: песня остановилась, когда погас экран': 'What happened? For example: the song stopped when the screen turned off', 'Что ещё будет в сообщении': 'What else the message contains', 'Ключей и номера телефона в сообщении нет. Отправишь его ты сам, в Telegram или другом приложении.': 'The message has no keys or phone number. You send it yourself, in Telegram or another app.',
   'Показать с картинками': 'Show with pictures',
   'Ниже весь трек-лист: плюс — в «Хочу скачать»': 'Full tracklist below: plus adds to “Wishlist”',
   'серых у тебя нет': 'you don’t have the grey ones', 'Плюс — в «Хочу скачать»': 'Plus adds to “Wishlist”', 'Серые — нет в библиотеке': 'Grey ones aren’t in your library', 'Этого трека у тебя нет. Плюс добавит его в «Хочу скачать»': 'You don’t have this track. Plus adds it to “Wishlist”',

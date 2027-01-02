@@ -64,6 +64,26 @@ const saveLib = () => { clearTimeout(libTimer); cloud?.schedule(); libTimer = se
 
 const mixLog = () => { try { return JSON.parse(localStorage.getItem('mixLog') || '[]'); } catch { return []; } };
 const logText = () => { const a = mixLog(); return a.length ? 'Mix · ' + navigator.userAgent + '\n\n' + a.map(x => new Date(x.at).toLocaleString() + ' [' + x.k + (x.n > 1 ? ' x' + x.n : '') + '] ' + x.m).join('\n') : ''; };
+// «Сообщить о проблеме»: человек видит весь текст до отправки и сам выбирает, кому его послать
+export const hideKeys = s => String(s).replace(/MIX1\.\S+/g, '[скрыто]').replace(/\b[0-9a-f]{32}\b/gi, '[скрыто]').replace(/\+?\d[\d ()-]{8,}\d/g, '[скрыто]');
+async function openReport() {
+  const ver = (await caches.keys().catch(() => [])).map(k => k.match(/^mix-shell-(.+)/)?.[1]).filter(Boolean).sort().pop() || 'без установки';
+  const app = navigator.standalone || matchMedia('(display-mode: standalone)').matches;
+  const log = mixLog().slice(-10).map(x => new Date(x.at).toLocaleString() + (x.n > 1 ? ' x' + x.n : '') + ' ' + hideKeys(x.m).slice(0, 140)).join('\n');
+  const info = `Версия: ${ver}\nТема: ${SKINS[settings.skin || '']?.name || 'Основная'}, ${app ? 'с иконки' : 'в браузере'}, экран ${innerWidth}×${innerHeight}\n${navigator.userAgent}${log ? '\n\nЖурнал:\n' + log : ''}`;
+  const d = modal(`<h2>Сообщить о проблеме</h2><form><textarea class="inp" name="t" rows="4" aria-label="Что случилось?" placeholder="Что случилось? Например: песня остановилась, когда погас экран" required></textarea>
+    <details class="repmore"><summary>Что ещё будет в сообщении</summary><pre class="logbox">${esc(info)}</pre></details>
+    <p class="tgsolo">Ключей и номера телефона в сообщении нет. Отправишь его ты сам, в Telegram или другом приложении.</p>
+    <div class="acts"><button type="button" class="btn" id="repCopy">Скопировать</button><button class="btn primary">Отправить</button></div></form>`);
+  const f = $('form', d), text = () => 'Mix, проблема: ' + f.t.value.trim().slice(0, 800) + '\n\n' + info;
+  const copy = async () => { try { await navigator.clipboard.writeText(text()); toast('Скопировано'); } catch { toast('Не получилось скопировать'); } };
+  $('#repCopy', d).onclick = () => { if (f.reportValidity()) copy(); };
+  f.onsubmit = async e => {
+    e.preventDefault();
+    if (isTouch() && navigator.share) { try { await navigator.share({ text: text() }); closeLayer(); } catch (err) { if (err.name !== 'AbortError') copy(); } return; }
+    window.open('https://t.me/share/url?url=' + encodeURIComponent(SITE) + '&text=' + encodeURIComponent(text()), '_blank', 'noopener'); closeLayer();
+  };
+}
 // ---------- «Любимое» и плейлисты живут в файле mix-library.json в канале с музыкой ----------
 // Код трека — номер сообщения с ним в канале (у треков не из канала — полный id). Рядом записано «Исполнитель — Название».
 // При запуске файл главнее: берём его, если он новее последней правки на этом устройстве. Правка здесь → файл обновляется через 15 с.
@@ -1054,6 +1074,7 @@ function renderSettings() {
     <div class="sechead"${skin()?.ownBg ? ' hidden' : ''}><div><b>Смена обложки</b></div></div>
     <div class="presets"${skin()?.ownBg ? ' hidden' : ''}>${[['blur', 'Наплыв'], ['flip', 'Переворот'], ['wave', 'Волна'], ['pixels', 'Пиксели']].map(([k, n]) => `<button class="chip${(settings.coverFx || 'blur') === k ? ' on' : ''}" data-act="cfx:${k}">${n}</button>`).join('')}</div>
     <div class="sechead"><div><b>Журнал ошибок</b><small>${(() => { const n = mixLog().length; return n ? 'Записей: ' + n + ', последняя ' + new Date(mixLog().at(-1).at).toLocaleString() : 'Пусто — всё работает'; })()}</small></div></div>
+    ${row('data-act="report"', 'tg', 'Сообщить о проблеме', 'Расскажи, что сломалось. Журнал приложится сам')}
     <div class="presets"><button class="chip" data-act="logShow">Показать</button><button class="chip" data-act="logCopy">Скопировать</button><button class="chip" data-act="logSend">Отправить себе в Telegram</button><button class="chip" data-act="logClear">Очистить</button></div>
     <div class="sechead"><div><b>Таймер сна</b></div></div>
     <div class="presets">${[15, 30, 60, 0].map(m => `<button class="chip" data-act="sleep:${m}">${m ? m + ' мин' : 'Выкл'}</button>`).join('')}</div>
@@ -4318,6 +4339,7 @@ document.addEventListener('click', async e => {
   else if (a === 'about') window.open('about.html?lang=' + (document.documentElement.lang === 'en' ? 'en' : 'ru'), '_blank', 'noopener');
   else if (a === 'copyInvite') { try { await navigator.clipboard.writeText(guideUrl()); toast('Ссылка скопирована'); } catch { toast(guideUrl()); } }
   else if (a?.startsWith('cfx:')) { settings.coverFx = a.slice(4); await saveSettings(); render(); }
+  else if (a === 'report') openReport();
   else if (a === 'logShow') modal(`<h2>Журнал ошибок</h2><pre class="logbox">${esc(logText() || 'Пусто')}</pre>`);
   else if (a === 'logCopy') { try { await navigator.clipboard.writeText(logText()); toast('Скопировано'); } catch { toast('Не получилось скопировать'); } }
   else if (a === 'logSend') {
