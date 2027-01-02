@@ -20,6 +20,7 @@ import { registerSW, artworkFor, keepAwake, needsIosInstallHint } from './pwa.js
 import { openMini, canMini } from './mini.js';
 import { setupGestures, setupRowSwipe, setupEdgeBack } from './gestures.js';
 import { initLive } from './live.js';
+import { remoteStart, remoteTouch, remoteCode, coverOf } from './remote.js';
 import { setTiles, waveCanvas, setWaveCovers, waveReady, draw as drawWave, roulette, spin } from './tiles.js';
 import { setLang, defaultLang, tr } from './i18n.js';
 import { count, countOf, dashboard, GC } from './counter.js';
@@ -65,7 +66,7 @@ const saveLib = () => { clearTimeout(libTimer); cloud?.schedule(); libTimer = se
 const mixLog = () => { try { return JSON.parse(localStorage.getItem('mixLog') || '[]'); } catch { return []; } };
 const logText = () => { const a = mixLog(); return a.length ? 'Mix · ' + navigator.userAgent + '\n\n' + a.map(x => new Date(x.at).toLocaleString() + ' [' + x.k + (x.n > 1 ? ' x' + x.n : '') + '] ' + x.m).join('\n') : ''; };
 // «Сообщить о проблеме»: человек видит весь текст до отправки и сам выбирает, кому его послать
-export const hideKeys = s => String(s).replace(/MIX1\.\S+/g, '[скрыто]').replace(/\b[0-9a-f]{32}\b/gi, '[скрыто]').replace(/\+?\d[\d ()-]{8,}\d/g, '[скрыто]');
+export const hideKeys = s => String(s).replace(/MIX1\.\S+/g, '[скрыто]').replace(/mix-[0-9a-f]{24}/gi, '[скрыто]').replace(/\b[0-9a-f]{32}\b/gi, '[скрыто]').replace(/\+?\d[\d ()-]{8,}\d/g, '[скрыто]');
 async function openReport() {
   const ver = (await caches.keys().catch(() => [])).map(k => k.match(/^mix-shell-(.+)/)?.[1]).filter(Boolean).sort().pop() || 'без установки';
   const app = navigator.standalone || matchMedia('(display-mode: standalone)').matches;
@@ -4241,6 +4242,26 @@ if ('mediaSession' in navigator) {
   setInterval(() => { if (engine.track && engine.duration) try { ms.setPositionState({ duration: engine.duration, position: Math.min(engine.position, engine.duration), playbackRate: 1 }); } catch {} }, 2000);
 }
 
+// ---------- личный пульт в приложении Claude (js/remote.js) ----------
+function remoteState() {
+  const t = engine.track, now = Date.now(); if (!t) return { on: false, q: [] };
+  const one = x => ({ t: (x.title || '').slice(0, 120), a: (x.artist || '').slice(0, 80), d: Math.round((x.duration || 0) * 1000), c: coverOf(x.art) });
+  const pos = engine.position, rate = settings.speed || 1, cur = { ...one(t), d: Math.round((engine.duration || t.duration || 0) * 1000) };
+  if (engine.paused) cur.p = Math.round(pos * 1000); else cur.s = Math.round(now - pos * 1000);
+  const q = [cur], ids = new Set([t.id]), list = [...userQueue, ...queue.slice(queue.indexOf(queue.includes(t.id) && t.id !== fromUser ? t.id : queueAnchor) + 1)];
+  let at = now + Math.max(0, (engine.mixAt ?? engine.duration - Math.min(settings.cf || 0, 3)) - pos) * 1000 / rate;
+  for (const id of list) {
+    if (q.length >= 20 || at - now > 36e5) break;
+    const n = getT(id); if (!n || ids.has(id)) continue; ids.add(id);
+    const head = settings.trim ? n.bounds?.s || 0 : 0, end = (settings.trim && n.bounds?.e) || n.duration || 0;
+    q.push({ ...one(n), s: Math.round(at - head * 1000) }); at += Math.max(5, end - head - Math.min(settings.cf || 0, 3)) * 1000 / rate;
+  }
+  return { on: !engine.paused, q };
+}
+for (const ev of ['track', 'state']) engine.addEventListener(ev, remoteTouch);
+setInterval(remoteTouch, 5000); // очередь меняют из многих мест: раз в 5 секунд сверяем, повторно то же самое не шлётся
+remoteStart({ state: remoteState, cmd: c => c === 'play' ? (engine.paused ? (engine.track ? engine.resume() : toggle()) : 0) : c === 'pause' ? (engine.paused ? 0 : engine.pause()) : c === 'next' ? next() : prev() });
+
 // ---------- события ----------
 // Зажатие кнопок, как в плеере Telegram: «вперёд» играет ускоренно и разгоняется, «назад» перематывает рывками
 const HOLD_MS = 350, HOLD_RATES = [2, 3, 4];
@@ -4577,7 +4598,10 @@ $('#fileInput').onchange = e => { addFiles(e.target.files); e.target.value = '';
 // поиск открывается сверху, а когда его стёрли, список возвращается на прежнее место
 let qT, qFrom = null;
 function setQuery(q) { clearTimeout(qT); query = q; qFrom = null; if ($('#search').value !== q) $('#search').value = q; }
-$('#search').oninput = e => { clearTimeout(qT); qT = setTimeout(() => {
+$('#search').oninput = e => { clearTimeout(qT);
+  const rc = remoteCode(e.target.value); // код личного пульта: в поиск и в сеть он не уходит
+  if (rc) { if (rc !== 'part') { e.target.value = ''; toast(rc === 'on' ? 'Пульт подключён' : 'Пульт отключён'); } return; }
+  qT = setTimeout(() => {
   const q = e.target.value.trim(), m = $('#main'); if (q === query) return; if (!query) qFrom = { view, top: m.scrollTop };
   query = q; const back = !q && qFrom?.view === view ? qFrom.top : 0; m.scrollTop = 0; render(); if (back) { m.scrollTop = back; listFrom = -1; paintList(); }
 }, 120); };

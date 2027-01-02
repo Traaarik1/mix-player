@@ -7,6 +7,7 @@ const EN = {
   'Напиши имя бота в Telegram, через которого ты находишь треки. Mix будет открывать его с уже вставленным названием песни': 'Enter the Telegram bot you use to find tracks. Mix will open it with the song title already filled in',
   'Отправь название боту, потом перешли трек в свой канал': 'Send the title to the bot, then forward the track to your channel',
   'Счёт начался заново': 'Counting starts over', 'Включи музыку, и здесь появятся топы. Всё прежнее осталось во «Всё время».': 'Play some music and your tops will appear here. Everything before is still in “All time”.',
+  'Пульт подключён': 'Remote connected', 'Пульт отключён': 'Remote disconnected',
   'Показать с картинками': 'Show with pictures',
   'Ниже весь трек-лист: плюс — в «Хочу скачать»': 'Full tracklist below: plus adds to “Wishlist”',
   'серых у тебя нет': 'you don’t have the grey ones', 'Плюс — в «Хочу скачать»': 'Plus adds to “Wishlist”', 'Серые — нет в библиотеке': 'Grey ones aren’t in your library', 'Этого трека у тебя нет. Плюс добавит его в «Хочу скачать»': 'You don’t have this track. Plus adds it to “Wishlist”',
